@@ -1,9 +1,9 @@
-#include <microcad/ui/MultilineEditDialog.hpp>
+#include <pongocad/ui/MultilineEditDialog.hpp>
 
 #include "MultilinePicture.hpp"
 #include "Translated.hpp"
 
-#include <microcad/core/model/MultilineEdit.hpp>
+#include <pongocad/core/model/MultilineEdit.hpp>
 
 #include <QDialogButtonBox>
 #include <QGridLayout>
@@ -19,7 +19,7 @@
 #include <utility>
 #include <vector>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace geo = core::geometry;
 namespace model = core::model;
@@ -138,4 +138,4 @@ MultilineEditDialog::MultilineEditDialog(QWidget* parent) : QDialog{parent} {
     layout->addWidget(buttons);
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

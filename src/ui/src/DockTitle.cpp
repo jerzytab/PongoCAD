@@ -2,9 +2,9 @@
 
 #include "Translated.hpp"
 
-#include <microcad/ui/Theme.hpp>
+#include <pongocad/ui/Theme.hpp>
 
-#include <microcad/ui/CadIcons.hpp>
+#include <pongocad/ui/CadIcons.hpp>
 
 #include <QDockWidget>
 #include <QHBoxLayout>
@@ -13,7 +13,7 @@
 #include <QShowEvent>
 #include <QToolButton>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -71,4 +71,4 @@ void DockTitle::showState() {
     place_->setToolTip(floating ? tl("Dock the panel where it was. You can also drag its title bar to a side of the window.") : tl("Undock the panel"));
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

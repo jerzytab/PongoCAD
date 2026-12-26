@@ -1,23 +1,23 @@
 // The Modify menu and those of its commands that open a window.
 
-#include <microcad/ui/MainWindow.hpp>
+#include <pongocad/ui/MainWindow.hpp>
 
 #include "Translated.hpp"
 
-#include <microcad/core/commands/BlockAttributes.hpp>
-#include <microcad/core/commands/BlockCommands.hpp>
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/core/geometry/Hatch.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/RasterImage.hpp>
-#include <microcad/core/model/References.hpp>
-#include <microcad/ui/AttributeDialogs.hpp>
-#include <microcad/ui/CadIcons.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/GradientDialog.hpp>
-#include <microcad/ui/HatchDialog.hpp>
-#include <microcad/ui/ImageAdjustDialog.hpp>
-#include <microcad/ui/MultilineEditDialog.hpp>
+#include <pongocad/core/commands/BlockAttributes.hpp>
+#include <pongocad/core/commands/BlockCommands.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/geometry/Hatch.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/RasterImage.hpp>
+#include <pongocad/core/model/References.hpp>
+#include <pongocad/ui/AttributeDialogs.hpp>
+#include <pongocad/ui/CadIcons.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/GradientDialog.hpp>
+#include <pongocad/ui/HatchDialog.hpp>
+#include <pongocad/ui/ImageAdjustDialog.hpp>
+#include <pongocad/ui/MultilineEditDialog.hpp>
 
 #include <QMenu>
 #include <QMenuBar>
@@ -25,7 +25,7 @@
 #include <algorithm>
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace geo = core::geometry;
 namespace model = core::model;
@@ -354,4 +354,4 @@ void MainWindow::addObjectMenu(QMenu& modify) {
     addMenuItem(text, tl("Align in a &Line"), QStringLiteral("TEXTALIGN"));
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

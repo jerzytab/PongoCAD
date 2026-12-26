@@ -3,7 +3,7 @@
 #include <QIcon>
 #include <optional>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 /// States of a layer, 16 px each, for the layer manager and the layer list.
 [[nodiscard]] QIcon bulbIcon(bool on);
@@ -13,4 +13,4 @@ namespace microcad::ui {
 [[nodiscard]] QIcon lockIcon(bool locked);
 [[nodiscard]] QIcon printerIcon(bool printed);
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

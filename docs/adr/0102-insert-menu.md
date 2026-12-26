@@ -12,12 +12,12 @@ another name. Layouts from a template and hyperlinks were missing.
 ## Decision
 
 - 3D Studio, ACIS, DXB, Windows metafiles, OLE objects and DWF and DGN underlays are gone, as well as the reference to a
-  DWG file, which MicroCAD does not read, and the layout wizard, as page setup does the same.
-- `LAYOUTTEMPLATE` takes layouts from any `.mcad` or `.dxf` file; there is no separate format of templates. It is a paste
+  DWG file, which PongoCAD does not read, and the layout wizard, as page setup does the same.
+- `LAYOUTTEMPLATE` takes layouts from any `.pongo` or `.dxf` file; there is no separate format of templates. It is a paste
   (`PasteCommand::ofLayout`), so layers, styles and blocks are matched by name in the same way and undo takes all away.
 - Viewports that come with a layout keep their scale, also when the units differ. They look at the same place, or at the
   middle of the drawing when there is nothing in that place.
-- An object has a `Hyperlink`: an address, a place (a named view or a layout) and a description. It is saved in `.mcad`
+- An object has a `Hyperlink`: an address, a place (a named view or a layout) and a description. It is saved in `.pongo`
   since schema 53, and in DXF as `PE_URL`, like in AutoCAD. Extended data holds 255 bytes, so links with a longer address
   are left out of DXF.
 - Ctrl and a click open a link; the tooltip always tells the address, whatever the description says.

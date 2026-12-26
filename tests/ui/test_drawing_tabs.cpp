@@ -1,8 +1,8 @@
 // Several drawings open at once, each in a tab.
 
-#include <microcad/io/native/NativeSerializer.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/MainWindow.hpp>
+#include <pongocad/io/native/NativeSerializer.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/MainWindow.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -22,17 +22,17 @@
 #include <QTimer>
 #include <QToolButton>
 
-namespace geo = microcad::core::geometry;
-namespace model = microcad::core::model;
-namespace native = microcad::io::native;
-using microcad::tools::ToolKind;
-using microcad::ui::CanvasWidget;
+namespace geo = pongocad::core::geometry;
+namespace model = pongocad::core::model;
+namespace native = pongocad::io::native;
+using pongocad::tools::ToolKind;
+using pongocad::ui::CanvasWidget;
 
 namespace {
 
 struct Desk {
     QTemporaryDir folder;
-    microcad::ui::MainWindow window;
+    pongocad::ui::MainWindow window;
     CanvasWidget* canvas{window.findChild<CanvasWidget*>()};
     QTabBar* tabs{window.findChild<QTabBar*>(QStringLiteral("drawingTabs"))};
     int asked{0};
@@ -146,11 +146,11 @@ TEST_CASE("A tool under way ends with a change of the tab", "[ui][tabs]") {
 
 TEST_CASE("Files open in tabs, each once", "[ui][tabs]") {
     Desk desk;
-    const auto first = desk.file("a.mcad", 1);
-    const auto second = desk.file("b.mcad", 2);
+    const auto first = desk.file("a.pongo", 1);
+    const auto second = desk.file("b.pongo", 2);
     REQUIRE(desk.window.openDrawingFile(first));
     REQUIRE(desk.window.openDrawingFile(second));
-    CHECK(desk.names() == list({"Początek", "a.mcad", "b.mcad"}));
+    CHECK(desk.names() == list({"Początek", "a.pongo", "b.pongo"}));
     CHECK(desk.objects() == 2);
     REQUIRE(desk.window.openDrawingFile(first));
     CHECK(desk.tabs->count() == 3);
@@ -162,7 +162,7 @@ TEST_CASE("Files open in tabs, each once", "[ui][tabs]") {
     desk.tabs->setCurrentIndex(2);
     desk.tabs->setCurrentIndex(1);
     desk.run(QStringLiteral("ZAPISZ"));
-    CHECK(desk.names() == list({"Początek", "a.mcad", "b.mcad"}));
+    CHECK(desk.names() == list({"Początek", "a.pongo", "b.pongo"}));
     const auto stored = native::loadFile(std::filesystem::path{first.toStdU16String()});
     REQUIRE(stored.has_value());
     CHECK(stored->entityCount() == 2);
@@ -173,9 +173,9 @@ TEST_CASE("Tabs of drawings are dragged to another place", "[ui][tabs]") {
     Desk desk;
     desk.window.resize(1300, 700);
     desk.window.show();
-    REQUIRE(desk.window.openDrawingFile(desk.file("a.mcad", 1)));
-    REQUIRE(desk.window.openDrawingFile(desk.file("b.mcad", 2)));
-    REQUIRE(desk.window.openDrawingFile(desk.file("c.mcad", 3)));
+    REQUIRE(desk.window.openDrawingFile(desk.file("a.pongo", 1)));
+    REQUIRE(desk.window.openDrawingFile(desk.file("b.pongo", 2)));
+    REQUIRE(desk.window.openDrawingFile(desk.file("c.pongo", 3)));
     desk.run(QStringLiteral("OPCJE"));
     const auto drag = [&](int tab, int byPixels) {
         const QPointF from = desk.tabs->tabRect(tab).center();
@@ -191,25 +191,25 @@ TEST_CASE("Tabs of drawings are dragged to another place", "[ui][tabs]") {
         send(QEvent::MouseButtonRelease, from.x() + byPixels, Qt::LeftButton, Qt::NoButton);
     };
     drag(3, -2000); // not before the start page
-    CHECK(desk.names() == list({"Początek", "c.mcad", "a.mcad", "b.mcad", "Ustawienia"}));
+    CHECK(desk.names() == list({"Początek", "c.pongo", "a.pongo", "b.pongo", "Ustawienia"}));
     CHECK(desk.tabs->currentIndex() == 1);
     CHECK(desk.objects() == 3);
     drag(2, 2000); // nor after the settings
-    CHECK(desk.names() == list({"Początek", "c.mcad", "b.mcad", "a.mcad", "Ustawienia"}));
+    CHECK(desk.names() == list({"Początek", "c.pongo", "b.pongo", "a.pongo", "Ustawienia"}));
     CHECK(desk.objects() == 1);
     drag(4, -2000);
     drag(0, 2000);
-    CHECK(desk.names() == list({"Początek", "c.mcad", "b.mcad", "a.mcad", "Ustawienia"}));
+    CHECK(desk.names() == list({"Początek", "c.pongo", "b.pongo", "a.pongo", "Ustawienia"}));
 
     // Every tab still shows and closes its own drawing.
     desk.tabs->setCurrentIndex(2);
     CHECK(desk.objects() == 2);
     desk.tabs->moveTab(1, 3); // while another one is shown
-    CHECK(desk.names() == list({"Początek", "b.mcad", "a.mcad", "c.mcad", "Ustawienia"}));
+    CHECK(desk.names() == list({"Początek", "b.pongo", "a.pongo", "c.pongo", "Ustawienia"}));
     CHECK(desk.tabs->currentIndex() == 1);
-    CHECK(desk.window.windowTitle().contains(QStringLiteral("b.mcad")));
+    CHECK(desk.window.windowTitle().contains(QStringLiteral("b.pongo")));
     desk.pressClose(2);
-    CHECK(desk.names() == list({"Początek", "b.mcad", "c.mcad", "Ustawienia"}));
+    CHECK(desk.names() == list({"Początek", "b.pongo", "c.pongo", "Ustawienia"}));
     CHECK(desk.objects() == 2);
     desk.tabs->setCurrentIndex(2);
     CHECK(desk.objects() == 3);
@@ -240,11 +240,11 @@ TEST_CASE("A second click on its button only closes the application menu", "[ui]
 
 TEST_CASE("Tabs close, with a question only about changes", "[ui][tabs]") {
     Desk desk;
-    REQUIRE(desk.window.openDrawingFile(desk.file("a.mcad", 1)));
-    REQUIRE(desk.window.openDrawingFile(desk.file("b.mcad", 2)));
-    REQUIRE(desk.window.openDrawingFile(desk.file("c.mcad", 3)));
+    REQUIRE(desk.window.openDrawingFile(desk.file("a.pongo", 1)));
+    REQUIRE(desk.window.openDrawingFile(desk.file("b.pongo", 2)));
+    REQUIRE(desk.window.openDrawingFile(desk.file("c.pongo", 3)));
     desk.pressClose(1); // not the shown one
-    CHECK(desk.names() == list({"Początek", "b.mcad", "c.mcad"}));
+    CHECK(desk.names() == list({"Początek", "b.pongo", "c.pongo"}));
     CHECK(desk.tabs->currentIndex() == 2);
     CHECK(desk.objects() == 3);
 
@@ -260,9 +260,9 @@ TEST_CASE("Tabs close, with a question only about changes", "[ui][tabs]") {
     desk.answer(QStringLiteral("Zapisz"));
     desk.pressClose(2);
     CHECK(desk.asked == 2);
-    CHECK(desk.names() == list({"Początek", "b.mcad"}));
+    CHECK(desk.names() == list({"Początek", "b.pongo"}));
     CHECK(desk.objects() == 2);
-    const auto path = std::filesystem::path{desk.folder.path().toStdU16String()} / "c.mcad";
+    const auto path = std::filesystem::path{desk.folder.path().toStdU16String()} / "c.pongo";
     CHECK(native::loadFile(path)->entityCount() == 4);
 }
 
@@ -275,7 +275,7 @@ TEST_CASE("Without drawings there is the start page", "[ui][tabs]") {
     CHECK(desk.tabs->currentIndex() == 0);
     const auto enabled = [&](const char* command) {
         for (auto* action : desk.window.findChildren<QAction*>()) {
-            if (action->property("mcadCommand").toString() == QString::fromUtf8(command)) {
+            if (action->property("pongoCommand").toString() == QString::fromUtf8(command)) {
                 return action->isEnabled();
             }
         }
@@ -296,7 +296,7 @@ TEST_CASE("Without drawings there is the start page", "[ui][tabs]") {
 
 TEST_CASE("A block edited in one tab waits there", "[ui][tabs]") {
     Desk desk;
-    const auto path = std::filesystem::path{desk.folder.path().toStdU16String()} / "blok.mcad";
+    const auto path = std::filesystem::path{desk.folder.path().toStdU16String()} / "blok.pongo";
     model::Document doc;
     model::Entity circle;
     circle.geometry = geo::Circle{{0, 0}, 10.0};
@@ -309,7 +309,7 @@ TEST_CASE("A block edited in one tab waits there", "[ui][tabs]") {
     CHECK_FALSE(bar->isHidden());
     desk.run(QStringLiteral("NOWY"));
     CHECK(bar->isHidden());
-    CHECK(desk.names() == list({"Początek", "blok.mcad*", "Rysunek1"}));
+    CHECK(desk.names() == list({"Początek", "blok.pongo*", "Rysunek1"}));
     desk.tabs->setCurrentIndex(1);
     CHECK_FALSE(bar->isHidden());
     CHECK(desk.objects() == 2);
@@ -328,14 +328,14 @@ TEST_CASE("Closing the program asks about every changed drawing", "[ui][tabs]") 
     desk.line("7,7");
 
     QDir copies{QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + QStringLiteral("/autosave")};
-    const auto before = copies.entryList({QStringLiteral("*.mcad")}).size();
+    const auto before = copies.entryList({QStringLiteral("*.pongo")}).size();
     for (auto* timer : desk.window.findChildren<QTimer*>()) {
         if (timer->interval() == 5 * 60 * 1000) {
             QMetaObject::invokeMethod(timer, "timeout");
         }
     }
     copies.refresh();
-    CHECK(copies.entryList({QStringLiteral("*.mcad")}).size() == before + 2);
+    CHECK(copies.entryList({QStringLiteral("*.pongo")}).size() == before + 2);
 
     QCloseEvent refused;
     desk.answer(QStringLiteral("Anuluj"));
@@ -353,7 +353,7 @@ TEST_CASE("Closing the program asks about every changed drawing", "[ui][tabs]") 
     CHECK(closed.isAccepted());
     CHECK(desk.asked == 3);
     copies.refresh();
-    CHECK(copies.entryList({QStringLiteral("*.mcad")}).size() == before);
+    CHECK(copies.entryList({QStringLiteral("*.pongo")}).size() == before);
 }
 
 TEST_CASE("The first drawing is fitted to the canvas as shown", "[ui][tabs]") {
@@ -362,7 +362,7 @@ TEST_CASE("The first drawing is fitted to the canvas as shown", "[ui][tabs]") {
     desk.window.show();
     QApplication::processEvents();
     CHECK_FALSE(desk.canvas->isVisible());
-    REQUIRE(desk.window.openDrawingFile(desk.file("a.mcad", 5)));
+    REQUIRE(desk.window.openDrawingFile(desk.file("a.pongo", 5)));
     const auto size = desk.canvas->size();
     const double scale = desk.canvas->viewport().pixelsPerUnit();
     QApplication::processEvents();

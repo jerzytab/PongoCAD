@@ -4,7 +4,7 @@
 
 class QNetworkReply;
 
-namespace microcad::assistant {
+namespace pongocad::assistant {
 
 /// What services refuse for, each with its own names for it.
 enum class Fault {
@@ -24,4 +24,4 @@ enum class Fault {
 /// The network has failed, not the service.
 [[nodiscard]] QString explainConnection(const QNetworkReply& reply);
 
-} // namespace microcad::assistant
+} // namespace pongocad::assistant

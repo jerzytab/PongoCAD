@@ -1,8 +1,8 @@
-#include <microcad/assistant/AnswerReader.hpp>
+#include <pongocad/assistant/AnswerReader.hpp>
 
 #include <utility>
 
-namespace microcad::assistant {
+namespace pongocad::assistant {
 
 QList<QByteArray> LineCutter::add(const QByteArray& bytes) {
     QList<QByteArray> out;
@@ -32,4 +32,4 @@ QList<QByteArray> EventCutter::add(const QByteArray& bytes) {
     return out;
 }
 
-} // namespace microcad::assistant
+} // namespace pongocad::assistant

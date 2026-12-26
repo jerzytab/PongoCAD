@@ -1,10 +1,10 @@
-#include <microcad/tools/ToolInput.hpp>
+#include <pongocad/tools/ToolInput.hpp>
 
-#include <microcad/core/geometry/Angle.hpp>
+#include <pongocad/core/geometry/Angle.hpp>
 
 #include <optional>
 
-namespace microcad::tools {
+namespace pongocad::tools {
 
 namespace {
 
@@ -109,4 +109,4 @@ bool applyTypedInput(Tool& tool, ToolHost& host, std::string_view text, const co
     return false;
 }
 
-} // namespace microcad::tools
+} // namespace pongocad::tools

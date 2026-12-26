@@ -1,18 +1,18 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/core/geometry/Angle.hpp>
-#include <microcad/core/geometry/BoundingBox.hpp>
-#include <microcad/core/geometry/Intersections.hpp>
-#include <microcad/core/geometry/Primitives.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/geometry/Vec2.hpp>
-#include <microcad/core/model/Document.hpp>
-#include <microcad/core/snap/SnapEngine.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/geometry/Angle.hpp>
+#include <pongocad/core/geometry/BoundingBox.hpp>
+#include <pongocad/core/geometry/Intersections.hpp>
+#include <pongocad/core/geometry/Primitives.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/geometry/Vec2.hpp>
+#include <pongocad/core/model/Document.hpp>
+#include <pongocad/core/snap/SnapEngine.hpp>
 
 namespace {
 
-class RenameDocumentCommand final : public microcad::core::commands::Command {
+class RenameDocumentCommand final : public pongocad::core::commands::Command {
 public:
     explicit RenameDocumentCommand(std::string newName)
         : newName_{std::move(newName)} {}
@@ -21,12 +21,12 @@ public:
         return "Rename Document";
     }
 
-    void execute(microcad::core::model::Document& document) override {
+    void execute(pongocad::core::model::Document& document) override {
         previousName_ = document.name();
         document.setName(newName_);
     }
 
-    void undo(microcad::core::model::Document& document) override {
+    void undo(pongocad::core::model::Document& document) override {
         document.setName(previousName_);
     }
 
@@ -38,8 +38,8 @@ private:
 } // namespace
 
 TEST_CASE("Tolerance isClose compares floating point numbers within EPS", "[core][geometry]") {
-    using microcad::core::geometry::isClose;
-    using microcad::core::geometry::isZero;
+    using pongocad::core::geometry::isClose;
+    using pongocad::core::geometry::isZero;
 
     CHECK(isClose(1.0, 1.0 + 1e-10));
     CHECK_FALSE(isClose(1.0, 1.0 + 1e-6));
@@ -47,9 +47,9 @@ TEST_CASE("Tolerance isClose compares floating point numbers within EPS", "[core
 }
 
 TEST_CASE("Angle normalization and CCW sweep checks", "[core][geometry]") {
-    using microcad::core::geometry::Angle;
-    using microcad::core::geometry::isAngleOnCcwSweep;
-    using microcad::core::geometry::isClose;
+    using pongocad::core::geometry::Angle;
+    using pongocad::core::geometry::isAngleOnCcwSweep;
+    using pongocad::core::geometry::isClose;
 
     const auto a = Angle::fromDegrees(450.0).normalizedTwoPi();
     CHECK(isClose(a.degrees(), 90.0));
@@ -69,10 +69,10 @@ TEST_CASE("Angle normalization and CCW sweep checks", "[core][geometry]") {
 }
 
 TEST_CASE("Vec2 computes vector operations, rotation, and distance", "[core][geometry]") {
-    using microcad::core::geometry::Angle;
-    using microcad::core::geometry::areClose;
-    using microcad::core::geometry::isClose;
-    using microcad::core::geometry::Vec2;
+    using pongocad::core::geometry::Angle;
+    using pongocad::core::geometry::areClose;
+    using pongocad::core::geometry::isClose;
+    using pongocad::core::geometry::Vec2;
 
     constexpr Vec2 a{3.0, 4.0};
     constexpr Vec2 b{1.0, -2.0};
@@ -90,8 +90,8 @@ TEST_CASE("Vec2 computes vector operations, rotation, and distance", "[core][geo
 }
 
 TEST_CASE("BoundingBox containment and intersection", "[core][geometry]") {
-    using microcad::core::geometry::BoundingBox;
-    using microcad::core::geometry::Vec2;
+    using pongocad::core::geometry::BoundingBox;
+    using pongocad::core::geometry::Vec2;
 
     const auto boxA = BoundingBox::fromTwoPoints(Vec2{10.0, 20.0}, Vec2{0.0, 0.0});
     CHECK(boxA.isValid());
@@ -104,15 +104,15 @@ TEST_CASE("BoundingBox containment and intersection", "[core][geometry]") {
 }
 
 TEST_CASE("LineSegment, Circle, Arc, and Polyline geometry queries", "[core][geometry]") {
-    using microcad::core::geometry::Angle;
-    using microcad::core::geometry::Arc;
-    using microcad::core::geometry::areClose;
-    using microcad::core::geometry::bulgeToArc;
-    using microcad::core::geometry::Circle;
-    using microcad::core::geometry::isClose;
-    using microcad::core::geometry::LineSegment;
-    using microcad::core::geometry::Polyline;
-    using microcad::core::geometry::Vec2;
+    using pongocad::core::geometry::Angle;
+    using pongocad::core::geometry::Arc;
+    using pongocad::core::geometry::areClose;
+    using pongocad::core::geometry::bulgeToArc;
+    using pongocad::core::geometry::Circle;
+    using pongocad::core::geometry::isClose;
+    using pongocad::core::geometry::LineSegment;
+    using pongocad::core::geometry::Polyline;
+    using pongocad::core::geometry::Vec2;
 
     const LineSegment seg{Vec2{0.0, 0.0}, Vec2{10.0, 0.0}};
     CHECK(areClose(seg.midpoint(), Vec2{5.0, 0.0}));
@@ -152,16 +152,16 @@ TEST_CASE("LineSegment, Circle, Arc, and Polyline geometry queries", "[core][geo
 }
 
 TEST_CASE("2D Intersections: Line-Line, Segment-Circle, Circle-Circle, Arc-Arc", "[core][geometry]") {
-    using microcad::core::geometry::Angle;
-    using microcad::core::geometry::Arc;
-    using microcad::core::geometry::areClose;
-    using microcad::core::geometry::Circle;
-    using microcad::core::geometry::intersectCircleCircle;
-    using microcad::core::geometry::intersectSegmentArc;
-    using microcad::core::geometry::intersectSegmentCircle;
-    using microcad::core::geometry::intersectSegments;
-    using microcad::core::geometry::LineSegment;
-    using microcad::core::geometry::Vec2;
+    using pongocad::core::geometry::Angle;
+    using pongocad::core::geometry::Arc;
+    using pongocad::core::geometry::areClose;
+    using pongocad::core::geometry::Circle;
+    using pongocad::core::geometry::intersectCircleCircle;
+    using pongocad::core::geometry::intersectSegmentArc;
+    using pongocad::core::geometry::intersectSegmentCircle;
+    using pongocad::core::geometry::intersectSegments;
+    using pongocad::core::geometry::LineSegment;
+    using pongocad::core::geometry::Vec2;
 
     // 1. Segment-Segment intersection
     const LineSegment s1{Vec2{0.0, 0.0}, Vec2{10.0, 10.0}};
@@ -194,8 +194,8 @@ TEST_CASE("2D Intersections: Line-Line, Segment-Circle, Circle-Circle, Arc-Arc",
 }
 
 TEST_CASE("UndoStack executes command and restores initial state on undo", "[core][commands]") {
-    microcad::core::model::Document doc;
-    microcad::core::commands::UndoStack undoStack;
+    pongocad::core::model::Document doc;
+    pongocad::core::commands::UndoStack undoStack;
 
     REQUIRE(doc.name() == "Rysunek1");
     REQUIRE_FALSE(undoStack.canUndo());
@@ -215,14 +215,14 @@ TEST_CASE("UndoStack executes command and restores initial state on undo", "[cor
 }
 
 TEST_CASE("Document entities and AddEntityCommand / RemoveEntitiesCommand undo-redo", "[core][model][commands]") {
-    using microcad::core::commands::AddEntityCommand;
-    using microcad::core::commands::RemoveEntitiesCommand;
-    using microcad::core::commands::UndoStack;
-    using microcad::core::geometry::Circle;
-    using microcad::core::geometry::isClose;
-    using microcad::core::geometry::LineSegment;
-    using microcad::core::geometry::Vec2;
-    using microcad::core::model::Document;
+    using pongocad::core::commands::AddEntityCommand;
+    using pongocad::core::commands::RemoveEntitiesCommand;
+    using pongocad::core::commands::UndoStack;
+    using pongocad::core::geometry::Circle;
+    using pongocad::core::geometry::isClose;
+    using pongocad::core::geometry::LineSegment;
+    using pongocad::core::geometry::Vec2;
+    using pongocad::core::model::Document;
 
     Document doc;
     UndoStack stack;
@@ -264,31 +264,31 @@ TEST_CASE("Document entities and AddEntityCommand / RemoveEntitiesCommand undo-r
 }
 
 TEST_CASE("Stage 4: Transformations, Grips, Window/Crossing selection and Modify/Explode commands", "[core][model][commands]") {
-    using microcad::core::commands::AddEntitiesCommand;
-    using microcad::core::commands::AddEntityCommand;
-    using microcad::core::commands::ModifyEntitiesCommand;
-    using microcad::core::commands::ReplaceEntitiesCommand;
-    using microcad::core::commands::UndoStack;
-    using microcad::core::geometry::Angle;
-    using microcad::core::geometry::areClose;
-    using microcad::core::geometry::BoundingBox;
-    using microcad::core::geometry::Circle;
-    using microcad::core::geometry::isClose;
-    using microcad::core::geometry::LineSegment;
-    using microcad::core::geometry::Polyline;
-    using microcad::core::geometry::Vec2;
-    using microcad::core::model::applyGripMove;
-    using microcad::core::model::computeGripPoints;
-    using microcad::core::model::Document;
-    using microcad::core::model::doesGeometryCrossOrInsideBox;
-    using microcad::core::model::EntityGeometry;
-    using microcad::core::model::explodeGeometry;
-    using microcad::core::model::isGeometryInsideWindow;
-    using microcad::core::model::mirrorGeometry;
-    using microcad::core::model::offsetGeometry;
-    using microcad::core::model::rotateGeometry;
-    using microcad::core::model::scaleGeometry;
-    using microcad::core::model::translateGeometry;
+    using pongocad::core::commands::AddEntitiesCommand;
+    using pongocad::core::commands::AddEntityCommand;
+    using pongocad::core::commands::ModifyEntitiesCommand;
+    using pongocad::core::commands::ReplaceEntitiesCommand;
+    using pongocad::core::commands::UndoStack;
+    using pongocad::core::geometry::Angle;
+    using pongocad::core::geometry::areClose;
+    using pongocad::core::geometry::BoundingBox;
+    using pongocad::core::geometry::Circle;
+    using pongocad::core::geometry::isClose;
+    using pongocad::core::geometry::LineSegment;
+    using pongocad::core::geometry::Polyline;
+    using pongocad::core::geometry::Vec2;
+    using pongocad::core::model::applyGripMove;
+    using pongocad::core::model::computeGripPoints;
+    using pongocad::core::model::Document;
+    using pongocad::core::model::doesGeometryCrossOrInsideBox;
+    using pongocad::core::model::EntityGeometry;
+    using pongocad::core::model::explodeGeometry;
+    using pongocad::core::model::isGeometryInsideWindow;
+    using pongocad::core::model::mirrorGeometry;
+    using pongocad::core::model::offsetGeometry;
+    using pongocad::core::model::rotateGeometry;
+    using pongocad::core::model::scaleGeometry;
+    using pongocad::core::model::translateGeometry;
 
     // 1. Translate, Rotate, Scale, Mirror
     const EntityGeometry lineGeom = LineSegment{Vec2{10.0, 0.0}, Vec2{30.0, 0.0}};
@@ -386,13 +386,13 @@ TEST_CASE("Stage 4: Transformations, Grips, Window/Crossing selection and Modify
 }
 
 TEST_CASE("Stage 6: SnapEngine OSNAP modes (Endpoint, Midpoint, Center, Intersection, Grid)", "[core][snap]") {
-    using microcad::core::geometry::areClose;
-    using microcad::core::geometry::Circle;
-    using microcad::core::geometry::LineSegment;
-    using microcad::core::geometry::Vec2;
-    using microcad::core::model::Document;
-    using microcad::core::snap::SnapEngine;
-    using microcad::core::snap::SnapType;
+    using pongocad::core::geometry::areClose;
+    using pongocad::core::geometry::Circle;
+    using pongocad::core::geometry::LineSegment;
+    using pongocad::core::geometry::Vec2;
+    using pongocad::core::model::Document;
+    using pongocad::core::snap::SnapEngine;
+    using pongocad::core::snap::SnapType;
 
     Document doc;
     doc.addEntity(LineSegment{Vec2{0.0, 0.0}, Vec2{100.0, 0.0}});

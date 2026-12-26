@@ -23,11 +23,11 @@ the old place and had to be drawn again.
    it stays on its side. When the area opens, the link disappears and the hatch stays.
 6. **Breaking the link**: moving the dimension or hatch alone, or the property "Associative" = No.
    "Yes" links again with what the object lies on.
-7. **The `.mcad` format has version 14** (`links`). DXF has only a mark in the data of the MICROCAD
+7. **The `.pongo` format has version 14** (`links`). DXF has only a mark in the data of the PONGOCAD
    application, and the links are restored by geometry.
 
 ## Consequences
-- Objects from `.mcad` files of version 13 and older are not associative until the user turns the
+- Objects from `.pongo` files of version 13 and older are not associative until the user turns the
   property on.
 - A point of a dimension that lies somewhere on a line, outside the places of point 1, is not linked.
 - AutoCAD does not see our links. From its files we link associative hatches (group 71) but not

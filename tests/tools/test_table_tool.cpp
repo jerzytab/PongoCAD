@@ -1,11 +1,11 @@
 #include "fake_host.hpp"
 
-#include <microcad/core/geometry/Table.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/tools/EntityProperties.hpp>
-#include <microcad/tools/QuickSelect.hpp>
+#include <pongocad/core/geometry/Table.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/tools/EntityProperties.hpp>
+#include <pongocad/tools/QuickSelect.hpp>
 
-using namespace microcad::test;
+using namespace pongocad::test;
 
 TEST_CASE("TABELA places the table of the settings", "[tools][table]") {
     FakeHost host;

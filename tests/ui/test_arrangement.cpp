@@ -1,6 +1,6 @@
 // Toolbars and panels stay where the user has put them, also after the program is started again.
 
-#include <microcad/ui/MainWindow.hpp>
+#include <pongocad/ui/MainWindow.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -16,7 +16,7 @@
 namespace {
 
 struct Session {
-    microcad::ui::MainWindow window;
+    pongocad::ui::MainWindow window;
 
     Session() {
         window.restoreArrangement();
@@ -121,7 +121,7 @@ TEST_CASE("A broken arrangement gives the default one", "[ui][arrangement]") {
 
 TEST_CASE("On a small screen the first window takes all of it", "[ui][arrangement]") {
     const CleanSettings clean;
-    microcad::ui::MainWindow window;
+    pongocad::ui::MainWindow window;
     const auto room = window.screen()->availableSize();
     REQUIRE(room.width() < window.width()); // 800 x 800 offscreen
     window.restoreArrangement();
@@ -130,7 +130,7 @@ TEST_CASE("On a small screen the first window takes all of it", "[ui][arrangemen
     window.setWindowState(Qt::WindowNoState);
     window.show();
     window.close();
-    microcad::ui::MainWindow next; // as the user left it
+    pongocad::ui::MainWindow next; // as the user left it
     next.restoreArrangement();
     CHECK_FALSE(next.isMaximized());
 }

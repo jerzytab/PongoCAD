@@ -1,9 +1,9 @@
 // Dynamic blocks in both formats.
 
-#include <microcad/core/model/Block.hpp>
-#include <microcad/core/model/Document.hpp>
-#include <microcad/io/dxf/DxfFactory.hpp>
-#include <microcad/io/native/NativeSerializer.hpp>
+#include <pongocad/core/model/Block.hpp>
+#include <pongocad/core/model/Document.hpp>
+#include <pongocad/io/dxf/DxfFactory.hpp>
+#include <pongocad/io/native/NativeSerializer.hpp>
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -14,10 +14,10 @@
 #include <iterator>
 #include <string>
 
-namespace geo = microcad::core::geometry;
-namespace model = microcad::core::model;
-namespace dxf = microcad::io::dxf;
-namespace native = microcad::io::native;
+namespace geo = pongocad::core::geometry;
+namespace model = pongocad::core::model;
+namespace dxf = pongocad::io::dxf;
+namespace native = pongocad::io::native;
 using Catch::Approx;
 
 namespace {
@@ -300,7 +300,7 @@ TEST_CASE("A drawing file keeps every kind of parameter", "[io][native][lengths]
 
 TEST_CASE("DXF keeps every kind of parameter", "[io][dxf][lengths]") {
     const auto doc = dynamic();
-    const auto path = std::filesystem::temp_directory_path() / "microcad_block_parameters.dxf";
+    const auto path = std::filesystem::temp_directory_path() / "pongocad_block_parameters.dxf";
     REQUIRE(dxf::makeDxfWriter()->writeFile(doc, path).has_value());
     const auto text = contentOf(path);
     const auto back = dxf::makeDxfReader()->readFile(path);
@@ -314,7 +314,7 @@ TEST_CASE("DXF keeps every kind of parameter", "[io][dxf][lengths]") {
 
 TEST_CASE("DXF keeps the lengths of blocks as AutoCAD does", "[io][dxf][lengths]") {
     const auto doc = stretched();
-    const auto path = std::filesystem::temp_directory_path() / "microcad_block_lengths.dxf";
+    const auto path = std::filesystem::temp_directory_path() / "pongocad_block_lengths.dxf";
     REQUIRE(dxf::makeDxfWriter()->writeFile(doc, path).has_value());
     const auto text = contentOf(path);
     const auto back = dxf::makeDxfReader()->readFile(path);
@@ -327,7 +327,7 @@ TEST_CASE("DXF keeps the lengths of blocks as AutoCAD does", "[io][dxf][lengths]
     CHECK(text.contains("ACAD_EVALUATION_GRAPH\n"));
     CHECK(text.contains("ACAD_ENHANCEDBLOCKDATA\n"));
 
-    // What MicroCAD cannot stretch the same way stays an ordinary insert.
+    // What PongoCAD cannot stretch the same way stays an ordinary insert.
     auto other = text;
     const std::string_view action = "BLOCKSTRETCHACTION\n  5\n";
     for (auto at = other.find(action); at != std::string::npos; at = other.find(action, at)) {
@@ -356,7 +356,7 @@ TEST_CASE("A drawing file keeps the looks of blocks", "[io][native][lengths][loo
 
 TEST_CASE("DXF keeps the looks of blocks", "[io][dxf][lengths][looks]") {
     const auto doc = looks();
-    const auto path = std::filesystem::temp_directory_path() / "microcad_block_looks.dxf";
+    const auto path = std::filesystem::temp_directory_path() / "pongocad_block_looks.dxf";
     REQUIRE(dxf::makeDxfWriter()->writeFile(doc, path).has_value());
     const auto text = contentOf(path);
     const auto back = dxf::makeDxfReader()->readFile(path);
@@ -380,7 +380,7 @@ TEST_CASE("Files keep what is turned off in some looks", "[io][native][dxf][leng
     REQUIRE(back.has_value());
     requireSame(doc, *back);
 
-    const auto path = std::filesystem::temp_directory_path() / "microcad_block_off.dxf";
+    const auto path = std::filesystem::temp_directory_path() / "pongocad_block_off.dxf";
     REQUIRE(dxf::makeDxfWriter()->writeFile(doc, path).has_value());
     const auto read = dxf::makeDxfReader()->readFile(path);
     std::filesystem::remove(path);
@@ -419,7 +419,7 @@ TEST_CASE("Files keep what scales and what turns to a line", "[io][native][dxf][
     REQUIRE(back.has_value());
     requireSame(doc, *back);
 
-    const auto path = std::filesystem::temp_directory_path() / "microcad_block_scale.dxf";
+    const auto path = std::filesystem::temp_directory_path() / "pongocad_block_scale.dxf";
     REQUIRE(dxf::makeDxfWriter()->writeFile(doc, path).has_value());
     const auto read = dxf::makeDxfReader()->readFile(path);
     REQUIRE(read.has_value());
@@ -437,7 +437,7 @@ TEST_CASE("Files keep what scales and what turns to a line", "[io][native][dxf][
     CHECK(plain->document.findBlock("Door")->traits.behavior.empty());
 }
 
-TEST_CASE("A DXF block with objects MicroCAD cannot tell apart shows one look", "[io][dxf][lengths][looks]") {
+TEST_CASE("A DXF block with objects PongoCAD cannot tell apart shows one look", "[io][dxf][lengths][looks]") {
     model::BlockParameter place{"Place", {0, 0}, {0, 0}};
     place.kind = model::BlockParameterKind::Place;
     place.actions = {{{{-5, -5}, {5, 5}}, 1.0, false, model::BlockActionKind::Move}};
@@ -449,7 +449,7 @@ TEST_CASE("A DXF block with objects MicroCAD cannot tell apart shows one look", 
     model::Document doc;
     REQUIRE(doc.defineBlock(model::makeBlock("Lamp", {}, {part(geo::Circle{{0, 0}, 2}), part(geo::Circle{{0, 0}, 2}), other}, traits)));
     doc.addEntity(model::Insert{doc.findBlock("Lamp"), {0, 0}, 1, 1, {}}, model::LayerId{1});
-    const auto path = std::filesystem::temp_directory_path() / "microcad_block_same.dxf";
+    const auto path = std::filesystem::temp_directory_path() / "pongocad_block_same.dxf";
     REQUIRE(dxf::makeDxfWriter()->writeFile(doc, path).has_value());
 
     // The action takes only one of two circles in the same place.
@@ -517,7 +517,7 @@ TEST_CASE("Files keep two values with one grip", "[io][native][dxf][lengths]") {
     REQUIRE(back.has_value());
     requireSame(doc, *back);
 
-    const auto path = std::filesystem::temp_directory_path() / "microcad_block_pairs.dxf";
+    const auto path = std::filesystem::temp_directory_path() / "pongocad_block_pairs.dxf";
     REQUIRE(dxf::makeDxfWriter()->writeFile(doc, path).has_value());
     const auto dxf = contentOf(path);
     CHECK(dxf.contains("BLOCKPOLARSTRETCHACTION"));
@@ -556,7 +556,7 @@ TEST_CASE("Files keep tables with angles, looks and descriptions", "[io][native]
     REQUIRE(back.has_value());
     requireSame(doc, *back);
 
-    const auto path = std::filesystem::temp_directory_path() / "microcad_block_table.dxf";
+    const auto path = std::filesystem::temp_directory_path() / "pongocad_block_table.dxf";
     REQUIRE(dxf::makeDxfWriter()->writeFile(doc, path).has_value());
     // A look the insert calls otherwise than the block is found by the row.
     auto content = contentOf(path);
@@ -590,7 +590,7 @@ TEST_CASE("A table of properties of AutoCAD becomes a table of the block", "[io]
     traits.behavior.parameters = {{"Width", {0, 0}, {100, 0}}};
     REQUIRE(doc.defineBlock(model::makeBlock("Park", {}, {part(geo::LineSegment{{0, 0}, {100, 0}})}, traits)));
     doc.addEntity(model::Insert{doc.findBlock("Park"), {0, 0}, 1, 1, {}}, model::LayerId{1});
-    const auto path = std::filesystem::temp_directory_path() / "microcad_property_table.dxf";
+    const auto path = std::filesystem::temp_directory_path() / "pongocad_property_table.dxf";
     REQUIRE(dxf::makeDxfWriter()->writeFile(doc, path).has_value());
     auto text = contentOf(path);
     // Adds two nodes to the graph, and the variable that names the rows.
@@ -670,7 +670,7 @@ TEST_CASE("Files keep constraints and measured parameters", "[io][native][dxf][l
     CHECK(model::lengthOf(*std::get<model::Insert>(same->entities().front().geometry).block, 1) == Approx(12.5));
 
     // DXF has them too.
-    const auto path = std::filesystem::temp_directory_path() / "microcad_block_constraints.dxf";
+    const auto path = std::filesystem::temp_directory_path() / "pongocad_block_constraints.dxf";
     REQUIRE(dxf::makeDxfWriter()->writeFile(doc, path).has_value());
     const auto read = dxf::makeDxfReader()->readFile(path);
     std::filesystem::remove(path);

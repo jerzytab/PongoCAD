@@ -1,20 +1,20 @@
 // The Format menu: colours, points, scales, leader styles and names.
 
-#include <microcad/ui/MainWindow.hpp>
+#include <pongocad/ui/MainWindow.hpp>
 
 #include "MainWindowShared.hpp"
 #include "Translated.hpp"
 
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/tools/EntityProperties.hpp>
-#include <microcad/ui/CadIcons.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/CurrentColorDialog.hpp>
-#include <microcad/ui/LeaderStyleDialog.hpp>
-#include <microcad/ui/MultilineStyleDialog.hpp>
-#include <microcad/ui/PointStyleDialog.hpp>
-#include <microcad/ui/RenameDialog.hpp>
-#include <microcad/ui/ScaleListDialog.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/tools/EntityProperties.hpp>
+#include <pongocad/ui/CadIcons.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/CurrentColorDialog.hpp>
+#include <pongocad/ui/LeaderStyleDialog.hpp>
+#include <pongocad/ui/MultilineStyleDialog.hpp>
+#include <pongocad/ui/PointStyleDialog.hpp>
+#include <pongocad/ui/RenameDialog.hpp>
+#include <pongocad/ui/ScaleListDialog.hpp>
 
 #include <QComboBox>
 #include <QMenu>
@@ -23,7 +23,7 @@
 
 #include <algorithm>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace commands = core::commands;
 
@@ -186,4 +186,4 @@ QMenu* MainWindow::addFormatMenu(QMenuBar* bar) {
     return menu;
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

@@ -3,7 +3,7 @@
 // Saved states of layers, which libdxfrw skips: XRECORDs in the dictionary
 // ACAD_LAYERSTATES, which belongs to the table of layers.
 
-#include <microcad/core/model/Document.hpp>
+#include <pongocad/core/model/Document.hpp>
 
 #include <cstdint>
 #include <functional>
@@ -12,7 +12,7 @@
 #include <string_view>
 #include <vector>
 
-namespace microcad::io::dxf {
+namespace pongocad::io::dxf {
 
 struct RawLayerState {
     struct Settings {
@@ -44,4 +44,4 @@ using HandleOf = std::function<std::string_view(std::string_view name)>;
     const HandleOf& linetype
 );
 
-} // namespace microcad::io::dxf
+} // namespace pongocad::io::dxf

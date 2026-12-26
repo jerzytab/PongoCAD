@@ -1,6 +1,6 @@
 #include "MultilinePicture.hpp"
 
-#include <microcad/core/geometry/Flatten.hpp>
+#include <pongocad/core/geometry/Flatten.hpp>
 
 #include <QPainter>
 #include <QPainterPath>
@@ -10,7 +10,7 @@
 #include <cmath>
 #include <variant>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace geo = core::geometry;
 namespace model = core::model;
@@ -66,4 +66,4 @@ void drawMultilines(
     painter.restore();
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

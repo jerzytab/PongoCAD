@@ -1,6 +1,6 @@
 #pragma once
 
-#include <microcad/core/model/View.hpp>
+#include <pongocad/core/model/View.hpp>
 
 #include <QDialog>
 
@@ -12,7 +12,7 @@ class QListWidget;
 class QListWidgetItem;
 class QPushButton;
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 /// NAMEDVPORTS: the arrangements of parts of the screen saved in the drawing. It
 /// edits a copy; the caller puts named() in the drawing however the dialog is
@@ -54,4 +54,4 @@ private:
     QPushButton* show_{nullptr};
 };
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

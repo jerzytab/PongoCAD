@@ -1,6 +1,6 @@
-#include <microcad/core/commands/FindText.hpp>
+#include <pongocad/core/commands/FindText.hpp>
 
-#include <microcad/core/model/Block.hpp>
+#include <pongocad/core/model/Block.hpp>
 
 #include <algorithm>
 #include <functional>
@@ -12,7 +12,7 @@
 #include <variant>
 #include <vector>
 
-namespace microcad::core::commands {
+namespace pongocad::core::commands {
 
 namespace {
 
@@ -348,4 +348,4 @@ std::unique_ptr<Command> replaceTexts(const model::Document& document, std::span
     return std::make_unique<ModifyEntitiesCommand>(std::move(before), std::move(after), "FIND");
 }
 
-} // namespace microcad::core::commands
+} // namespace pongocad::core::commands

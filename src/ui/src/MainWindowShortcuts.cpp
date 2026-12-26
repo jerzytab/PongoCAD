@@ -1,14 +1,14 @@
 // MainWindow: what the keys start, and where they are shown.
 
-#include <microcad/ui/MainWindow.hpp>
+#include <pongocad/ui/MainWindow.hpp>
 
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/CommandLineDock.hpp>
-#include <microcad/ui/CalculatorPanel.hpp>
-#include <microcad/ui/ChatPanel.hpp>
-#include <microcad/ui/LibraryPanel.hpp>
-#include <microcad/ui/PropertiesPanel.hpp>
-#include <microcad/ui/SettingsPage.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/CommandLineDock.hpp>
+#include <pongocad/ui/CalculatorPanel.hpp>
+#include <pongocad/ui/ChatPanel.hpp>
+#include <pongocad/ui/LibraryPanel.hpp>
+#include <pongocad/ui/PropertiesPanel.hpp>
+#include <pongocad/ui/SettingsPage.hpp>
 
 #include <QAction>
 #include <QKeyEvent>
@@ -26,11 +26,11 @@
 #include "MainWindowShared.hpp"
 #include "Translated.hpp"
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
-const char* const kCommandProperty = "mcadCommand";
+const char* const kCommandProperty = "pongoCommand";
 
 /// These work on the start page and in the settings too, like their menus.
 bool worksEverywhere(const QString& action) {
@@ -183,4 +183,4 @@ void MainWindow::togglePalettes() {
     hiddenPalettes_ = shown;
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

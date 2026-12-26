@@ -1,14 +1,14 @@
 // MainWindow: HELP, about the command the user is in.
 
-#include <microcad/ui/MainWindow.hpp>
+#include <pongocad/ui/MainWindow.hpp>
 
 #include "DockTitle.hpp"
 #include "MainWindowShared.hpp"
 #include "Translated.hpp"
 
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/HelpView.hpp>
-#include <microcad/ui/SettingsPage.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/HelpView.hpp>
+#include <pongocad/ui/SettingsPage.hpp>
 
 #include <QAction>
 #include <QDialog>
@@ -18,7 +18,7 @@
 
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -140,4 +140,4 @@ void MainWindow::toggleHelpOver(QWidget& dialog, QString command) {
     window->show();
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

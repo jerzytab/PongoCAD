@@ -1,12 +1,12 @@
 // Hyperlinks, layouts from other drawings and the Insert menu.
 
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/io/native/NativeSerializer.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/DocumentFile.hpp>
-#include <microcad/ui/HyperlinkDialog.hpp>
-#include <microcad/ui/HyperlinkTarget.hpp>
-#include <microcad/ui/MainWindow.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/io/native/NativeSerializer.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/DocumentFile.hpp>
+#include <pongocad/ui/HyperlinkDialog.hpp>
+#include <pongocad/ui/HyperlinkTarget.hpp>
+#include <pongocad/ui/MainWindow.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -24,9 +24,9 @@
 #include <QTemporaryDir>
 #include <QTimer>
 
-namespace geo = microcad::core::geometry;
-namespace model = microcad::core::model;
-namespace ui = microcad::ui;
+namespace geo = pongocad::core::geometry;
+namespace model = pongocad::core::model;
+namespace ui = pongocad::ui;
 
 namespace {
 
@@ -55,7 +55,7 @@ struct Desk {
 
     [[nodiscard]] QString path(const char* name) const { return folder.filePath(QLatin1String{name}); }
     void save(const model::Document& document, const char* name) const {
-        REQUIRE(microcad::io::native::saveFile(document, ui::toPath(path(name))));
+        REQUIRE(pongocad::io::native::saveFile(document, ui::toPath(path(name))));
     }
 
     Desk() {
@@ -63,10 +63,10 @@ struct Desk {
         document.addEntity(geo::LineSegment{{0, 0}, {1000, 1000}});
         document.setLayouts({document.makeLayout()});
         document.setNamedViews({{"Hala", {}, {{100, 100}, 50, 50, {}}}});
-        save(document, "main.mcad");
+        save(document, "main.pongo");
         window.resize(1200, 800);
         window.show();
-        REQUIRE(window.openDrawingFile(path("main.mcad")));
+        REQUIRE(window.openDrawingFile(path("main.pongo")));
         QCoreApplication::processEvents();
         canvas = window.findChild<ui::CanvasWidget*>();
     }
@@ -124,14 +124,14 @@ TEST_CASE("Addresses of hyperlinks are told apart", "[ui][hyperlink]") {
         CAPTURE(refused);
         CHECK_FALSE(target(refused));
     }
-    CHECK(target("../b/plan.mcad")->file == QStringLiteral("C:/b/plan.mcad"));
+    CHECK(target("../b/plan.pongo")->file == QStringLiteral("C:/b/plan.pongo"));
     CHECK(target("plan.DXF")->isTrusted());
-    CHECK_FALSE(target("plan.mcad", ""));
+    CHECK_FALSE(target("plan.pongo", ""));
     CHECK(target("file:///C:/a/karta.pdf")->kind == Kind::Document);
     CHECK_FALSE(target("karta.pdf")->isTrusted());
-    CHECK(target("\\\\serwer\\a\\plan.mcad")->network);
-    CHECK_FALSE(target("//serwer/a/plan.mcad")->isTrusted());
-    CHECK_FALSE(target("file://serwer/a/plan.mcad")->isTrusted());
+    CHECK(target("\\\\serwer\\a\\plan.pongo")->network);
+    CHECK_FALSE(target("//serwer/a/plan.pongo")->isTrusted());
+    CHECK_FALSE(target("file://serwer/a/plan.pongo")->isTrusted());
     for (const auto* program : {"a.exe", "a.pdf.exe", "a.pdf.exe.", "a.lnk", "a.bat", "a", "a.url", "a.html"}) {
         CAPTURE(program);
         CHECK(target(program)->kind == Kind::Other);
@@ -160,8 +160,8 @@ TEST_CASE("Ctrl and a click open the hyperlink of an object", "[ui][hyperlink]")
         CHECK(desk.canvas->isPaperSpace());
     }
     SECTION("another drawing, next to this one") {
-        desk.save({}, "other.mcad");
-        desk.setLink("other.mcad");
+        desk.save({}, "other.pongo");
+        desk.setLink("other.pongo");
         desk.ctrlClick();
         CHECK(desk.window.windowTitle().contains(QStringLiteral("other")));
     }
@@ -207,7 +207,7 @@ TEST_CASE("Layouts of another drawing are chosen from a list", "[ui][layout][ins
     other.setCurrentSpace(second.id);
     other.addEntity(geo::LineSegment{{10, 10}, {200, 10}});
     other.setCurrentSpace({});
-    desk.save(other, "template.mcad");
+    desk.save(other, "template.pongo");
     QTimer::singleShot(0, &desk.window, [] {
         auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
         REQUIRE(dialog != nullptr);
@@ -216,7 +216,7 @@ TEST_CASE("Layouts of another drawing are chosen from a list", "[ui][layout][ins
         list->setCurrentRow(1);
         dialog->accept();
     });
-    REQUIRE(desk.window.addLayoutsOf(desk.path("template.mcad")));
+    REQUIRE(desk.window.addLayoutsOf(desk.path("template.pongo")));
     CHECK(desk.canvas->isPaperSpace());
     const auto* tab = desk.window.findChild<QAbstractButton*>(QStringLiteral("layoutTab2"));
     REQUIRE(tab != nullptr);
@@ -224,8 +224,8 @@ TEST_CASE("Layouts of another drawing are chosen from a list", "[ui][layout][ins
     desk.run("COFNIJ");
     CHECK_FALSE(desk.canvas->isPaperSpace());
 
-    desk.save({}, "empty.mcad");
-    CHECK_FALSE(desk.window.addLayoutsOf(desk.path("empty.mcad")));
+    desk.save({}, "empty.pongo");
+    CHECK_FALSE(desk.window.addLayoutsOf(desk.path("empty.pongo")));
 }
 
 TEST_CASE("Nothing in the Insert menu is greyed out", "[ui][insert][menu]") {

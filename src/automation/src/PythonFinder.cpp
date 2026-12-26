@@ -1,10 +1,10 @@
-#include <microcad/automation/PythonFinder.hpp>
+#include <pongocad/automation/PythonFinder.hpp>
 
 #include <QFileInfo>
 #include <QSettings>
 #include <QStandardPaths>
 
-namespace microcad::automation {
+namespace pongocad::automation {
 
 std::optional<QString> findPython() {
     if (const QString chosen = QSettings{}.value(QStringLiteral("automation/python")).toString();
@@ -37,4 +37,4 @@ std::optional<QString> findPython() {
 #endif
 }
 
-} // namespace microcad::automation
+} // namespace pongocad::automation

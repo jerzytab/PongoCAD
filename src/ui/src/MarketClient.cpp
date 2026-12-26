@@ -1,4 +1,4 @@
-#include <microcad/ui/MarketClient.hpp>
+#include <pongocad/ui/MarketClient.hpp>
 
 #include "Translated.hpp"
 
@@ -12,11 +12,11 @@
 #include <memory>
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
-constexpr auto kAddress = "https://gitea.jerzytab.pl/jerzytab/MicroCAD-Marketplace/raw/branch/main/";
+constexpr auto kAddress = "https://gitea.jerzytab.pl/jerzytab/PongoCAD-Marketplace/raw/branch/main/";
 constexpr int kPatienceMs = 20'000; ///< without a single new byte
 
 } // namespace
@@ -67,7 +67,7 @@ void MarketClient::get(const QString& path, qint64 most, Done done, Progress pro
         return;
     }
     QNetworkRequest request{url};
-    request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("MicroCAD"));
+    request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("PongoCAD"));
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::SameOriginRedirectPolicy);
     request.setAttribute(QNetworkRequest::CookieLoadControlAttribute, QNetworkRequest::Manual);
     request.setAttribute(QNetworkRequest::CookieSaveControlAttribute, QNetworkRequest::Manual);
@@ -95,4 +95,4 @@ void MarketClient::get(const QString& path, qint64 most, Done done, Progress pro
     });
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

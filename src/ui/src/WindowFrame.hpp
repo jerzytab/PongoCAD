@@ -7,7 +7,7 @@
 
 class QWidget;
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 /// True where the program can put its own title bar in the place of the system's.
 [[nodiscard]] bool hasOwnFrame();
@@ -22,4 +22,4 @@ void refreshFrame(QWidget& window);
     const QWidget& window, void* message, const std::function<bool(const QPoint&)>& isCaption
 );
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

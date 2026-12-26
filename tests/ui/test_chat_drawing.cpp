@@ -1,11 +1,11 @@
 // What the model of the AI chat can do with a drawing.
 
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/core/model/Document.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/ChatPanel.hpp>
-#include <microcad/ui/DrawingDraft.hpp>
-#include <microcad/ui/MainWindow.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/model/Document.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/ChatPanel.hpp>
+#include <pongocad/ui/DrawingDraft.hpp>
+#include <pongocad/ui/MainWindow.hpp>
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -16,7 +16,7 @@
 #include <QPixmap>
 #include <QTabBar>
 
-using namespace microcad;
+using namespace pongocad;
 using core::geometry::LineSegment;
 
 namespace {

@@ -1,6 +1,6 @@
-#include <microcad/io/patterns/ShapeFile.hpp>
+#include <pongocad/io/patterns/ShapeFile.hpp>
 
-#include <microcad/core/geometry/Angle.hpp>
+#include <pongocad/core/geometry/Angle.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -9,7 +9,7 @@
 #include <span>
 #include <utility>
 
-namespace microcad::io::patterns {
+namespace pongocad::io::patterns {
 
 namespace {
 
@@ -292,4 +292,4 @@ std::optional<std::map<std::string, Shape>> readShapes(std::string_view bytes) {
     return out;
 }
 
-} // namespace microcad::io::patterns
+} // namespace pongocad::io::patterns

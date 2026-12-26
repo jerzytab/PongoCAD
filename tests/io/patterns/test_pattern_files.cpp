@@ -1,16 +1,16 @@
 // Linetypes and hatch patterns from the files of AutoCAD.
 
-#include <microcad/io/patterns/PatternFile.hpp>
+#include <pongocad/io/patterns/PatternFile.hpp>
 
-#include <microcad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <initializer_list>
 #include <string>
 
-using namespace microcad::io::patterns;
-namespace geo = microcad::core::geometry;
+using namespace pongocad::io::patterns;
+namespace geo = pongocad::core::geometry;
 
 namespace {
 

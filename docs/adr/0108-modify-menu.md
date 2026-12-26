@@ -11,7 +11,7 @@ Annotative Object Scale.
 
 ## Decision
 
-- The submenus and their order are those of AutoCAD. Entries for what MicroCAD does not have yet are left out rather than
+- The submenus and their order are those of AutoCAD. Entries for what PongoCAD does not have yet are left out rather than
   greyed out. `ROTATE3D` and `MIRROR3D` are gone.
 - New tools: `SPLINEDIT`, `SETBYLAYER`, `SCALETEXT`, `JUSTIFYTEXT`, `MLEADERALIGN` and `CHSPACE`.
 - New commands with windows: `HATCHEDIT`, `IMAGEADJUST`, `EATTEDIT`, `ATTEDIT`, `BATTMAN` and `BLOCKDESC`. `HATCHEDIT` uses
@@ -24,7 +24,7 @@ Annotative Object Scale.
 - `BATTMAN` works on the definition of a block. Values are kept by tag, so a new tag takes the values of the old one with
   it, also in inserts within other blocks.
 - The contrast of an image, until now only kept for other programs, is drawn.
-- No new data is stored: the version of .mcad files stays the same.
+- No new data is stored: the version of .pongo files stays the same.
 
 ## Consequences
 

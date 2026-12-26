@@ -4,7 +4,7 @@
 
 #include <QNetworkReply>
 
-namespace microcad::assistant {
+namespace pongocad::assistant {
 
 namespace {
 
@@ -56,4 +56,4 @@ QString explainConnection(const QNetworkReply& reply) {
     }
 }
 
-} // namespace microcad::assistant
+} // namespace pongocad::assistant

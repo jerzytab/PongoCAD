@@ -2,11 +2,11 @@
 
 #include "BuiltinTools.hpp"
 
-#include <microcad/core/model/TouchingObjects.hpp>
+#include <pongocad/core/model/TouchingObjects.hpp>
 
 #include <span>
 
-namespace microcad::tools::detail {
+namespace pongocad::tools::detail {
 
 namespace {
 
@@ -64,4 +64,4 @@ std::unique_ptr<Tool> makeSelectTouchingTool() {
     return std::make_unique<SelectTouchingTool>();
 }
 
-} // namespace microcad::tools::detail
+} // namespace pongocad::tools::detail

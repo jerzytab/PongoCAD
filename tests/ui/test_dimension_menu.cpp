@@ -1,8 +1,8 @@
 // The Dimension menu.
 
-#include <microcad/io/native/NativeSerializer.hpp>
-#include <microcad/ui/DocumentFile.hpp>
-#include <microcad/ui/MainWindow.hpp>
+#include <pongocad/io/native/NativeSerializer.hpp>
+#include <pongocad/ui/DocumentFile.hpp>
+#include <pongocad/ui/MainWindow.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -11,7 +11,7 @@
 #include <QMenuBar>
 #include <QTemporaryDir>
 
-using namespace microcad::ui;
+using namespace pongocad::ui;
 
 namespace {
 
@@ -32,8 +32,8 @@ QStringList greyed(const QMenu& menu) {
 
 TEST_CASE("Nothing is greyed out in the Dimension menu", "[ui][dimension][menu]") {
     const QTemporaryDir folder;
-    const auto path = folder.filePath(QStringLiteral("dimensions.mcad"));
-    REQUIRE(microcad::io::native::saveFile({}, toPath(path)));
+    const auto path = folder.filePath(QStringLiteral("dimensions.pongo"));
+    REQUIRE(pongocad::io::native::saveFile({}, toPath(path)));
     MainWindow window;
     REQUIRE(window.openDrawingFile(path));
     CHECK(greyed(*window.findChild<QMenuBar*>()->actions()[7]->menu()).isEmpty());

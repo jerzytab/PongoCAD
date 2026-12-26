@@ -1,9 +1,9 @@
-#include <microcad/ui/CurrentColorDialog.hpp>
+#include <pongocad/ui/CurrentColorDialog.hpp>
 
 #include "MainWindowShared.hpp"
 #include "Translated.hpp"
 
-#include <microcad/ui/CadIcons.hpp>
+#include <pongocad/ui/CadIcons.hpp>
 
 #include <QColorDialog>
 #include <QDialogButtonBox>
@@ -12,7 +12,7 @@
 #include <QPushButton>
 #include <QVBoxLayout>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 CurrentColorDialog::CurrentColorDialog(const core::model::ColorRgb& current, QWidget* parent) : QDialog{parent} {
     setWindowTitle(tl("Current Color"));
@@ -68,4 +68,4 @@ void CurrentColorDialog::askForOther() {
     }
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

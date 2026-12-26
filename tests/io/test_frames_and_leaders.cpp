@@ -1,21 +1,21 @@
 // Frames, transparency, leaders with many arrows and viewports of any shape in both formats.
 
-#include <microcad/core/geometry/Leader.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/Document.hpp>
-#include <microcad/core/model/Layout.hpp>
-#include <microcad/core/model/RasterImage.hpp>
-#include <microcad/io/dxf/DxfFactory.hpp>
-#include <microcad/io/native/NativeSerializer.hpp>
+#include <pongocad/core/geometry/Leader.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/Document.hpp>
+#include <pongocad/core/model/Layout.hpp>
+#include <pongocad/core/model/RasterImage.hpp>
+#include <pongocad/io/dxf/DxfFactory.hpp>
+#include <pongocad/io/native/NativeSerializer.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <filesystem>
 
-namespace dxf = microcad::io::dxf;
-namespace geo = microcad::core::geometry;
-namespace model = microcad::core::model;
-namespace native = microcad::io::native;
+namespace dxf = pongocad::io::dxf;
+namespace geo = pongocad::core::geometry;
+namespace model = pongocad::core::model;
+namespace native = pongocad::io::native;
 
 namespace {
 
@@ -94,7 +94,7 @@ void check(const model::Document& doc) {
 
 } // namespace
 
-TEST_CASE("Frames, arrows and clipped viewports survive a .mcad file", "[io][native][image][leader][viewport]") {
+TEST_CASE("Frames, arrows and clipped viewports survive a .pongo file", "[io][native][image][leader][viewport]") {
     const auto bytes = native::serialize(drawing());
     CHECK(bytes.contains("\"schema_version\": 58"));
     const auto doc = native::deserialize(bytes);
@@ -104,7 +104,7 @@ TEST_CASE("Frames, arrows and clipped viewports survive a .mcad file", "[io][nat
 }
 
 TEST_CASE("Frames, arrows and clipped viewports survive a DXF file", "[io][dxf][image][leader][viewport]") {
-    const auto path = std::filesystem::temp_directory_path() / "microcad_frames_test.dxf";
+    const auto path = std::filesystem::temp_directory_path() / "pongocad_frames_test.dxf";
     REQUIRE(dxf::makeDxfWriter()->writeFile(drawing(), path));
     const auto result = dxf::makeDxfReader()->readFile(path);
     std::filesystem::remove(path);

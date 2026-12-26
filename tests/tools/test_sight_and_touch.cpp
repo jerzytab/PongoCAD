@@ -1,15 +1,15 @@
 #include "fake_host.hpp"
 
-#include <microcad/core/geometry/Hatch.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/TouchingObjects.hpp>
+#include <pongocad/core/geometry/Hatch.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/TouchingObjects.hpp>
 
 #include <catch2/catch_approx.hpp>
 
 #include <algorithm>
 #include <cmath>
 
-using namespace microcad::test;
+using namespace pongocad::test;
 using Catch::Approx;
 
 namespace {

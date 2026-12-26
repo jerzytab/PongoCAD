@@ -1,9 +1,9 @@
-#include <microcad/ui/LinetypeDialog.hpp>
+#include <pongocad/ui/LinetypeDialog.hpp>
 
 #include "LineStyleWidgets.hpp"
 #include "Translated.hpp"
 
-#include <microcad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
 
 #include <QDialogButtonBox>
 #include <QDoubleSpinBox>
@@ -13,7 +13,7 @@
 #include <QTableWidget>
 #include <QVBoxLayout>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 LinetypeDialog::LinetypeDialog(const core::model::Document& document, QWidget* parent)
     : QDialog{parent}
@@ -100,4 +100,4 @@ void LinetypeDialog::focusScale() {
     scale_->selectAll();
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

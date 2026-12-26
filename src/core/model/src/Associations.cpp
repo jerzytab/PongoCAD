@@ -1,14 +1,14 @@
-#include <microcad/core/model/Associations.hpp>
+#include <pongocad/core/model/Associations.hpp>
 
-#include <microcad/core/geometry/Intersections.hpp>
-#include <microcad/core/geometry/Outline.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/DimensionBreaks.hpp>
-#include <microcad/core/model/EditGeometry.hpp>
-#include <microcad/core/model/HatchBoundary.hpp>
-#include <microcad/core/model/ObjectOutline.hpp>
-#include <microcad/core/model/SeenThrough.hpp>
-#include <microcad/core/model/SlopeStrokes.hpp>
+#include <pongocad/core/geometry/Intersections.hpp>
+#include <pongocad/core/geometry/Outline.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/DimensionBreaks.hpp>
+#include <pongocad/core/model/EditGeometry.hpp>
+#include <pongocad/core/model/HatchBoundary.hpp>
+#include <pongocad/core/model/ObjectOutline.hpp>
+#include <pongocad/core/model/SeenThrough.hpp>
+#include <pongocad/core/model/SlopeStrokes.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -17,7 +17,7 @@
 #include <string>
 #include <utility>
 
-namespace microcad::core::model {
+namespace pongocad::core::model {
 
 namespace {
 
@@ -1457,4 +1457,4 @@ std::vector<Entity> followersOf(
     return followers(part, changes);
 }
 
-} // namespace microcad::core::model
+} // namespace pongocad::core::model

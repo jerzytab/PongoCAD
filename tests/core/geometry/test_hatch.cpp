@@ -1,13 +1,13 @@
-#include <microcad/core/geometry/Hatch.hpp>
-#include <microcad/core/geometry/RegionFinder.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/geometry/Hatch.hpp>
+#include <pongocad/core/geometry/RegionFinder.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <cmath>
 #include <vector>
 
-using namespace microcad::core::geometry;
+using namespace pongocad::core::geometry;
 
 namespace {
 
@@ -217,7 +217,7 @@ TEST_CASE("Nothing closed gives no region", "[geometry][region]") {
 }
 
 TEST_CASE("Where the colours of a gradient go", "[geometry][hatch][gradient]") {
-    using namespace microcad::core::geometry;
+    using namespace pongocad::core::geometry;
     Hatch h;
     h.loops = {Polyline::makeRectangle({10, 20}, {50, 40})};
     CHECK_FALSE(h.gradientFill());

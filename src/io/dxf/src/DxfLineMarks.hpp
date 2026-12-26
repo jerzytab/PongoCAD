@@ -11,8 +11,8 @@
 // AutoCAD refuses a file with more than 12 dashes in a linetype. Of a longer
 // pattern only the part that repeats is written, and its texts become inserts too.
 
-#include <microcad/core/geometry/Dashes.hpp>
-#include <microcad/core/model/Document.hpp>
+#include <pongocad/core/geometry/Dashes.hpp>
+#include <pongocad/core/model/Document.hpp>
 
 #include <cstddef>
 #include <optional>
@@ -20,9 +20,10 @@
 #include <string_view>
 #include <vector>
 
-namespace microcad::io::dxf {
+namespace pongocad::io::dxf {
 
-inline constexpr std::string_view kMarkBlock = "MCAD_ZNAK_";
+inline constexpr std::string_view kMarkBlock = "PONGO_ZNAK_";
+inline constexpr std::string_view kOldMarkBlock = "MCAD_ZNAK_"; ///< in older files
 [[nodiscard]] bool isMarkBlock(std::string_view name) noexcept;
 
 /// The drawing with inserts of the symbols of its lines; nullopt when there are none.
@@ -59,4 +60,4 @@ private:
     core::geometry::LinePattern own_{}; ///< from the extended data
 };
 
-} // namespace microcad::io::dxf
+} // namespace pongocad::io::dxf

@@ -1,8 +1,8 @@
 {
-  "name": "microcad",
+  "name": "pongocad",
   "version-string": "0.1.0",
   "description": "Desktop 2D CAD editor in C++23 and Qt 6 with DXF support",
-  "homepage": "https://gitea.jerzytab.pl/jerzytab/MicroCAD",
+  "homepage": "https://gitea.jerzytab.pl/jerzytab/PongoCAD",
   "license": "GPL-3.0-or-later",
   "dependencies": [
     "qtbase",

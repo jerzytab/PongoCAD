@@ -1,6 +1,6 @@
-#include <microcad/ui/Theme.hpp>
+#include <pongocad/ui/Theme.hpp>
 
-#include <microcad/ui/CadIcons.hpp>
+#include <pongocad/ui/CadIcons.hpp>
 
 #include <QFont>
 #include <QLinearGradient>
@@ -12,7 +12,7 @@
 #include <QString>
 #include <QSvgRenderer>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -241,7 +241,7 @@ QIcon CadIcons::icon(CadIconId id, int size) {
     if (id == CadIconId::AppLogoA) {
         QIcon logo;
         for (const int side : {16, 24, 48, 256}) {
-            logo.addFile(QStringLiteral(":/icons/logo/microcad_%1.png").arg(side), QSize{side, side});
+            logo.addFile(QStringLiteral(":/icons/logo/pongocad_%1.png").arg(side), QSize{side, side});
         }
         return logo;
     }
@@ -1661,4 +1661,4 @@ QIcon CadIcons::colorSwatchIcon(const QColor& color) {
     return QIcon{pix};
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

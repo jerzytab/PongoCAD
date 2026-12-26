@@ -2,14 +2,14 @@
 
 #include "fake_host.hpp"
 
-#include <microcad/core/geometry/Dimension.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/tools/ToolInput.hpp>
+#include <pongocad/core/geometry/Dimension.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/tools/ToolInput.hpp>
 
 #include <algorithm>
 #include <numbers>
 
-using namespace microcad::test;
+using namespace pongocad::test;
 using geo::DimensionKind;
 
 namespace {
@@ -66,7 +66,7 @@ TEST_CASE("An arc length follows its arc", "[tools][dimension][associations]") {
     tool->onPoint(host, {90, 90});
     auto smaller = *host.doc.findEntity(arc);
     smaller.geometry = arcOf(50, 0, 90);
-    host.execute(std::make_unique<microcad::core::commands::ModifyEntitiesCommand>(std::vector{*host.doc.findEntity(arc)}, std::vector{smaller}));
+    host.execute(std::make_unique<pongocad::core::commands::ModifyEntitiesCommand>(std::vector{*host.doc.findEntity(arc)}, std::vector{smaller}));
     CHECK(geo::isClose(last(host).value(), 25.0 * std::numbers::pi, 1e-6));
 }
 

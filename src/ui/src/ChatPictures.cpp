@@ -2,9 +2,9 @@
 
 #include "Translated.hpp"
 
-#include <microcad/ui/CadIcons.hpp>
-#include <microcad/ui/ImageStore.hpp>
-#include <microcad/ui/Theme.hpp>
+#include <pongocad/ui/CadIcons.hpp>
+#include <pongocad/ui/ImageStore.hpp>
+#include <pongocad/ui/Theme.hpp>
 
 #include <QBuffer>
 #include <QDialog>
@@ -26,7 +26,7 @@
 #include <cmath>
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -121,7 +121,7 @@ ChatPictureButton::ChatPictureButton(QByteArray picture, const QPixmap& shown, Q
     setAutoRaise(true);
     setFocusPolicy(Qt::NoFocus);
     setCursor(Qt::PointingHandCursor);
-    setStyleSheet(Theme::css(QStringLiteral("ChatPictureButton, microcad--ui--ChatPictureButton { border: none; padding: 0; background: transparent; }")));
+    setStyleSheet(Theme::css(QStringLiteral("ChatPictureButton, pongocad--ui--ChatPictureButton { border: none; padding: 0; background: transparent; }")));
     const auto size = shown.deviceIndependentSize().toSize();
     setIconSize(size);
     setFixedSize(size);
@@ -254,4 +254,4 @@ void ChatPictureStrip::showPictures() {
     emit changed();
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

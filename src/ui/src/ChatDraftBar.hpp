@@ -5,7 +5,7 @@
 class QLabel;
 class QPushButton;
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 class ChatTools;
 
@@ -26,4 +26,4 @@ private:
     QPushButton* discard_{nullptr};
 };
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

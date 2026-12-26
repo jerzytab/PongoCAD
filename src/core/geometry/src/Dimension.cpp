@@ -1,14 +1,14 @@
-#include <microcad/core/geometry/Dimension.hpp>
+#include <pongocad/core/geometry/Dimension.hpp>
 
-#include <microcad/core/geometry/Intersections.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/geometry/Intersections.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <format>
 #include <utility>
 
-namespace microcad::core::geometry {
+namespace pongocad::core::geometry {
 
 namespace {
 
@@ -847,4 +847,4 @@ double Dimension::distanceToPoint(const Vec2& point) const {
     return closestPoint(point).distanceTo(point);
 }
 
-} // namespace microcad::core::geometry
+} // namespace pongocad::core::geometry

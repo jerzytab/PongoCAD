@@ -1,16 +1,16 @@
-add_library(microcad_assistant STATIC
-    include/microcad/assistant/AnswerReader.hpp
-    include/microcad/assistant/ChatHistory.hpp
-    include/microcad/assistant/ChatProvider.hpp
-    include/microcad/assistant/ClaudeClient.hpp
-    include/microcad/assistant/ClaudeStream.hpp
-    include/microcad/assistant/Conversation.hpp
-    include/microcad/assistant/GeminiClient.hpp
-    include/microcad/assistant/KeyStore.hpp
-    include/microcad/assistant/OllamaClient.hpp
-    include/microcad/assistant/OpenAiClient.hpp
-    include/microcad/assistant/Usage.hpp
-    include/microcad/assistant/WebProvider.hpp
+add_library(pongocad_assistant STATIC
+    include/pongocad/assistant/AnswerReader.hpp
+    include/pongocad/assistant/ChatHistory.hpp
+    include/pongocad/assistant/ChatProvider.hpp
+    include/pongocad/assistant/ClaudeClient.hpp
+    include/pongocad/assistant/ClaudeStream.hpp
+    include/pongocad/assistant/Conversation.hpp
+    include/pongocad/assistant/GeminiClient.hpp
+    include/pongocad/assistant/KeyStore.hpp
+    include/pongocad/assistant/OllamaClient.hpp
+    include/pongocad/assistant/OpenAiClient.hpp
+    include/pongocad/assistant/Usage.hpp
+    include/pongocad/assistant/WebProvider.hpp
     src/AnswerReader.cpp
     src/Calls.hpp
     src/ChatHistory.cpp
@@ -28,28 +28,28 @@ add_library(microcad_assistant STATIC
     src/Usage.cpp
     src/WebProvider.cpp
 )
-add_library(MicroCAD::assistant ALIAS microcad_assistant)
+add_library(PongoCAD::assistant ALIAS pongocad_assistant)
 
-set_target_properties(microcad_assistant PROPERTIES
+set_target_properties(pongocad_assistant PROPERTIES
     AUTOMOC ON
 )
 
-target_include_directories(microcad_assistant
+target_include_directories(pongocad_assistant
     PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
         $<INSTALL_INTERFACE:include>
 )
 
-target_link_libraries(microcad_assistant
+target_link_libraries(pongocad_assistant
     PUBLIC
         Qt6::Core
     PRIVATE
-        MicroCAD::core_text
+        PongoCAD::core_text
         Qt6::Network
-        microcad_warnings
-        microcad_sanitizers
+        pongocad_warnings
+        pongocad_sanitizers
 )
 
 if(WIN32)
-    target_link_libraries(microcad_assistant PRIVATE advapi32)
+    target_link_libraries(pongocad_assistant PRIVATE advapi32)
 endif()

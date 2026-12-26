@@ -11,7 +11,7 @@ which symbols are inserted.
 
 ## Decision
 
-1. **A package is one `.mcpack` file**: JSON text with a description (name, version, author, license), an ordinary MicroCAD drawing and possibly
+1. **A package is one `.pongopack` file**: JSON text with a description (name, version, author, license), an ordinary PongoCAD drawing and possibly
    scripts. It is not a ZIP: one text file is easy to check and compare in Git, and unpacking cannot leave the folder.
 2. **Every insert of a block in this drawing is a symbol**, and its layer is the layer of the symbol. Layer "0" means the current layer. So there
    is no separate list of symbols that might disagree with the drawing.
@@ -26,7 +26,7 @@ which symbols are inserted.
 6. **Security.** A file may come from a stranger, so reading refuses bad identifiers, script names with a path, files too large and newer versions of
    the format. Blocks are only data. A script from a package needs the same consent as any other ([ADR 0051](0051-python-automation.md)), also after a
    new version of the package is added.
-7. **The PACKAGE command makes a package** of the blocks of the open drawing. The package `docs/paczki/bdot500-znaki-punktowe.mcpack` was made this
+7. **The PACKAGE command makes a package** of the blocks of the open drawing. The package `docs/paczki/bdot500-znaki-punktowe.pongopack` was made this
    way, and the script next to it draws it. It replaced a trial package with ten signs ([ADR 0054](0054-bdot500-point-signs.md)).
 
 ## Consequences

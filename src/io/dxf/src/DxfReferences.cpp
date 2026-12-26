@@ -2,7 +2,7 @@
 
 #include "DxfRecords.hpp"
 
-#include <microcad/core/geometry/Outline.hpp>
+#include <pongocad/core/geometry/Outline.hpp>
 
 #include <array>
 #include <cmath>
@@ -11,7 +11,7 @@
 #include <optional>
 #include <span>
 
-namespace microcad::io::dxf {
+namespace pongocad::io::dxf {
 
 namespace geo = core::geometry;
 
@@ -194,4 +194,4 @@ std::string clipClass(std::size_t clips) {
         + group(91, std::to_string(clips)) + group(280, "0") + group(281, "0");
 }
 
-} // namespace microcad::io::dxf
+} // namespace pongocad::io::dxf

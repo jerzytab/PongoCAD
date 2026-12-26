@@ -4,7 +4,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -130,4 +130,4 @@ std::vector<assistant::ToolSpec> chatToolSpecs() {
     return out;
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

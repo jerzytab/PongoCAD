@@ -1,4 +1,4 @@
-#include <microcad/assistant/OllamaClient.hpp>
+#include <pongocad/assistant/OllamaClient.hpp>
 
 #include "Calls.hpp"
 #include "Faults.hpp"
@@ -12,7 +12,7 @@
 #include <algorithm>
 #include <utility>
 
-namespace microcad::assistant {
+namespace pongocad::assistant {
 
 namespace {
 
@@ -263,4 +263,4 @@ QString OllamaClient::explainFailure(const QNetworkReply& reply) const {
                                                                   : WebProvider::explainFailure(reply);
 }
 
-} // namespace microcad::assistant
+} // namespace pongocad::assistant

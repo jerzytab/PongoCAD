@@ -21,7 +21,7 @@ gaps made by DIMBREAK and viewports with the shape of an object stayed behind wh
    dimension on a centre line or on what a viewport shows comes along in the same undo step.
 6. **Only a command links lines and viewports**, never drawing one that happens to fit. The property "Associative" shows
    up for them when there is something to follow.
-7. **The `.mcad` format has version 60** when a drawing has such links. In DXF lines of centre marks have our mark; gaps
+7. **The `.pongo` format has version 60** when a drawing has such links. In DXF lines of centre marks have our mark; gaps
    and viewports find their objects by geometry.
 
 ## Consequences

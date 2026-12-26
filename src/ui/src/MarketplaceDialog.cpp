@@ -1,10 +1,10 @@
-#include <microcad/ui/MarketplaceDialog.hpp>
+#include <pongocad/ui/MarketplaceDialog.hpp>
 
 #include "Translated.hpp"
 
-#include <microcad/ui/CadIcons.hpp>
-#include <microcad/ui/DocumentFile.hpp>
-#include <microcad/ui/MarketClient.hpp>
+#include <pongocad/ui/CadIcons.hpp>
+#include <pongocad/ui/DocumentFile.hpp>
+#include <pongocad/ui/MarketClient.hpp>
 
 #include <QDialogButtonBox>
 #include <QDragEnterEvent>
@@ -27,7 +27,7 @@
 #include <array>
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace package = io::package;
 using package::MarketState;
@@ -52,7 +52,7 @@ constexpr std::array kCategories{
         "it.\n\nSymbols inserted in drawings stay there after the package is uninstalled."},
     CategoryInfo{"Not Installed", CadIconId::Package, "Packages from the Marketplace that you do not have yet."},
     CategoryInfo{"Updates", CadIconId::PackageUpdate,
-        "Installed packages with a newer version in the Marketplace. MicroCAD checks this only when you open this window."},
+        "Installed packages with a newer version in the Marketplace. PongoCAD checks this only when you open this window."},
     CategoryInfo{"Add from File", CadIconId::PackageFile, ""},
 };
 
@@ -91,7 +91,7 @@ QString joined(const std::vector<std::string>& names) {
 QStringList packagesIn(const QMimeData& data) {
     QStringList out;
     for (const auto& url : data.urls()) {
-        if (const QString path = url.toLocalFile(); path.endsWith(QStringLiteral(".mcpack"), Qt::CaseInsensitive)) {
+        if (const QString path = url.toLocalFile(); path.endsWith(QStringLiteral(".pongopack"), Qt::CaseInsensitive)) {
             out.append(path);
         }
     }
@@ -234,9 +234,9 @@ QWidget* MarketplaceDialog::filePage() {
     layout->addWidget(title);
     auto* about = new QLabel{
         tl(
-            "Choose a .mcpack file, for example your own package made with PACKAGE or one you got from someone. "
+            "Choose a .pongopack file, for example your own package made with PACKAGE or one you got from someone. "
             "You can also drag the file onto this window.\n\nA package with the same identifier will be "
-            "replaced. MicroCAD asks for consent before running scripts from a package."),
+            "replaced. PongoCAD asks for consent before running scripts from a package."),
         page
     };
     about->setWordWrap(true);
@@ -246,7 +246,7 @@ QWidget* MarketplaceDialog::filePage() {
     layout->addStretch(1);
     connect(choose, &QPushButton::clicked, this, [this] {
         addFiles(QFileDialog::getOpenFileNames(
-            this, tl("Add Package"), folder_, tl("MicroCAD packages (*.mcpack)")
+            this, tl("Add Package"), folder_, tl("PongoCAD packages (*.pongopack)")
         ));
     });
     return page;
@@ -419,7 +419,7 @@ void MarketplaceDialog::refresh() {
         }
         if (const auto scripts = offer != nullptr ? offer->scripts : scriptNames(*own); !scripts.empty()) {
             lines.append({QString{}, tl("Scripts (%1): %2").arg(scripts.size()).arg(joined(scripts))});
-            lines.append(tl("MicroCAD asks for consent before running a script."));
+            lines.append(tl("PongoCAD asks for consent before running a script."));
         }
     } else {
         const auto& info = kCategories[static_cast<std::size_t>(category())];
@@ -563,4 +563,4 @@ void MarketplaceDialog::finish(const package::MarketEntry& entry, const std::exp
     downloadNext();
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

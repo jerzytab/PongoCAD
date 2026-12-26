@@ -1,6 +1,6 @@
-#include <microcad/ui/Theme.hpp>
+#include <pongocad/ui/Theme.hpp>
 
-#include <microcad/ui/HatchDialog.hpp>
+#include <pongocad/ui/HatchDialog.hpp>
 
 #include <QDialogButtonBox>
 #include <QDoubleSpinBox>
@@ -19,7 +19,7 @@
 #include "AngleSpinBox.hpp"
 #include "Translated.hpp"
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace geo = core::geometry;
 
@@ -163,4 +163,4 @@ tools::ToolSettings HatchDialog::settings() const {
     return result;
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

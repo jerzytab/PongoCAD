@@ -1,18 +1,18 @@
 #include "../../tools/fake_host.hpp"
 
-#include <microcad/core/commands/Paste.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/Associations.hpp>
-#include <microcad/core/model/EditGeometry.hpp>
-#include <microcad/tools/EntityProperties.hpp>
+#include <pongocad/core/commands/Paste.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/Associations.hpp>
+#include <pongocad/core/model/EditGeometry.hpp>
+#include <pongocad/tools/EntityProperties.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
 #include <array>
 
-using namespace microcad::test;
-namespace cmd = microcad::core::commands;
+using namespace pongocad::test;
+namespace cmd = pongocad::core::commands;
 
 namespace {
 

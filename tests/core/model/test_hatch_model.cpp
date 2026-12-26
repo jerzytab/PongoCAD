@@ -1,13 +1,13 @@
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/HatchBoundary.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/HatchBoundary.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <array>
 #include <vector>
 
-namespace geo = microcad::core::geometry;
-using namespace microcad::core::model;
+namespace geo = pongocad::core::geometry;
+using namespace pongocad::core::model;
 using geo::isClose;
 
 namespace {
@@ -121,8 +121,8 @@ TEST_CASE("Hatch boundary looks as far as it has to", "[model][hatch]") {
 }
 
 TEST_CASE("A gradient moves, turns and scales with its area", "[model][hatch][gradient]") {
-    namespace geo = microcad::core::geometry;
-    namespace model = microcad::core::model;
+    namespace geo = pongocad::core::geometry;
+    namespace model = pongocad::core::model;
     geo::Hatch h;
     h.loops = {geo::Polyline::makeRectangle({0, 0}, {40, 20})};
     h.gradient.emplace();

@@ -1,14 +1,14 @@
 #pragma once
 
-#include <microcad/core/geometry/Angle.hpp>
-#include <microcad/core/model/Units.hpp>
+#include <pongocad/core/geometry/Angle.hpp>
+#include <pongocad/core/model/Units.hpp>
 
 #include <QDoubleSpinBox>
 
 #include <cmath>
 #include <optional>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 /// Shows and reads an angle in the units of the drawing. value() stays in
 /// degrees, counterclockwise.
@@ -53,4 +53,4 @@ private:
     Kind kind_;
 };
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

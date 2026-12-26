@@ -1,13 +1,13 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include <microcad/tools/CommandCatalog.hpp>
+#include <pongocad/tools/CommandCatalog.hpp>
 
 #include <set>
 #include <string_view>
 
-using microcad::tools::findCommand;
-using microcad::tools::standardCommands;
-using microcad::tools::suggestCommands;
+using pongocad::tools::findCommand;
+using pongocad::tools::standardCommands;
+using pongocad::tools::suggestCommands;
 
 TEST_CASE("Command catalog resolves every kind of name to the canonical command", "[tools][commands]") {
     const auto commands = standardCommands();

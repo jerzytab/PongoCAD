@@ -1,12 +1,12 @@
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/core/commands/LineText.hpp>
-#include <microcad/core/geometry/Text.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/commands/LineText.hpp>
+#include <pongocad/core/geometry/Text.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
-using namespace microcad::core;
-namespace geo = microcad::core::geometry;
+using namespace pongocad::core;
+namespace geo = pongocad::core::geometry;
 using commands::SetLineTextCommand;
 
 namespace {

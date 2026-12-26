@@ -2,19 +2,19 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/Document.hpp>
-#include <microcad/core/model/EditGeometry.hpp>
-#include <microcad/core/snap/SnapEngine.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/Document.hpp>
+#include <pongocad/core/model/EditGeometry.hpp>
+#include <pongocad/core/snap/SnapEngine.hpp>
 
 #include <vector>
 
 namespace {
 
-using namespace microcad::core::geometry;
-using namespace microcad::core::model;
-using microcad::core::snap::SnapEngine;
-using microcad::core::snap::SnapType;
+using namespace pongocad::core::geometry;
+using namespace pongocad::core::model;
+using pongocad::core::snap::SnapEngine;
+using pongocad::core::snap::SnapType;
 
 const Ellipse kEllipse{Vec2{10.0, 0.0}, Vec2{5.0, 0.0}, 0.6, Angle{}, Angle{}};
 

@@ -2,15 +2,15 @@
 
 #include "Translated.hpp"
 
-#include <microcad/ui/ChatTools.hpp>
-#include <microcad/ui/Theme.hpp>
+#include <pongocad/ui/ChatTools.hpp>
+#include <pongocad/ui/Theme.hpp>
 
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
 #include <QVBoxLayout>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 ChatDraftBar::ChatDraftBar(ChatTools& tools, QWidget* parent) : QFrame{parent}, tools_{tools} {
     setObjectName(QStringLiteral("chatDraft"));
@@ -49,4 +49,4 @@ void ChatDraftBar::showWaiting(bool answering) {
     setVisible(!waiting.isEmpty());
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

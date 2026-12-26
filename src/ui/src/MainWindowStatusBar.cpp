@@ -1,13 +1,13 @@
 // MainWindow: status bar and its popup menus.
 
-#include <microcad/ui/MainWindow.hpp>
+#include <pongocad/ui/MainWindow.hpp>
 
-#include <microcad/ui/CadIcons.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/CommandLineDock.hpp>
-#include <microcad/ui/ObjectSnapDialog.hpp>
-#include <microcad/ui/Theme.hpp>
-#include <microcad/tools/CommandCatalog.hpp>
+#include <pongocad/ui/CadIcons.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/CommandLineDock.hpp>
+#include <pongocad/ui/ObjectSnapDialog.hpp>
+#include <pongocad/ui/Theme.hpp>
+#include <pongocad/tools/CommandCatalog.hpp>
 
 #include <QAction>
 #include <QActionGroup>
@@ -49,7 +49,7 @@
 #include "Translated.hpp"
 #include "OsnapModes.hpp"
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -841,4 +841,4 @@ void MainWindow::setupStatusBar() {
 }
 
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

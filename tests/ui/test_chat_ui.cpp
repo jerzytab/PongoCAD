@@ -1,10 +1,10 @@
 // The AI chat, with a provider that answers what the test says.
 
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/ChatPanel.hpp>
-#include <microcad/ui/MainWindow.hpp>
-#include <microcad/ui/ProgramSettings.hpp>
-#include <microcad/ui/SettingsPage.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/ChatPanel.hpp>
+#include <pongocad/ui/MainWindow.hpp>
+#include <pongocad/ui/ProgramSettings.hpp>
+#include <pongocad/ui/SettingsPage.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -34,8 +34,8 @@
 #include <array>
 #include <memory>
 
-using namespace microcad;
-using namespace microcad::assistant;
+using namespace pongocad;
+using namespace pongocad::assistant;
 
 namespace {
 

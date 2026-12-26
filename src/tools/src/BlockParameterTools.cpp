@@ -3,9 +3,9 @@
 
 #include "BuiltinTools.hpp"
 
-#include <microcad/core/commands/BlockCommands.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/BlockParameters.hpp>
+#include <pongocad/core/commands/BlockCommands.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/BlockParameters.hpp>
 
 #include <algorithm>
 #include <limits>
@@ -13,7 +13,7 @@
 #include <string_view>
 #include <utility>
 
-namespace microcad::tools::detail {
+namespace pongocad::tools::detail {
 
 namespace {
 
@@ -744,4 +744,4 @@ std::unique_ptr<Tool> makeBlockListGripTool() {
     return std::make_unique<BlockListGripTool>();
 }
 
-} // namespace microcad::tools::detail
+} // namespace pongocad::tools::detail

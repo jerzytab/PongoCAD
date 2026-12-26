@@ -1,8 +1,8 @@
-#include <microcad/core/commands/Images.hpp>
+#include <pongocad/core/commands/Images.hpp>
 
-#include <microcad/core/commands/BlockCommands.hpp>
-#include <microcad/core/commands/References.hpp>
-#include <microcad/core/model/Block.hpp>
+#include <pongocad/core/commands/BlockCommands.hpp>
+#include <pongocad/core/commands/References.hpp>
+#include <pongocad/core/model/Block.hpp>
 
 #include "ChangeEverywhere.hpp"
 
@@ -11,7 +11,7 @@
 #include <optional>
 #include <utility>
 
-namespace microcad::core::commands {
+namespace pongocad::core::commands {
 
 namespace {
 
@@ -119,4 +119,4 @@ std::unique_ptr<Command> detachImage(const model::Document& document, std::strin
     return ids.empty() ? nullptr : std::make_unique<RemoveEntitiesCommand>(std::move(ids));
 }
 
-} // namespace microcad::core::commands
+} // namespace pongocad::core::commands

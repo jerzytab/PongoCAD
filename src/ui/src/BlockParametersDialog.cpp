@@ -1,9 +1,9 @@
-#include <microcad/ui/BlockParametersDialog.hpp>
-#include <microcad/ui/Theme.hpp>
+#include <pongocad/ui/BlockParametersDialog.hpp>
+#include <pongocad/ui/Theme.hpp>
 
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/BlockFormulas.hpp>
-#include <microcad/core/model/Calculator.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/BlockFormulas.hpp>
+#include <pongocad/core/model/Calculator.hpp>
 
 #include "LooksButton.hpp"
 #include "Translated.hpp"
@@ -27,7 +27,7 @@
 #include <optional>
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -546,4 +546,4 @@ void BlockParametersDialog::removeVariable() {
     variables_->selectRow(std::min(row, variables_->rowCount() - 1));
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

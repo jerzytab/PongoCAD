@@ -1,10 +1,10 @@
 // Stage 6: the PROPERTIES palette and QSELECT.
 
-#include <microcad/core/geometry/Primitives.hpp>
-#include <microcad/core/model/Document.hpp>
-#include <microcad/tools/EntityProperties.hpp>
-#include <microcad/ui/MainWindow.hpp>
-#include <microcad/ui/PropertiesPanel.hpp>
+#include <pongocad/core/geometry/Primitives.hpp>
+#include <pongocad/core/model/Document.hpp>
+#include <pongocad/tools/EntityProperties.hpp>
+#include <pongocad/ui/MainWindow.hpp>
+#include <pongocad/ui/PropertiesPanel.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -20,13 +20,13 @@
 
 namespace {
 
-namespace geo = microcad::core::geometry;
-namespace model = microcad::core::model;
-using microcad::tools::PropertyValue;
-using microcad::ui::PropertiesPanel;
+namespace geo = pongocad::core::geometry;
+namespace model = pongocad::core::model;
+using pongocad::tools::PropertyValue;
+using pongocad::ui::PropertiesPanel;
 
 /// Types a command as on the command line (the slot is private).
-void submit(microcad::ui::MainWindow& window, const QString& command) {
+void submit(pongocad::ui::MainWindow& window, const QString& command) {
     QMetaObject::invokeMethod(&window, "onCommandSubmitted", Qt::DirectConnection, Q_ARG(QString, command));
 }
 
@@ -44,7 +44,7 @@ TEST_CASE("The palette shows a circle and reports a typed radius", "[ui][propert
     std::vector<Edit> edits;
     panel.setEditCallback([&](const std::string& key, const PropertyValue& value) { edits.push_back({key, value}); });
 
-    panel.showSheet(doc, microcad::tools::describeSelection(doc, ids));
+    panel.showSheet(doc, pongocad::tools::describeSelection(doc, ids));
     CHECK(panel.title() == QStringLiteral("Okrąg"));
     auto* radius = qobject_cast<QLineEdit*>(panel.editorFor("radius"));
     REQUIRE(radius != nullptr);
@@ -60,7 +60,7 @@ TEST_CASE("The palette shows a circle and reports a typed radius", "[ui][propert
     CHECK(std::get<double>(edits[0].value) == 4.5);
 
     // Rebuilding from inside the callback must not delete the editor in use.
-    panel.showSheet(doc, microcad::tools::describeSelection(doc, {}));
+    panel.showSheet(doc, pongocad::tools::describeSelection(doc, {}));
     QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
     CHECK(panel.title() == QStringLiteral("Brak wyboru"));
     CHECK(panel.editorFor("radius") == nullptr);
@@ -68,7 +68,7 @@ TEST_CASE("The palette shows a circle and reports a typed radius", "[ui][propert
 
 TEST_CASE("PROPERTIES and QSELECT are working commands", "[ui][properties]") {
     QSettings{}.remove(QStringLiteral("files/recent"));
-    microcad::ui::MainWindow window;
+    pongocad::ui::MainWindow window;
     CHECK(window.isCommandAvailable(QStringLiteral("WŁAŚCIWOŚCI")));
     CHECK(window.isCommandAvailable(QStringLiteral("PROPERTIES")));
     CHECK(window.isCommandAvailable(QStringLiteral("SZYBKIWYBÓR")));

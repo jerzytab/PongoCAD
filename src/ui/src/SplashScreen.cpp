@@ -1,8 +1,8 @@
-#include <microcad/ui/SplashScreen.hpp>
+#include <pongocad/ui/SplashScreen.hpp>
 
 #include "Translated.hpp"
 
-#include <microcad/ui/CadIcons.hpp>
+#include <pongocad/ui/CadIcons.hpp>
 
 #include <QApplication>
 #include <QDialog>
@@ -19,7 +19,7 @@
 #include <cmath>
 #include <numbers>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -207,7 +207,7 @@ QPixmap SplashScreen::picture(const QString& version, const QString& releaseName
     QLinearGradient blue{0.0, -72.0, 0.0, 0.0};
     blue.setColorAt(0.0, QColor{134, 190, 255});
     blue.setColorAt(1.0, QColor{53, 116, 240});
-    word(p, QStringLiteral("MicroCAD"), QFont::Black, kMargin, 212.0, 67.0, 480.0, false, blue);
+    word(p, QStringLiteral("PongoCAD"), QFont::Black, kMargin, 212.0, 67.0, 480.0, false, blue);
     word(p, shortVersion(version), QFont::Black, right, 212.0, 67.0, 190.0, true, Qt::white);
     word(p, releaseName, QFont::DemiBold, right, 256.0, 27.0, 400.0, true, QColor{205, 216, 232});
 
@@ -271,4 +271,4 @@ void SplashScreen::paintEvent(QPaintEvent* /*event*/) {
     painter.drawText(QRect{0, kSize.height() - 32, kSize.width(), 22}, Qt::AlignCenter, message_);
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

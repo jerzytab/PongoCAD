@@ -1,9 +1,9 @@
-#include <microcad/ui/UnitsDialog.hpp>
+#include <pongocad/ui/UnitsDialog.hpp>
 
 #include "Translated.hpp"
 
-#include <microcad/core/geometry/Angle.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/geometry/Angle.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
 
 #include <QButtonGroup>
 #include <QCheckBox>
@@ -21,7 +21,7 @@
 #include <array>
 #include <cmath>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -313,4 +313,4 @@ std::optional<double> ZeroDirectionDialog::direction() const {
     });
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

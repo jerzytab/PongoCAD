@@ -1,11 +1,11 @@
 // Dimensions and hatches follow the objects they were put on.
 
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/core/commands/Paste.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/Associations.hpp>
-#include <microcad/core/model/EditGeometry.hpp>
-#include <microcad/core/model/HatchBoundary.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/commands/Paste.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/Associations.hpp>
+#include <pongocad/core/model/EditGeometry.hpp>
+#include <pongocad/core/model/HatchBoundary.hpp>
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -15,9 +15,9 @@
 #include <numbers>
 #include <vector>
 
-namespace geo = microcad::core::geometry;
-using namespace microcad::core::model;
-using namespace microcad::core::commands;
+namespace geo = pongocad::core::geometry;
+using namespace pongocad::core::model;
+using namespace pongocad::core::commands;
 using Catch::Approx;
 
 namespace {

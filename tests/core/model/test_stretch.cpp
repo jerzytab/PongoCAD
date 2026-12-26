@@ -1,12 +1,12 @@
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/Entity.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/Entity.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <vector>
 
-namespace geo = microcad::core::geometry;
-namespace model = microcad::core::model;
+namespace geo = pongocad::core::geometry;
+namespace model = pongocad::core::model;
 
 namespace {
 

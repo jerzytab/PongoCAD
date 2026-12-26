@@ -9,7 +9,7 @@ require including the texts of the licenses and making the source code available
 
 ## Decision
 1. **CPack** with the `package` preset (Release, without tests) makes a ZIP archive.
-2. **Everything lies next to `MicroCAD.exe`**, so there is one obvious file to run, and Qt
+2. **Everything lies next to `PongoCAD.exe`**, so there is one obvious file to run, and Qt
    plugins are found without `qt.conf`. The GCC libraries are taken from the compiler that
    builds the program, not from Qt, which was built with an older version.
 3. **A separate source package** also contains libdxfrw in `third_party/`, which CMake uses when

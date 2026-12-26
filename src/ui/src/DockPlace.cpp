@@ -3,7 +3,7 @@
 #include <QDockWidget>
 #include <QMainWindow>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 void dockAsTab(QDockWidget& panel, Qt::DockWidgetArea area) {
     auto* window = qobject_cast<QMainWindow*>(panel.parentWidget());
@@ -30,4 +30,4 @@ void dockAsTab(QDockWidget& panel, Qt::DockWidgetArea area) {
     }
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

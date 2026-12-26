@@ -1,12 +1,12 @@
-#include <microcad/core/model/RasterImage.hpp>
+#include <pongocad/core/model/RasterImage.hpp>
 
-#include <microcad/core/geometry/Outline.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/geometry/Outline.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
 
 #include <algorithm>
 #include <cmath>
 
-namespace microcad::core::model {
+namespace pongocad::core::model {
 
 namespace geo = geometry;
 
@@ -82,4 +82,4 @@ double RasterImage::distanceToPoint(const geometry::Vec2& point) const noexcept 
     return frame().distanceToPoint(point);
 }
 
-} // namespace microcad::core::model
+} // namespace pongocad::core::model

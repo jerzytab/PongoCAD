@@ -1,10 +1,10 @@
-#include <microcad/core/geometry/Primitives.hpp>
-#include <microcad/core/model/Document.hpp>
-#include <microcad/io/native/NativeSerializer.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/DocumentFile.hpp>
-#include <microcad/ui/MainWindow.hpp>
-#include <microcad/ui/QuickPropertiesPanel.hpp>
+#include <pongocad/core/geometry/Primitives.hpp>
+#include <pongocad/core/model/Document.hpp>
+#include <pongocad/io/native/NativeSerializer.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/DocumentFile.hpp>
+#include <pongocad/ui/MainWindow.hpp>
+#include <pongocad/ui/QuickPropertiesPanel.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -16,8 +16,8 @@
 #include <QTemporaryDir>
 #include <QToolButton>
 
-using namespace microcad;
-using namespace microcad::ui;
+using namespace pongocad;
+using namespace pongocad::ui;
 namespace geo = core::geometry;
 namespace model = core::model;
 
@@ -30,7 +30,7 @@ struct Opened {
     QuickPropertiesPanel* panel{nullptr};
 
     explicit Opened(const model::Document& doc) {
-        const auto path = folder.filePath(QStringLiteral("quick.mcad"));
+        const auto path = folder.filePath(QStringLiteral("quick.pongo"));
         REQUIRE(io::native::saveFile(doc, toPath(path)));
         REQUIRE(window.openDrawingFile(path));
         canvas = window.findChild<CanvasWidget*>();

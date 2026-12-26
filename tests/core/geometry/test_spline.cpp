@@ -1,12 +1,12 @@
-#include <microcad/core/geometry/Spline.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/geometry/Spline.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <cmath>
 #include <vector>
 
-using namespace microcad::core::geometry;
+using namespace pongocad::core::geometry;
 
 namespace {
 

@@ -1,6 +1,6 @@
-#include <microcad/ui/Theme.hpp>
+#include <pongocad/ui/Theme.hpp>
 
-#include <microcad/ui/FindDialog.hpp>
+#include <pongocad/ui/FindDialog.hpp>
 
 #include "Translated.hpp"
 
@@ -19,7 +19,7 @@
 
 #include <algorithm>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -285,4 +285,4 @@ void FindDialog::replaceAll() {
     summary_->setText(tl("Replaced: %1. UNDO brings the old texts back.").arg(count));
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

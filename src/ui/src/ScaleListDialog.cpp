@@ -1,7 +1,7 @@
-#include <microcad/ui/ScaleListDialog.hpp>
+#include <pongocad/ui/ScaleListDialog.hpp>
 
-#include <microcad/core/geometry/Annotation.hpp>
-#include <microcad/core/model/Layout.hpp>
+#include <pongocad/core/geometry/Annotation.hpp>
+#include <pongocad/core/model/Layout.hpp>
 
 #include "AskScale.hpp"
 #include "Translated.hpp"
@@ -17,7 +17,7 @@
 #include <functional>
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 ScaleListDialog::ScaleListDialog(std::vector<double> scales, QWidget* parent) : QDialog{parent}, scales_{std::move(scales)} {
     setWindowTitle(tl("Scale List"));
@@ -88,4 +88,4 @@ void ScaleListDialog::remove() {
     }
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

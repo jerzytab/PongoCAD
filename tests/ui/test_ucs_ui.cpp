@@ -1,12 +1,12 @@
 // UCS on the canvas: Ortho, polar tracking, the fields of Tab, typing and files.
 
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/io/native/NativeSerializer.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/MainWindow.hpp>
-#include <microcad/ui/NamedUcsDialog.hpp>
-#include <microcad/ui/PropertiesPanel.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/io/native/NativeSerializer.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/MainWindow.hpp>
+#include <pongocad/ui/NamedUcsDialog.hpp>
+#include <pongocad/ui/PropertiesPanel.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -23,16 +23,16 @@
 #include <filesystem>
 #include <cmath>
 
-namespace geo = microcad::core::geometry;
-namespace model = microcad::core::model;
-using microcad::tools::ToolKind;
-using microcad::ui::CanvasWidget;
+namespace geo = pongocad::core::geometry;
+namespace model = pongocad::core::model;
+using pongocad::tools::ToolKind;
+using pongocad::ui::CanvasWidget;
 
 namespace {
 
 struct Desk {
     model::Document doc;
-    microcad::core::commands::UndoStack undo;
+    pongocad::core::commands::UndoStack undo;
     CanvasWidget canvas;
 
     explicit Desk(double degrees) {
@@ -122,7 +122,7 @@ TEST_CASE("The grid turns with the UCS", "[ui][ucs]") {
 }
 
 TEST_CASE("The UCS is saved in the drawing", "[ui][ucs]") {
-    namespace native = microcad::io::native;
+    namespace native = pongocad::io::native;
     model::Document doc;
     CHECK_FALSE(QByteArray::fromStdString(native::serialize(doc)).contains("\"ucs\""));
     const model::Ucs ucs{{1.5, -2.0}, geo::Angle::fromDegrees(30.0)};
@@ -154,7 +154,7 @@ TEST_CASE("The label below the cube asks for the UCS menu", "[ui][ucs]") {
 
 TEST_CASE("Saved systems are renamed, used and deleted in a window", "[ui][ucs]") {
     const model::Ucs ucs{{5, 6}, geo::Angle::fromDegrees(30.0)};
-    microcad::ui::NamedUcsDialog dialog{{ucs, {}, {{"Hala", {}}}}, {}};
+    pongocad::ui::NamedUcsDialog dialog{{ucs, {}, {{"Hala", {}}}}, {}};
     const auto press = [&](const char* name) { dialog.findChild<QPushButton*>(QLatin1String{name})->click(); };
     auto* table = dialog.findChild<QTableWidget*>(QStringLiteral("namedUcs"));
     REQUIRE(table->rowCount() == 1);
@@ -174,7 +174,7 @@ TEST_CASE("Saved systems are renamed, used and deleted in a window", "[ui][ucs]"
 }
 
 TEST_CASE("The toolbar shows and changes the current UCS", "[ui][ucs]") {
-    microcad::ui::MainWindow window;
+    pongocad::ui::MainWindow window;
     const auto run = [&](const QString& command) { QMetaObject::invokeMethod(&window, "onCommandSubmitted", Q_ARG(QString, command)); };
     run(QStringLiteral("NOWY"));
     REQUIRE(window.findChild<QToolBar*>(QStringLiteral("UcsToolbar")) != nullptr);
@@ -231,7 +231,7 @@ TEST_CASE("The view turns to the UCS and windows stay level on the screen", "[ui
 }
 
 TEST_CASE("PLAN turns the view to the current UCS", "[ui][ucs]") {
-    microcad::ui::MainWindow window;
+    pongocad::ui::MainWindow window;
     const auto run = [&](const QString& command) { QMetaObject::invokeMethod(&window, "onCommandSubmitted", Q_ARG(QString, command)); };
     run(QStringLiteral("NOWY"));
     auto* canvas = window.findChild<CanvasWidget*>();
@@ -253,10 +253,10 @@ TEST_CASE("The palette shows and takes angles of the UCS", "[ui][ucs]") {
     text.content = "A";
     text.rotation = geo::Angle::fromDegrees(30.0);
     const std::vector ids{doc.addEntity(text)};
-    microcad::ui::PropertiesPanel panel;
+    pongocad::ui::PropertiesPanel panel;
     std::vector<double> typed;
-    panel.setEditCallback([&](const std::string&, const microcad::tools::PropertyValue& value) { typed.push_back(std::get<double>(value)); });
-    panel.showSheet(doc, microcad::tools::describeSelection(doc, ids));
+    panel.setEditCallback([&](const std::string&, const pongocad::tools::PropertyValue& value) { typed.push_back(std::get<double>(value)); });
+    panel.showSheet(doc, pongocad::tools::describeSelection(doc, ids));
     auto* rotation = qobject_cast<QLineEdit*>(panel.editorFor("rotation"));
     REQUIRE(rotation != nullptr);
     CHECK(rotation->text().toStdString() == model::formatDirection(doc.units(), 0.0));
@@ -268,7 +268,7 @@ TEST_CASE("The palette shows and takes angles of the UCS", "[ui][ucs]") {
 }
 
 TEST_CASE("The turn of the view is saved in the drawing", "[ui][ucs]") {
-    namespace native = microcad::io::native;
+    namespace native = pongocad::io::native;
     model::Document doc;
     CHECK_FALSE(QByteArray::fromStdString(native::serialize(doc)).contains("view_rotation"));
     doc.setViewRotation(geo::Angle::fromDegrees(-30.0));
@@ -280,14 +280,14 @@ TEST_CASE("The turn of the view is saved in the drawing", "[ui][ucs]") {
 }
 
 TEST_CASE("A drawing opens turned as it was left", "[ui][ucs]") {
-    const auto path = std::filesystem::temp_directory_path() / "microcad_test_view_turn.mcad";
+    const auto path = std::filesystem::temp_directory_path() / "pongocad_test_view_turn.pongo";
     {
         model::Document doc;
         doc.addEntity(geo::LineSegment{{0.0, 0.0}, {100.0, 0.0}});
         doc.setViewRotation(geo::Angle::fromDegrees(33.3));
-        REQUIRE(microcad::io::native::saveFile(doc, path));
+        REQUIRE(pongocad::io::native::saveFile(doc, path));
     }
-    microcad::ui::MainWindow window;
+    pongocad::ui::MainWindow window;
     REQUIRE(window.openDrawingFile(QString::fromStdU16String(path.u16string())));
     std::filesystem::remove(path);
     auto* canvas = window.findChild<CanvasWidget*>();

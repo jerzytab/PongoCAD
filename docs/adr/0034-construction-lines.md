@@ -23,13 +23,13 @@ snapping, Zoom Extents, plotting, hatching and drawing on the screen.
    of the refusal. FILLET and CHAMFER compute the corner on a long enough segment and give back a ray.
 5. Hatches accept construction lines as a boundary. REGION skips them, because alone they do not make a
    closed outline.
-6. `.mcad`: the types `xline` and `ray`, schema 17, written only when the drawing contains them. DXF: real
+6. `.pongo`: the types `xline` and `ray`, schema 17, written only when the drawing contains them. DXF: real
    `XLINE` and `RAY`.
 7. The Polish name of RAY is PÓŁPROSTA as in the Polish AutoCAD. PROMIEŃ stays as an alias.
 
 ## Consequences
 
-- An older version of MicroCAD cannot open a drawing with a construction line.
+- An older version of PongoCAD cannot open a drawing with a construction line.
 - A line in DXF that runs along the Z axis has no direction in the plane; it is skipped and listed in the
   import report.
 - A selection window never contains the whole line; a crossing window or a click selects it.

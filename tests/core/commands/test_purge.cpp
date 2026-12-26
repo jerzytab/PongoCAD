@@ -1,13 +1,13 @@
-#include <microcad/core/commands/BlockCommands.hpp>
-#include <microcad/core/commands/Purge.hpp>
+#include <pongocad/core/commands/BlockCommands.hpp>
+#include <pongocad/core/commands/Purge.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
 
-namespace commands = microcad::core::commands;
-namespace geo = microcad::core::geometry;
-namespace model = microcad::core::model;
+namespace commands = pongocad::core::commands;
+namespace geo = pongocad::core::geometry;
+namespace model = pongocad::core::model;
 
 namespace {
 

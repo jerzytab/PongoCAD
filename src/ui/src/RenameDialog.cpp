@@ -1,4 +1,4 @@
-#include <microcad/ui/RenameDialog.hpp>
+#include <pongocad/ui/RenameDialog.hpp>
 
 #include "Translated.hpp"
 
@@ -13,7 +13,7 @@
 #include <array>
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 using core::commands::NamedKind;
 using core::commands::NameProblem;
@@ -131,4 +131,4 @@ void RenameDialog::rename() {
     }
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

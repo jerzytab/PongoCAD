@@ -1,4 +1,4 @@
-#include <microcad/assistant/GeminiClient.hpp>
+#include <pongocad/assistant/GeminiClient.hpp>
 
 #include "Calls.hpp"
 #include "Efforts.hpp"
@@ -12,7 +12,7 @@
 #include <array>
 #include <utility>
 
-namespace microcad::assistant {
+namespace pongocad::assistant {
 
 namespace {
 
@@ -299,4 +299,4 @@ QString GeminiClient::checkPath() const { return QStringLiteral("v1beta/models?p
 
 QString GeminiClient::explainRefusal(int status, const QJsonObject& body) const { return explainError(status, body); }
 
-} // namespace microcad::assistant
+} // namespace pongocad::assistant

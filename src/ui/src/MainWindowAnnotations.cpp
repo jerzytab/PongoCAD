@@ -1,9 +1,9 @@
 // The annotation scale and annotative objects.
 
-#include <microcad/core/model/Annotations.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/MainWindow.hpp>
-#include <microcad/ui/ObjectScaleDialog.hpp>
+#include <pongocad/core/model/Annotations.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/MainWindow.hpp>
+#include <pongocad/ui/ObjectScaleDialog.hpp>
 
 #include "AskScale.hpp"
 #include "MainWindowShared.hpp"
@@ -17,7 +17,7 @@
 #include <utility>
 #include <vector>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace model = core::model;
 
@@ -185,4 +185,4 @@ void MainWindow::openObjectScales() {
     appendHistory(tl("OBJECTSCALE Objects changed: %1").arg(count));
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

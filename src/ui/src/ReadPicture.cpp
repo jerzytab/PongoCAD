@@ -1,7 +1,7 @@
 // Reading pictures from files. On Windows by its own decoders: they know TIFF,
 // which this Qt does not, and read a part of a large file with little memory.
 
-#include <microcad/ui/ImageStore.hpp>
+#include <pongocad/ui/ImageStore.hpp>
 
 #include "Translated.hpp"
 
@@ -17,7 +17,7 @@
 #include <cmath>
 #include <limits>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -182,4 +182,4 @@ std::expected<QSize, QString> pictureSize(const QString& file) {
     return size;
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

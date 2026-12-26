@@ -20,7 +20,7 @@ picked one by one.
    others are rounded. Parts may join, fall apart or disappear.
 5. **A second selection**: a tool that returns `wantsMoreObjects()` after `start()` gets another set,
    selected like the first one, also with a window.
-6. **`.mcad` has the lowest version that holds the drawing** (from 14): 15 only with a gradient, 16 with a
+6. **`.pongo` has the lowest version that holds the drawing** (from 14): 15 only with a gradient, 16 with a
    region.
 7. **A DXF is made next to the old file and only then replaces it.** `copy_file()` of the library shipped
    with Qt cannot overwrite, so saving again failed.

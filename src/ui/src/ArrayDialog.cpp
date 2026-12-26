@@ -1,11 +1,11 @@
-#include <microcad/ui/ArrayDialog.hpp>
+#include <pongocad/ui/ArrayDialog.hpp>
 
 #include "AngleSpinBox.hpp"
 #include "Translated.hpp"
 
-#include <microcad/core/geometry/BoundingBox.hpp>
-#include <microcad/ui/CadIcons.hpp>
-#include <microcad/ui/Theme.hpp>
+#include <pongocad/core/geometry/BoundingBox.hpp>
+#include <pongocad/ui/CadIcons.hpp>
+#include <pongocad/ui/Theme.hpp>
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -26,7 +26,7 @@
 #include <cmath>
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace geo = core::geometry;
 using tools::ArrayForm;
@@ -471,4 +471,4 @@ void ArrayDialog::refresh() {
     picture_->update();
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

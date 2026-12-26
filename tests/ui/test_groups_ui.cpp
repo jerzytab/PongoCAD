@@ -1,12 +1,12 @@
 // Selecting groups on the canvas, and WBLOCK.
 
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/Block.hpp>
-#include <microcad/core/model/Groups.hpp>
-#include <microcad/io/native/NativeSerializer.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/DocumentFile.hpp>
-#include <microcad/ui/MainWindow.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/Block.hpp>
+#include <pongocad/core/model/Groups.hpp>
+#include <pongocad/io/native/NativeSerializer.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/DocumentFile.hpp>
+#include <pongocad/ui/MainWindow.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -24,8 +24,8 @@
 
 #include <functional>
 
-using namespace microcad;
-using namespace microcad::ui;
+using namespace pongocad;
+using namespace pongocad::ui;
 namespace geo = core::geometry;
 namespace model = core::model;
 
@@ -63,7 +63,7 @@ struct Opened {
         model::Entity line;
         line.geometry = geo::LineSegment{{5, 5}, {25, 5}};
         doc.defineBlock(model::makeBlock("Gate", {5, 5}, {line}));
-        const auto path = folder.filePath(QStringLiteral("groups.mcad"));
+        const auto path = folder.filePath(QStringLiteral("groups.pongo"));
         REQUIRE(io::native::saveFile(doc, toPath(path)));
         REQUIRE(window.openDrawingFile(path));
         canvas = window.findChild<CanvasWidget*>();
@@ -133,7 +133,7 @@ TEST_CASE("A click selects a whole group unless that is off", "[ui][group]") {
 
 TEST_CASE("WBLOCK writes a block to a file of its own", "[ui][group][wblock]") {
     Opened own;
-    const auto path = own.folder.filePath(QStringLiteral("gate.mcad"));
+    const auto path = own.folder.filePath(QStringLiteral("gate.pongo"));
     whenOpen([&](QDialog& dialog) {
         CHECK(dialog.findChild<QRadioButton*>(QStringLiteral("writeBlock"))->isChecked());
         CHECK(dialog.findChild<QComboBox*>(QStringLiteral("writtenBlock"))->currentText() == QStringLiteral("Gate"));
@@ -216,7 +216,7 @@ TEST_CASE("The window of groups names, selects and takes them apart", "[ui][grou
     own.run("_CLASSICGROUP");
     CHECK(own.selected() == 2); // not the one on a locked layer
 
-    const auto path = own.folder.filePath(QStringLiteral("groups.mcad"));
+    const auto path = own.folder.filePath(QStringLiteral("groups.pongo"));
     own.run("_QSAVE");
     const auto saved = io::native::loadFile(toPath(path));
     REQUIRE(saved);
@@ -248,7 +248,7 @@ TEST_CASE("A group is chosen from the list while a command waits for objects", "
     CHECK(own.selected() == 2);
     own.canvas->finishActiveTool();
     own.run("_QSAVE");
-    const auto saved = io::native::loadFile(toPath(own.folder.filePath(QStringLiteral("groups.mcad"))));
+    const auto saved = io::native::loadFile(toPath(own.folder.filePath(QStringLiteral("groups.pongo"))));
     REQUIRE(saved);
     CHECK(saved->findEntity(own.a) == nullptr);
     CHECK(saved->findEntity(own.b) == nullptr);
@@ -268,7 +268,7 @@ TEST_CASE("GROUP takes a name typed while its objects are selected", "[ui][group
     CHECK(own.selected() == 2);
     own.canvas->finishActiveTool();
     own.run("_QSAVE");
-    const auto saved = io::native::loadFile(toPath(own.folder.filePath(QStringLiteral("groups.mcad"))));
+    const auto saved = io::native::loadFile(toPath(own.folder.filePath(QStringLiteral("groups.pongo"))));
     REQUIRE(saved);
     const auto* entity = saved->findEntity(own.b);
     REQUIRE((entity != nullptr && entity->group));

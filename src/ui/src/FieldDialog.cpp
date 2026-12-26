@@ -1,9 +1,9 @@
-#include <microcad/ui/FieldDialog.hpp>
+#include <pongocad/ui/FieldDialog.hpp>
 
 #include "Translated.hpp"
 
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/tools/EntityProperties.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/tools/EntityProperties.hpp>
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -20,7 +20,7 @@
 #include <algorithm>
 #include <array>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -149,7 +149,7 @@ QWidget* FieldDialog::makeDatePage(const geo::TextField& field) {
 QWidget* FieldDialog::makeFilePage(const geo::TextField& field) {
     auto* page = new QWidget{this};
     auto* column = new QVBoxLayout{page};
-    extension_ = new QCheckBox{tl("With the extension (.mcad)"), page};
+    extension_ = new QCheckBox{tl("With the extension (.pongo)"), page};
     extension_->setObjectName(QStringLiteral("fieldExtension"));
     extension_->setChecked(field.extension);
     connect(extension_, &QCheckBox::toggled, this, &FieldDialog::refresh);
@@ -264,4 +264,4 @@ void FieldDialog::refresh() {
     sample_->setText(ready ? tl("It shows: %1").arg(QString::fromStdString(letters())) : tl("Select an object to tell about."));
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

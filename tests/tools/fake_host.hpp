@@ -2,10 +2,10 @@
 
 // A ToolHost over a real document and undo stack, for tool tests.
 
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/core/geometry/Primitives.hpp>
-#include <microcad/core/model/Document.hpp>
-#include <microcad/tools/Tool.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/geometry/Primitives.hpp>
+#include <pongocad/core/model/Document.hpp>
+#include <pongocad/tools/Tool.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -17,16 +17,16 @@
 #include <variant>
 #include <vector>
 
-namespace microcad::test {
+namespace pongocad::test {
 
-namespace geo = microcad::core::geometry;
-namespace model = microcad::core::model;
-using namespace microcad::tools;
+namespace geo = pongocad::core::geometry;
+namespace model = pongocad::core::model;
+using namespace pongocad::tools;
 
 class FakeHost : public ToolHost {
 public:
     model::Document doc;
-    microcad::core::commands::UndoStack undo;
+    pongocad::core::commands::UndoStack undo;
     std::vector<model::EntityId> selected;
     std::vector<std::string> prompts;
     ToolSettings toolSettings;
@@ -35,7 +35,7 @@ public:
 
     [[nodiscard]] const model::Document& document() const override { return doc; }
     [[nodiscard]] std::span<const model::EntityId> selection() const override { return selected; }
-    void execute(std::unique_ptr<microcad::core::commands::Command> command) override {
+    void execute(std::unique_ptr<pongocad::core::commands::Command> command) override {
         undo.executeAndPush(std::move(command), doc);
     }
     void undoLast() override { undo.undo(doc); }
@@ -75,4 +75,4 @@ const T& geometryOf(const model::Entity& entity) {
     return std::get<T>(entity.geometry);
 }
 
-} // namespace microcad::test
+} // namespace pongocad::test

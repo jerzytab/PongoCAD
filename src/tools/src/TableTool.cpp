@@ -2,12 +2,12 @@
 
 #include "BuiltinTools.hpp"
 
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/core/geometry/Table.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/geometry/Table.hpp>
 
 #include <utility>
 
-namespace microcad::tools::detail {
+namespace pongocad::tools::detail {
 
 namespace {
 
@@ -54,4 +54,4 @@ std::unique_ptr<Tool> makeTableTool() {
     return std::make_unique<TableTool>();
 }
 
-} // namespace microcad::tools::detail
+} // namespace pongocad::tools::detail

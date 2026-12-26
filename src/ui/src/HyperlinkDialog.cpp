@@ -1,4 +1,4 @@
-#include <microcad/ui/HyperlinkDialog.hpp>
+#include <pongocad/ui/HyperlinkDialog.hpp>
 
 #include "Translated.hpp"
 
@@ -15,7 +15,7 @@
 
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 HyperlinkDialog::HyperlinkDialog(const core::model::Hyperlink& link, const QStringList& places, QString folder, QWidget* parent)
     : QDialog{parent}, folder_{std::move(folder)} {
@@ -98,4 +98,4 @@ void HyperlinkDialog::refresh() {
     ok_->setEnabled(hyperlink().isSet());
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

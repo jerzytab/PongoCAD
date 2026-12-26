@@ -4,7 +4,7 @@
 
 #include <functional>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 /// A tab of the model or a layout. A layout can be dragged to another place in
 /// the row; Esc gives up.
@@ -38,4 +38,4 @@ private:
     Qt::KeyboardModifiers keys_{};
 };
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

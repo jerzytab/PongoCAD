@@ -3,8 +3,8 @@
 
 #include "DxfObjects.hpp"
 
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/Block.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/Block.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -12,7 +12,7 @@
 #include <map>
 #include <utility>
 
-namespace microcad::io::dxf {
+namespace pongocad::io::dxf {
 
 namespace {
 
@@ -469,4 +469,4 @@ std::string withAnnotations(const std::string& dxf, const model::Document& docum
     return Writer{document, written}.write(dxf);
 }
 
-} // namespace microcad::io::dxf
+} // namespace pongocad::io::dxf

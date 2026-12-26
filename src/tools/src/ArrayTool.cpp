@@ -2,10 +2,10 @@
 
 #include "BuiltinTools.hpp"
 
-#include <microcad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
 
-#include <microcad/core/model/Measure.hpp>
-#include <microcad/tools/ArrayForm.hpp>
+#include <pongocad/core/model/Measure.hpp>
+#include <pongocad/tools/ArrayForm.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -13,7 +13,7 @@
 #include <utility>
 #include <vector>
 
-namespace microcad::tools::detail {
+namespace pongocad::tools::detail {
 
 namespace {
 
@@ -559,4 +559,4 @@ std::unique_ptr<Tool> makeArrayTool(ToolKind kind) {
     return std::make_unique<ArrayTool>();
 }
 
-} // namespace microcad::tools::detail
+} // namespace pongocad::tools::detail

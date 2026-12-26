@@ -1,7 +1,7 @@
 #pragma once
 
-#include <microcad/ui/ChatPanel.hpp>
-#include <microcad/ui/ProgramSettings.hpp>
+#include <pongocad/ui/ChatPanel.hpp>
+#include <pongocad/ui/ProgramSettings.hpp>
 
 #include <QWidget>
 
@@ -13,7 +13,7 @@ class QPlainTextEdit;
 class QPushButton;
 class QVBoxLayout;
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 /// The settings of the AI chat. The key goes straight to the key store and is
 /// never shown again.
@@ -26,7 +26,7 @@ public:
     void setValue(const ProgramSettings& program);
 
 signals:
-    void edited(bool on, const microcad::assistant::ChatChoice& choice, const QString& instructions);
+    void edited(bool on, const pongocad::assistant::ChatChoice& choice, const QString& instructions);
     void keyChanged();
     void forgetChatsRequested();
 
@@ -66,4 +66,4 @@ private:
     QPlainTextEdit* instructions_{nullptr};
 };
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

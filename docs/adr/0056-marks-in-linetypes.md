@@ -20,9 +20,9 @@ arrowheads and areas with a fill. A linetype was so far only a list of dashes an
 5. **Clicking a pattern in the Library draws** instead of inserting. The tool asks for points and makes ordinary objects: polylines with the look of the
    pattern, parallel edges, a hatch linked to the outline and what stands in the middle. It draws one sign after another, until Enter or Esc.
 6. **DXF.** Texts are written like AutoCAD does, in the definition of the linetype. AutoCAD takes symbols only from separate shape files `.shx`, so we write them
-   as small blocks `MCAD_ZNAK_…` along the line. The whole pattern is also in the extra data of the linetype, and MicroCAD skips these blocks when reading.
+   as small blocks `PONGO_ZNAK_…` along the line. The whole pattern is also in the extra data of the linetype, and PongoCAD skips these blocks when reading.
    AutoCAD accepts at most 12 dashes in a pattern, so of a longer one we write the repeating part, and the labels also as blocks.
-7. **Schema 27 of the `.mcad` file**, only when a drawing has marks or patterns of signs. Other drawings also open in an older version.
+7. **Schema 27 of the `.pongo` file**, only when a drawing has marks or patterns of signs. Other drawings also open in an older version.
 8. **Scripts** got `define_linetype()`, own hatch patterns and the kind of sign in `define_block()`. The BDOT500 package is drawn by
    `docs/paczki/bdot500_liniowe.py`.
 

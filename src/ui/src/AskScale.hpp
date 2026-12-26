@@ -1,6 +1,6 @@
 #pragma once
 
-#include <microcad/core/model/Layout.hpp>
+#include <pongocad/core/model/Layout.hpp>
 
 #include "Translated.hpp"
 
@@ -8,7 +8,7 @@
 
 #include <optional>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 /// Asks for a scale such as "1:75"; asks again when it is not one.
 [[nodiscard]] inline std::optional<double> askScale(QWidget* parent) {
@@ -27,4 +27,4 @@ namespace microcad::ui {
     }
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

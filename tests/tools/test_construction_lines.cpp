@@ -2,20 +2,20 @@
 
 #include "fake_host.hpp"
 
-#include <microcad/core/geometry/Hatch.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/Block.hpp>
-#include <microcad/core/model/EditGeometry.hpp>
-#include <microcad/core/model/HatchBoundary.hpp>
-#include <microcad/core/snap/SnapEngine.hpp>
-#include <microcad/tools/EntityProperties.hpp>
+#include <pongocad/core/geometry/Hatch.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/Block.hpp>
+#include <pongocad/core/model/EditGeometry.hpp>
+#include <pongocad/core/model/HatchBoundary.hpp>
+#include <pongocad/core/snap/SnapEngine.hpp>
+#include <pongocad/tools/EntityProperties.hpp>
 
 #include <cmath>
 
-using namespace microcad::test;
+using namespace pongocad::test;
 using geo::ConstructionLine;
 using geo::Vec2;
-using microcad::core::snap::SnapType;
+using pongocad::core::snap::SnapType;
 
 namespace {
 
@@ -238,7 +238,7 @@ TEST_CASE("Snapping to construction lines", "[snap][xline]") {
     doc.addEntity(kUpright);
     doc.addEntity(ConstructionLine{{200, 0}, {0, 1}, true});
     doc.addEntity(geo::Circle{{100, 10}, 10});
-    microcad::core::snap::SnapEngine snap;
+    pongocad::core::snap::SnapEngine snap;
     auto settings = snap.settings();
     settings.perpendicular = settings.midpoint = settings.endpoint = settings.intersection = settings.nearest = true;
     settings.quadrant = settings.center = false;

@@ -13,7 +13,7 @@ them (Ctrl+0, Ctrl+9, Ctrl+Q) stood next to functions that did not exist. The us
 
 1. **One table**, `Shortcuts`: an action and its key combinations. An action is a command (its English name), a command of a script, or a `KeyAction`, which is not a command: a mode of
    drawing, the next drawing or layout, enlarging the console. Its id has a dot, e.g. `mode.osnap`, so it cannot be mistaken for a command.
-2. **The defaults are those of AutoCAD**, for what MicroCAD has. Ctrl+2 opens the Library, in place of DesignCenter. There are no keys for functions that are missing, e.g. F1, F4, F5, F6
+2. **The defaults are those of AutoCAD**, for what PongoCAD has. Ctrl+2 opens the Library, in place of DesignCenter. There are no keys for functions that are missing, e.g. F1, F4, F5, F6
    and F12.
 3. **A combination belongs to one action.** Giving it to another one takes it away from the first, and the page says so before. Qt would start neither of them.
 4. **Keys needed for typing are refused**: letters and signs without Ctrl, Enter, Space, Esc, Tab and the arrows. So is Alt with anything but F1–F12: Alt opens menus, and Ctrl+Alt types

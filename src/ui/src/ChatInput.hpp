@@ -2,7 +2,7 @@
 
 #include <QPlainTextEdit>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 /// The field for a question: as tall as its text, up to a limit. Enter sends
 /// it, Shift+Enter begins a new line.
@@ -29,4 +29,4 @@ private:
     void fitHeight();
 };
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

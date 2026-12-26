@@ -1,14 +1,14 @@
-#include <microcad/core/geometry/WidePolyline.hpp>
+#include <pongocad/core/geometry/WidePolyline.hpp>
 
-#include <microcad/core/geometry/Flatten.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/geometry/Flatten.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <limits>
 #include <utility>
 
-namespace microcad::core::geometry {
+namespace pongocad::core::geometry {
 
 namespace {
 
@@ -207,4 +207,4 @@ double distanceToWide(const Polyline& line, const Vec2& point) noexcept {
     return std::max(best, 0.0);
 }
 
-} // namespace microcad::core::geometry
+} // namespace pongocad::core::geometry

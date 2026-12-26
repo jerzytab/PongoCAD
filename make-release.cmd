@@ -1,8 +1,8 @@
 @echo off
 rem Makes everything that is given to users, in build\package\packages:
-rem   MicroCAD-<version>-win64.exe   the installer (when Inno Setup 6 is there)
-rem   MicroCAD-<version>-win64.zip   the program to unpack and run
-rem   MicroCAD-<version>-source.zip  the source code, which the GPL requires
+rem   PongoCAD-<version>-win64.exe   the installer (when Inno Setup 6 is there)
+rem   PongoCAD-<version>-win64.zip   the program to unpack and run
+rem   PongoCAD-<version>-source.zip  the source code, which the GPL requires
 rem Double-click it or run it in a terminal. Other folders can be given before:
 rem   set QT_DIR=D:\Qt\6.12.0\mingw_64
 rem   set TOOLS_DIR=D:\CLion\bin
@@ -44,7 +44,7 @@ cpack --preset installer || goto failed
 :done
 echo.
 echo === Ready: %CD%\build\package\packages ===
-dir /b build\package\packages\MicroCAD-*
+dir /b build\package\packages\PongoCAD-*
 if not defined NO_PAUSE pause
 exit /b 0
 

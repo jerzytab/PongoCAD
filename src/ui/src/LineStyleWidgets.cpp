@@ -1,8 +1,8 @@
 #include "LineStyleWidgets.hpp"
 #include "Translated.hpp"
 
-#include <microcad/core/geometry/Dashes.hpp>
-#include <microcad/ui/Theme.hpp>
+#include <pongocad/core/geometry/Dashes.hpp>
+#include <pongocad/ui/Theme.hpp>
 
 #include <QAction>
 #include <QComboBox>
@@ -17,7 +17,7 @@
 #include <algorithm>
 #include <array>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -195,4 +195,4 @@ void addLineweightActions(QMenu& menu, const std::function<void(model::Lineweigh
     }
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

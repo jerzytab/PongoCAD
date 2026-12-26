@@ -1,4 +1,4 @@
-#include <microcad/ui/SettingsPage.hpp>
+#include <pongocad/ui/SettingsPage.hpp>
 
 #include "ColorCombo.hpp"
 #include "OsnapModes.hpp"
@@ -6,8 +6,8 @@
 #include "ChatPage.hpp"
 #include "Translated.hpp"
 
-#include <microcad/automation/PythonFinder.hpp>
-#include <microcad/ui/Theme.hpp>
+#include <pongocad/automation/PythonFinder.hpp>
+#include <pongocad/ui/Theme.hpp>
 
 #include <QCheckBox>
 #include <QDir>
@@ -33,7 +33,7 @@
 #include <cmath>
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -220,7 +220,7 @@ void SettingsPage::addLookPage() {
     look->setMinimumWidth(200);
     look->addItems({tl("Dark"), tl("Light")});
     form->addRow(tl("Theme of the program:"), look);
-    auto* restart = new QLabel{tl("Close and start MicroCAD again to change the theme.")};
+    auto* restart = new QLabel{tl("Close and start PongoCAD again to change the theme.")};
     restart->setObjectName(QStringLiteral("lookRestart"));
     form->addRow(QString{}, restart);
     connect(look, &QComboBox::currentIndexChanged, this, [this](int index) {
@@ -374,7 +374,7 @@ void SettingsPage::addFilesPage() {
         "unexpectedly, it offers to open the copy at the next start."
     )));
     page->addWidget(heading(tl("Save a new drawing as")));
-    auto* native = new QRadioButton{tl("MicroCAD drawing (.mcad): keeps everything")};
+    auto* native = new QRadioButton{tl("PongoCAD drawing (.pongo): keeps everything")};
     auto* dxf = new QRadioButton{tl("DXF (.dxf): to exchange with AutoCAD")};
     dxf->setObjectName(QStringLiteral("saveAsDxf"));
     page->addWidget(native);
@@ -480,7 +480,7 @@ void SettingsPage::addLanguagePage() {
         combo->addItem(nameOf(language), static_cast<int>(language));
     }
     form->addRow(tl("Language of the program:"), combo);
-    auto* restart = new QLabel{tl("Close and start MicroCAD again to change the language.")};
+    auto* restart = new QLabel{tl("Close and start PongoCAD again to change the language.")};
     restart->setObjectName(QStringLiteral("languageRestart"));
     page->addWidget(restart);
     connect(combo, &QComboBox::currentIndexChanged, this, [this, combo] {
@@ -496,7 +496,7 @@ void SettingsPage::addLanguagePage() {
         "underscore, e.g. the command _TRIM and the option _C."
     )));
     if (combo->count() == 1) {
-        page->addWidget(note(tl("To add another language, run the installer of MicroCAD again.")));
+        page->addWidget(note(tl("To add another language, run the installer of PongoCAD again.")));
     }
     page->addStretch(1);
 }
@@ -560,4 +560,4 @@ void SettingsPage::restoreDefaults() {
     }
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

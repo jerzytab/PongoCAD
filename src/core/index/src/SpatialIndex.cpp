@@ -1,11 +1,11 @@
-#include <microcad/core/index/SpatialIndex.hpp>
+#include <pongocad/core/index/SpatialIndex.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <optional>
 #include <stdexcept>
 
-namespace microcad::core::index {
+namespace pongocad::core::index {
 
 namespace {
 
@@ -193,4 +193,4 @@ std::vector<SpatialIndex::Key> SpatialIndex::query(const geometry::BoundingBox& 
     return result;
 }
 
-} // namespace microcad::core::index
+} // namespace pongocad::core::index

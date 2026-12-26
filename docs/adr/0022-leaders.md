@@ -20,7 +20,7 @@ libdxfrw knows only LEADER, and does not write the handle of the text (group 340
 5. **DXF: LEADER and MTEXT.** After writing, `completeFile()` links them with group 340. When
    reading, a pair becomes one object only if the drawing does not change by that. Otherwise the
    arrow and a separate text stay.
-6. **The `.mcad` format has version 11.** Older files have no leaders.
+6. **The `.pongo` format has version 11.** Older files have no leaders.
 
 ## Consequences
 - MULTILEADER is described in [ADR 0027](0027-multileaders.md).

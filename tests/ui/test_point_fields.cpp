@@ -1,6 +1,6 @@
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -10,16 +10,16 @@
 
 #include <cmath>
 
-namespace geo = microcad::core::geometry;
-using microcad::core::model::Document;
-using microcad::tools::ToolKind;
-using microcad::ui::CanvasWidget;
+namespace geo = pongocad::core::geometry;
+using pongocad::core::model::Document;
+using pongocad::tools::ToolKind;
+using pongocad::ui::CanvasWidget;
 
 namespace {
 
 struct Desk {
     Document doc;
-    microcad::core::commands::UndoStack undo;
+    pongocad::core::commands::UndoStack undo;
     CanvasWidget canvas;
 
     Desk() {
@@ -178,7 +178,7 @@ TEST_CASE("The angle of a rotation is a field", "[ui][pointfields]") {
 
 TEST_CASE("A dragged grip has fields as well", "[ui][pointfields]") {
     Desk desk;
-    const auto grab = [&](microcad::core::model::EntityId id, geo::Vec2 grip) {
+    const auto grab = [&](pongocad::core::model::EntityId id, geo::Vec2 grip) {
         desk.canvas.setSelection(std::vector{id});
         const auto at = desk.canvas.worldToScreen(grip);
         desk.move(at.x(), at.y());

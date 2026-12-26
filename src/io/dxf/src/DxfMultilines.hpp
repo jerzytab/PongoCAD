@@ -2,8 +2,8 @@
 
 // MLINE entities and MLINESTYLE objects, which libdxfrw neither reads nor writes.
 
-#include <microcad/core/model/Document.hpp>
-#include <microcad/core/model/Multiline.hpp>
+#include <pongocad/core/model/Document.hpp>
+#include <pongocad/core/model/Multiline.hpp>
 
 #include <cstddef>
 #include <cstdint>
@@ -13,7 +13,7 @@
 #include <string_view>
 #include <vector>
 
-namespace microcad::io::dxf {
+namespace pongocad::io::dxf {
 
 struct RawMultilineStyle {
     core::model::MultilineStyle style{}; ///< without the linetypes
@@ -46,4 +46,4 @@ struct RawMultilines {
     std::uint64_t firstHandle
 );
 
-} // namespace microcad::io::dxf
+} // namespace pongocad::io::dxf

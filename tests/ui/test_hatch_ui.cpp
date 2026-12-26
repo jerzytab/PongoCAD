@@ -1,9 +1,9 @@
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/core/geometry/Hatch.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/GradientDialog.hpp>
-#include <microcad/ui/HatchDialog.hpp>
-#include <microcad/ui/MainWindow.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/geometry/Hatch.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/GradientDialog.hpp>
+#include <pongocad/ui/HatchDialog.hpp>
+#include <pongocad/ui/MainWindow.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -20,16 +20,16 @@
 
 #include <vector>
 
-namespace geo = microcad::core::geometry;
-namespace model = microcad::core::model;
-using microcad::tools::ToolKind;
+namespace geo = pongocad::core::geometry;
+namespace model = pongocad::core::model;
+using pongocad::tools::ToolKind;
 
 namespace {
 
 struct View {
     model::Document doc;
-    microcad::core::commands::UndoStack undo;
-    microcad::ui::CanvasWidget canvas;
+    pongocad::core::commands::UndoStack undo;
+    pongocad::ui::CanvasWidget canvas;
 
     View() {
         canvas.setDocumentAndUndoStack(&doc, &undo);
@@ -59,15 +59,15 @@ struct View {
 } // namespace
 
 TEST_CASE("Hatch command and dialog", "[ui][hatch]") {
-    const microcad::ui::MainWindow window;
+    const pongocad::ui::MainWindow window;
     CHECK(window.isCommandAvailable(QStringLiteral("KRESKUJ")));
     CHECK(window.isCommandAvailable(QStringLiteral("KRE")));
     CHECK(window.isCommandAvailable(QStringLiteral("GRADIENT")));
 
-    microcad::tools::ToolSettings settings;
+    pongocad::tools::ToolSettings settings;
     settings.hatchPattern = "ANSI37";
     settings.offsetDistance = 7.0;
-    microcad::ui::HatchDialog dialog{settings};
+    pongocad::ui::HatchDialog dialog{settings};
     CHECK(dialog.settings().hatchPattern == "ANSI37");
     dialog.findChild<QListWidget*>()->setCurrentRow(0);
     dialog.findChild<QDoubleSpinBox*>(QStringLiteral("hatchScale"))->setValue(2.5);
@@ -104,11 +104,11 @@ TEST_CASE("Hatching through the real canvas", "[ui][hatch]") {
 }
 
 TEST_CASE("Gradient dialog", "[ui][hatch][gradient]") {
-    microcad::tools::ToolSettings settings;
+    pongocad::tools::ToolSettings settings;
     settings.gradient = {geo::GradientShape::Spherical, {1, 2, 3}, {4, 5, 6}, false};
     settings.gradientRotation = 30.0;
     settings.hatchRotation = 5.0;
-    microcad::ui::GradientDialog dialog{settings};
+    pongocad::ui::GradientDialog dialog{settings};
     CHECK(dialog.settings().gradient == settings.gradient);
     CHECK(dialog.settings().gradientRotation == 30.0);
     dialog.findChild<QListWidget*>()->setCurrentRow(1);

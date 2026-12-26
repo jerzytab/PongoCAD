@@ -2,16 +2,16 @@
 
 #include "Service.hpp"
 
-#include <microcad/assistant/ClaudeStream.hpp>
-#include <microcad/assistant/GeminiClient.hpp>
-#include <microcad/assistant/OllamaClient.hpp>
-#include <microcad/assistant/OpenAiClient.hpp>
+#include <pongocad/assistant/ClaudeStream.hpp>
+#include <pongocad/assistant/GeminiClient.hpp>
+#include <pongocad/assistant/OllamaClient.hpp>
+#include <pongocad/assistant/OpenAiClient.hpp>
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
-using namespace microcad::assistant;
-using namespace microcad::assistant::testing;
+using namespace pongocad::assistant;
+using namespace pongocad::assistant::testing;
 using Catch::Approx;
 
 namespace {

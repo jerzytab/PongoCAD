@@ -2,10 +2,10 @@
 
 #include "fake_host.hpp"
 
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/core/commands/LayerCommands.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/commands/LayerCommands.hpp>
 
-using namespace microcad::test;
+using namespace pongocad::test;
 
 namespace {
 
@@ -105,14 +105,14 @@ TEST_CASE("Layers are merged with everything on them", "[tools][layers]") {
 TEST_CASE("Merging the current layer makes the other one current", "[core][layers]") {
     Plan p;
     p.host.doc.setActiveLayerId(p.a);
-    const auto change = microcad::core::commands::mergeLayers(p.host.doc, {p.a, p.zero}, p.b);
+    const auto change = pongocad::core::commands::mergeLayers(p.host.doc, {p.a, p.zero}, p.b);
     REQUIRE(change);
     change->execute(p.host.doc);
     CHECK(p.host.doc.activeLayerId() == p.b);
     CHECK(p.counts() == "0:5 B:3");
     change->undo(p.host.doc);
     CHECK(p.host.doc.activeLayerId() == p.a);
-    CHECK(microcad::core::commands::mergeLayers(p.host.doc, {p.a}, p.a) == nullptr);
+    CHECK(pongocad::core::commands::mergeLayers(p.host.doc, {p.a}, p.a) == nullptr);
 }
 
 TEST_CASE("Layers are deleted with everything on them", "[tools][layers]") {

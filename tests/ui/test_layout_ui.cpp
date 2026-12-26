@@ -1,12 +1,12 @@
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/io/native/NativeSerializer.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/DocumentFile.hpp>
-#include <microcad/ui/MainWindow.hpp>
-#include <microcad/ui/PageSetupDialog.hpp>
-#include <microcad/ui/Plot.hpp>
-#include <microcad/ui/PlotDialog.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/io/native/NativeSerializer.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/DocumentFile.hpp>
+#include <pongocad/ui/MainWindow.hpp>
+#include <pongocad/ui/PageSetupDialog.hpp>
+#include <pongocad/ui/Plot.hpp>
+#include <pongocad/ui/PlotDialog.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -38,10 +38,10 @@
 #include <variant>
 #include <vector>
 
-namespace geo = microcad::core::geometry;
-namespace model = microcad::core::model;
-namespace commands = microcad::core::commands;
-using namespace microcad::ui;
+namespace geo = pongocad::core::geometry;
+namespace model = pongocad::core::model;
+namespace commands = pongocad::core::commands;
+using namespace pongocad::ui;
 
 namespace {
 
@@ -597,7 +597,7 @@ TEST_CASE("A layer that is not printed shows only on the screen", "[ui][layout][
 TEST_CASE("Clicking near the model on a sheet dimensions it", "[ui][layout][dimension]") {
     Sheet s;
     s.canvas.setOsnapEnabled(true);
-    s.canvas.startDrawTool(microcad::tools::ToolKind::DimLinear);
+    s.canvas.startDrawTool(pongocad::tools::ToolKind::DimLinear);
     const geo::Vec2 miss{0.5, 0.3};
     const auto left = s.view().toSheet({0.0, 0.0});
     const auto right = s.view().toSheet({1000.0, 0.0});
@@ -708,8 +708,8 @@ TEST_CASE("PAGESETUP changes the selected layouts in one step", "[ui][layout]") 
         QCoreApplication::processEvents();
     };
     const QTemporaryDir folder;
-    const auto path = folder.filePath(QStringLiteral("a.mcad"));
-    REQUIRE(microcad::io::native::saveFile(model::Document{}, toPath(path)));
+    const auto path = folder.filePath(QStringLiteral("a.pongo"));
+    REQUIRE(pongocad::io::native::saveFile(model::Document{}, toPath(path)));
     REQUIRE(window.openDrawingFile(path));
     run("_LAYOUT");
     run("_LAYOUT");
@@ -723,7 +723,7 @@ TEST_CASE("PAGESETUP changes the selected layouts in one step", "[ui][layout]") 
     run("_PAGESETUP");
     const auto black = [&] {
         run("_QSAVE");
-        const auto saved = microcad::io::native::loadFile(toPath(path));
+        const auto saved = pongocad::io::native::loadFile(toPath(path));
         REQUIRE(saved.has_value());
         return std::ranges::count(saved->layouts(), true, &model::Layout::monochrome);
     };

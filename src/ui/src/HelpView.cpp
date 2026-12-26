@@ -1,9 +1,9 @@
-#include <microcad/ui/HelpView.hpp>
-#include <microcad/ui/Theme.hpp>
+#include <pongocad/ui/HelpView.hpp>
+#include <pongocad/ui/Theme.hpp>
 
 #include "Translated.hpp"
 
-#include <microcad/tools/CommandHelp.hpp>
+#include <pongocad/tools/CommandHelp.hpp>
 
 #include <QHBoxLayout>
 #include <QKeyEvent>
@@ -17,7 +17,7 @@
 
 #include <algorithm>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -383,4 +383,4 @@ QString HelpView::commandPage(const QString& command) const {
     return out + QStringLiteral("<br>") + paragraph(facts.join(QStringLiteral("<br>")));
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

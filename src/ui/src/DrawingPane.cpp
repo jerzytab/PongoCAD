@@ -2,8 +2,8 @@
 
 #include "Translated.hpp"
 
-#include <microcad/ui/CadIcons.hpp>
-#include <microcad/ui/Theme.hpp>
+#include <pongocad/ui/CadIcons.hpp>
+#include <pongocad/ui/Theme.hpp>
 
 #include <QFrame>
 #include <QHBoxLayout>
@@ -11,7 +11,7 @@
 #include <QToolButton>
 #include <QVBoxLayout>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 DrawingPane::DrawingPane(QWidget& canvas, QWidget* parent) : QWidget{parent} {
     auto* column = new QVBoxLayout{this};
@@ -51,4 +51,4 @@ void DrawingPane::setTitle(const QString& name, bool active) {
     ));
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

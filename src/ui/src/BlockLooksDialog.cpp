@@ -1,5 +1,5 @@
-#include <microcad/ui/BlockLooksDialog.hpp>
-#include <microcad/ui/Theme.hpp>
+#include <pongocad/ui/BlockLooksDialog.hpp>
+#include <pongocad/ui/Theme.hpp>
 
 #include "Translated.hpp"
 
@@ -14,7 +14,7 @@
 #include <algorithm>
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace model = core::model;
 
@@ -151,4 +151,4 @@ void BlockLooksDialog::accept() {
     QDialog::accept();
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

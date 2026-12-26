@@ -10,7 +10,7 @@ linetypes, styles and blocks. IDs of one drawing mean nothing in another.
 ## Decision
 1. **The contents of the clipboard are a small `Document`** with copies of the objects and only
    the tables they use (`copyOfObjects`). It goes to the system clipboard as JSON of the
-   `.mcad` format, so it works between windows of the program and passes the same checks as
+   `.pongo` format, so it works between windows of the program and passes the same checks as
    a file.
 2. **`PasteCommand` matches the tables by name.** The definition of the target drawing wins;
    missing ones are added and disappear with undo. Linetypes are an exception, their table only

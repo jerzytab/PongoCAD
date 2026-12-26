@@ -1,11 +1,11 @@
-#include <microcad/core/geometry/PolylineOffset.hpp>
+#include <pongocad/core/geometry/PolylineOffset.hpp>
 
 #include "PlanarGraph.hpp"
 
-#include <microcad/core/geometry/Hatch.hpp>
-#include <microcad/core/geometry/Intersections.hpp>
-#include <microcad/core/geometry/Region.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/geometry/Hatch.hpp>
+#include <pongocad/core/geometry/Intersections.hpp>
+#include <pongocad/core/geometry/Region.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -14,7 +14,7 @@
 #include <unordered_map>
 #include <utility>
 
-namespace microcad::core::geometry {
+namespace pongocad::core::geometry {
 
 namespace {
 
@@ -478,4 +478,4 @@ std::vector<Polyline> offsetPolyline(const Polyline& line, double distance, cons
     return out;
 }
 
-} // namespace microcad::core::geometry
+} // namespace pongocad::core::geometry

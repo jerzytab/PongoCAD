@@ -2,14 +2,14 @@
 
 #include "DxfRecords.hpp"
 
-#include <microcad/core/geometry/Flatten.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/geometry/Flatten.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
 
 #include <algorithm>
 #include <cstdlib>
 #include <utility>
 
-namespace microcad::io::dxf {
+namespace pongocad::io::dxf {
 
 namespace geo = core::geometry;
 
@@ -158,4 +158,4 @@ std::string withWipeouts(std::string dxf, const std::vector<const geo::Hatch*>& 
     return out;
 }
 
-} // namespace microcad::io::dxf
+} // namespace pongocad::io::dxf

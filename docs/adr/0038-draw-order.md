@@ -20,7 +20,7 @@ would break the link "order = ID".
 3. **DRAWORDER** has the options Above, Under, Front and Back (Enter = Back, as in AutoCAD). BRINGTOFRONT,
    SENDTOBACK, BRINGABOVE and SENDUNDER are our own names for the menu items.
 4. **Blocks, copies and the clipboard** keep the mutual order of objects.
-5. **MCAD**: the fields `draw_key` and `ordered`, schema 19, only when needed.
+5. **PONGO**: the fields `draw_key` and `ordered`, schema 19, only when needed.
 6. **DXF**: objects are written in draw order, so AutoCAD sees it without an extra table. A hatch that does not
    simply lie at the bottom gets the mark ORDERED in the application data. When reading, SORTENTSTABLE applies.
 

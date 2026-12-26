@@ -1,6 +1,6 @@
-#include <microcad/core/geometry/Primitives.hpp>
-#include <microcad/core/model/Document.hpp>
-#include <microcad/ui/FilterDialog.hpp>
+#include <pongocad/core/geometry/Primitives.hpp>
+#include <pongocad/core/model/Document.hpp>
+#include <pongocad/ui/FilterDialog.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -14,8 +14,8 @@
 #include <QSettings>
 #include <QTimer>
 
-using namespace microcad;
-using namespace microcad::ui;
+using namespace pongocad;
+using namespace pongocad::ui;
 namespace geo = core::geometry;
 namespace model = core::model;
 using Ids = std::vector<model::EntityId>;

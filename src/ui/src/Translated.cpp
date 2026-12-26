@@ -1,9 +1,9 @@
 #include "Translated.hpp"
 
-#include <microcad/core/text/Language.hpp>
-#include <microcad/tools/Message.hpp>
+#include <pongocad/core/text/Language.hpp>
+#include <pongocad/tools/Message.hpp>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 QString tl(const char* english) {
     return QString::fromStdString(tools::Message::ofProgram(english).shown());
@@ -32,4 +32,4 @@ QLocale programLocale() {
                                                                    : QLocale{QLocale::Polish};
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

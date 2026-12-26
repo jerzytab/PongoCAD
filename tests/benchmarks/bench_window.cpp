@@ -1,19 +1,19 @@
 // How long everyday work takes in a drawing with 50k objects of many kinds.
 // Each operation is done once: it shows what is slow, not small differences.
-//   microcad_ui_benchmarks "[window]"
+//   pongocad_ui_benchmarks "[window]"
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <microcad/core/geometry/Dimension.hpp>
-#include <microcad/core/geometry/Hatch.hpp>
-#include <microcad/core/geometry/Primitives.hpp>
-#include <microcad/core/model/Associations.hpp>
-#include <microcad/core/model/Block.hpp>
-#include <microcad/core/model/Document.hpp>
-#include <microcad/tools/ObjectFilter.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/DocumentFile.hpp>
-#include <microcad/ui/MainWindow.hpp>
+#include <pongocad/core/geometry/Dimension.hpp>
+#include <pongocad/core/geometry/Hatch.hpp>
+#include <pongocad/core/geometry/Primitives.hpp>
+#include <pongocad/core/model/Associations.hpp>
+#include <pongocad/core/model/Block.hpp>
+#include <pongocad/core/model/Document.hpp>
+#include <pongocad/tools/ObjectFilter.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/DocumentFile.hpp>
+#include <pongocad/ui/MainWindow.hpp>
 
 #include <QCoreApplication>
 #include <QElapsedTimer>
@@ -31,7 +31,7 @@
 
 namespace {
 
-using namespace microcad;
+using namespace pongocad;
 namespace geo = core::geometry;
 namespace model = core::model;
 
@@ -124,15 +124,15 @@ struct Work {
 
 TEST_CASE("Work on a drawing with 50k objects", "[!benchmark][window]") {
     Work w;
-    const auto path = w.folder.filePath(QStringLiteral("large.mcad"));
+    const auto path = w.folder.filePath(QStringLiteral("large.pongo"));
     const auto dxf = w.folder.filePath(QStringLiteral("large.dxf"));
     const auto doc = largeDrawing();
     w.canvas->resize(1600, 900);
 
-    w.time("write .mcad", [&] { REQUIRE(ui::saveDrawing(doc, ui::toPath(path))); });
+    w.time("write .pongo", [&] { REQUIRE(ui::saveDrawing(doc, ui::toPath(path))); });
     w.time("write .dxf", [&] { REQUIRE(ui::saveDrawing(doc, ui::toPath(dxf))); });
     w.time("read .dxf", [&] { REQUIRE(ui::loadDrawing(ui::toPath(dxf))); });
-    w.time("open .mcad", [&] { REQUIRE(w.window.openDrawingFile(path)); });
+    w.time("open .pongo", [&] { REQUIRE(w.window.openDrawingFile(path)); });
     w.time("zoom to everything", [&] { w.canvas->zoomExtents(); });
     w.time("pan, 10 frames", [&] {
         for (int i = 0; i < 10; ++i) {

@@ -1,6 +1,6 @@
-#include <microcad/ui/ChatPanel.hpp>
-#include <microcad/ui/ImageStore.hpp>
-#include <microcad/ui/Theme.hpp>
+#include <pongocad/ui/ChatPanel.hpp>
+#include <pongocad/ui/ImageStore.hpp>
+#include <pongocad/ui/Theme.hpp>
 
 #include "DockTitle.hpp"
 #include "ChatDraftBar.hpp"
@@ -10,7 +10,7 @@
 #include "DockPlace.hpp"
 #include "Translated.hpp"
 
-#include <microcad/ui/CadIcons.hpp>
+#include <pongocad/ui/CadIcons.hpp>
 
 #include <QAction>
 #include <QEvent>
@@ -36,7 +36,7 @@
 #include <array>
 #include <ranges>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -465,7 +465,7 @@ void ChatPanel::stop() {
 
 QString ChatPanel::whatIsMissing() const {
     if (!on_) {
-        return tl("Tell a language model what to draw, or ask about MicroCAD, calculations and standards. AI Chat is off, and nothing is sent anywhere until you turn it on.");
+        return tl("Tell a language model what to draw, or ask about PongoCAD, calculations and standards. AI Chat is off, and nothing is sent anywhere until you turn it on.");
     }
     const auto& info = services_.provider(choice_.provider).info();
     return info.needsKey ? tl("Choose a provider in the settings and enter your API key to begin.")
@@ -866,4 +866,4 @@ bool ChatPanel::eventFilter(QObject* watched, QEvent* event) {
     return QDockWidget::eventFilter(watched, event);
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

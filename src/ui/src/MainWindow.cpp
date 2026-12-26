@@ -1,38 +1,38 @@
-#include <microcad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
 
-#include <microcad/core/model/References.hpp>
-#include <microcad/ui/AboutDialog.hpp>
-#include <microcad/ui/MainWindow.hpp>
+#include <pongocad/core/model/References.hpp>
+#include <pongocad/ui/AboutDialog.hpp>
+#include <pongocad/ui/MainWindow.hpp>
 
-#include <microcad/ui/CadIcons.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/CommandLineDock.hpp>
-#include <microcad/ui/LayerCombo.hpp>
-#include <microcad/ui/LayerManagerDialog.hpp>
-#include <microcad/ui/LayerStateDialog.hpp>
-#include <microcad/ui/LayerWalkDialog.hpp>
-#include <microcad/ui/DimensionStyleDialog.hpp>
-#include <microcad/ui/GradientDialog.hpp>
-#include <microcad/ui/HatchDialog.hpp>
-#include <microcad/ui/HelpView.hpp>
-#include <microcad/ui/InsertBlockDialog.hpp>
-#include <microcad/ui/LinetypeDialog.hpp>
-#include <microcad/ui/UnitsDialog.hpp>
-#include <microcad/ui/CalculatorPanel.hpp>
-#include <microcad/ui/ChatPanel.hpp>
-#include <microcad/ui/LibraryPanel.hpp>
-#include <microcad/ui/PropertiesPanel.hpp>
-#include <microcad/ui/FilterDialog.hpp>
-#include <microcad/ui/GroupsDialog.hpp>
-#include <microcad/ui/QuickPropertiesPanel.hpp>
-#include <microcad/ui/QuickSelectDialog.hpp>
-#include <microcad/ui/TableDialog.hpp>
-#include <microcad/ui/TableStyleDialog.hpp>
-#include <microcad/tools/EntityProperties.hpp>
-#include <microcad/tools/QuickSelect.hpp>
-#include <microcad/ui/TextStyleDialog.hpp>
-#include <microcad/ui/Theme.hpp>
-#include <microcad/tools/CommandCatalog.hpp>
+#include <pongocad/ui/CadIcons.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/CommandLineDock.hpp>
+#include <pongocad/ui/LayerCombo.hpp>
+#include <pongocad/ui/LayerManagerDialog.hpp>
+#include <pongocad/ui/LayerStateDialog.hpp>
+#include <pongocad/ui/LayerWalkDialog.hpp>
+#include <pongocad/ui/DimensionStyleDialog.hpp>
+#include <pongocad/ui/GradientDialog.hpp>
+#include <pongocad/ui/HatchDialog.hpp>
+#include <pongocad/ui/HelpView.hpp>
+#include <pongocad/ui/InsertBlockDialog.hpp>
+#include <pongocad/ui/LinetypeDialog.hpp>
+#include <pongocad/ui/UnitsDialog.hpp>
+#include <pongocad/ui/CalculatorPanel.hpp>
+#include <pongocad/ui/ChatPanel.hpp>
+#include <pongocad/ui/LibraryPanel.hpp>
+#include <pongocad/ui/PropertiesPanel.hpp>
+#include <pongocad/ui/FilterDialog.hpp>
+#include <pongocad/ui/GroupsDialog.hpp>
+#include <pongocad/ui/QuickPropertiesPanel.hpp>
+#include <pongocad/ui/QuickSelectDialog.hpp>
+#include <pongocad/ui/TableDialog.hpp>
+#include <pongocad/ui/TableStyleDialog.hpp>
+#include <pongocad/tools/EntityProperties.hpp>
+#include <pongocad/tools/QuickSelect.hpp>
+#include <pongocad/ui/TextStyleDialog.hpp>
+#include <pongocad/ui/Theme.hpp>
+#include <pongocad/tools/CommandCatalog.hpp>
 
 #include <QColorDialog>
 #include <QFileDialog>
@@ -80,13 +80,13 @@
 #include <optional>
 #include <utility>
 
-#include <microcad/ui/DrawingDraft.hpp>
+#include <pongocad/ui/DrawingDraft.hpp>
 #include "LineStyleWidgets.hpp"
 #include "Translated.hpp"
 #include "MainWindowShared.hpp"
 #include "ModelPanes.hpp"
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -1304,7 +1304,7 @@ bool MainWindow::isCommandAvailable(const QString& commandName) const {
 QString MainWindow::comingSoonToolTip(const QString& title) {
     return formatRichToolTip(
         title.isEmpty() ? tl("Coming soon") : title,
-        tl("Coming soon in MicroCAD"),
+        tl("Coming soon in PongoCAD"),
         tl("This feature is not available yet.")
     );
 }
@@ -1318,11 +1318,11 @@ QString plainTitle(QString text) {
 }
 
 void MainWindow::bindCommand(QAction* action, const QString& commandName) {
-    action->setProperty("mcadCommand", commandName);
+    action->setProperty("pongoCommand", commandName);
     if (!isCommandAvailable(commandName)) {
         action->setEnabled(false);
         action->setToolTip(comingSoonToolTip(plainTitle(action->text())));
-        action->setStatusTip(tl("Coming soon in MicroCAD"));
+        action->setStatusTip(tl("Coming soon in PongoCAD"));
         if (auto* menu = qobject_cast<QMenu*>(action->parent())) {
             menu->setToolTipsVisible(true);
         }
@@ -1334,7 +1334,7 @@ void MainWindow::bindCommand(QAction* action, const QString& commandName) {
 }
 
 void MainWindow::bindCommand(QAbstractButton* button, const QString& commandName) {
-    button->setProperty("mcadCommand", commandName);
+    button->setProperty("pongoCommand", commandName);
     if (!isCommandAvailable(commandName)) {
         button->setEnabled(false);
         button->setToolTip(comingSoonToolTip(plainTitle(button->text())));
@@ -1495,7 +1495,7 @@ void MainWindow::registerCommandHandlers() {
     on("DIMREASSOCIATE", tool(ActiveDrawTool::DimReassociate));
     on("DIMDISASSOCIATE", tool(ActiveDrawTool::DimDisassociate));
     on("ABOUT", [this] { AboutDialog{this}.exec(); });
-    on("REPORTBUG", [] { QDesktopServices::openUrl(QUrl{QStringLiteral("https://gitea.jerzytab.pl/jerzytab/MicroCAD/issues")}); });
+    on("REPORTBUG", [] { QDesktopServices::openUrl(QUrl{QStringLiteral("https://gitea.jerzytab.pl/jerzytab/PongoCAD/issues")}); });
     on("STYLE", [this] { openTextStyleDialog(); });
     on("TABLESTYLE", [this] { openTableStyleDialog(); });
     on("DIMSTYLE", [this] { openDimensionStyleDialog(); });
@@ -1685,11 +1685,11 @@ void MainWindow::registerCommandHandlers() {
     registerToolsCommands();
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui
 
 // --- PROPERTIES / QSELECT (stage 6) -------------------------------------
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 void MainWindow::setupPropertiesPanel() {
     propertiesPanel_ = new PropertiesPanel{this};
@@ -1912,4 +1912,4 @@ void MainWindow::openObjectFilter() {
     }
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

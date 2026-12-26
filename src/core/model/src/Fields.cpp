@@ -1,6 +1,6 @@
-#include <microcad/core/model/Fields.hpp>
+#include <pongocad/core/model/Fields.hpp>
 
-#include <microcad/core/model/Measure.hpp>
+#include <pongocad/core/model/Measure.hpp>
 
 #include <algorithm>
 #include <array>
@@ -8,7 +8,7 @@
 #include <format>
 #include <utility>
 
-namespace microcad::core::model {
+namespace pongocad::core::model {
 
 namespace geo = geometry;
 
@@ -246,4 +246,4 @@ void redirectFields(EntityGeometry& geometry, const std::function<std::optional<
     });
 }
 
-} // namespace microcad::core::model
+} // namespace pongocad::core::model

@@ -2,12 +2,12 @@
 
 #include "DockPlace.hpp"
 
-#include <microcad/ui/CalculatorPanel.hpp>
-#include <microcad/ui/ChatPanel.hpp>
-#include <microcad/ui/CommandLineDock.hpp>
-#include <microcad/ui/LibraryPanel.hpp>
-#include <microcad/ui/MainWindow.hpp>
-#include <microcad/ui/PropertiesPanel.hpp>
+#include <pongocad/ui/CalculatorPanel.hpp>
+#include <pongocad/ui/ChatPanel.hpp>
+#include <pongocad/ui/CommandLineDock.hpp>
+#include <pongocad/ui/LibraryPanel.hpp>
+#include <pongocad/ui/MainWindow.hpp>
+#include <pongocad/ui/PropertiesPanel.hpp>
 
 #include <QScreen>
 #include <QSettings>
@@ -15,7 +15,7 @@
 
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -123,4 +123,4 @@ bool MainWindow::isBehindTab(QDockWidget* panel) const {
     return isVisible() && !panel->isHidden() && !tabifiedDockWidgets(panel).isEmpty() && panel->visibleRegion().isEmpty();
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

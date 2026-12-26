@@ -1,15 +1,15 @@
 #include "fake_host.hpp"
 
-#include <microcad/core/commands/BlockCommands.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/Block.hpp>
-#include <microcad/tools/EntityProperties.hpp>
-#include <microcad/tools/QuickSelect.hpp>
+#include <pongocad/core/commands/BlockCommands.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/Block.hpp>
+#include <pongocad/tools/EntityProperties.hpp>
+#include <pongocad/tools/QuickSelect.hpp>
 
 #include <array>
 
-namespace core = microcad::core;
-using namespace microcad::test;
+namespace core = pongocad::core;
+using namespace pongocad::test;
 using model::Insert;
 
 namespace {
@@ -40,7 +40,7 @@ TEST_CASE("Points and objects are picked for a dialog", "[tools][block]") {
     CHECK(host.toolSettings.pickedPoint->distanceTo({3.0, 4.0}) < 1e-12);
 
     host.selected = {host.doc.addEntity(geo::Circle{{0.0, 0.0}, 1.0})};
-    CHECK(microcad::tools::makeTool(ToolKind::PickObjects)->requiresSelection());
+    CHECK(pongocad::tools::makeTool(ToolKind::PickObjects)->requiresSelection());
     CHECK(started(ToolKind::PickObjects, host)->isFinished());
     CHECK(host.toolSettings.objectsPicked);
 }

@@ -1,11 +1,11 @@
 // Commands that are other names or shorter ways of what the menus do.
 
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/core/model/Layout.hpp>
-#include <microcad/io/native/NativeSerializer.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/DocumentFile.hpp>
-#include <microcad/ui/MainWindow.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/model/Layout.hpp>
+#include <pongocad/io/native/NativeSerializer.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/DocumentFile.hpp>
+#include <pongocad/ui/MainWindow.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -22,8 +22,8 @@
 
 #include <functional>
 
-using namespace microcad;
-using namespace microcad::ui;
+using namespace pongocad;
+using namespace pongocad::ui;
 namespace geo = core::geometry;
 namespace model = core::model;
 
@@ -35,7 +35,7 @@ struct Opened {
     CanvasWidget* canvas{nullptr};
 
     explicit Opened(const model::Document& doc) {
-        const auto path = folder.filePath(QStringLiteral("names.mcad"));
+        const auto path = folder.filePath(QStringLiteral("names.pongo"));
         REQUIRE(io::native::saveFile(doc, toPath(path)));
         REQUIRE(window.openDrawingFile(path));
         canvas = window.findChild<CanvasWidget*>();
@@ -117,7 +117,7 @@ TEST_CASE("DRAWINGRECOVERY restores copies nobody uses", "[ui][names]") {
     const int before = tabs->count();
     const QDir copies{QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + QStringLiteral("/autosave")};
     REQUIRE(copies.mkpath(QStringLiteral(".")));
-    const auto copy = copies.filePath(QStringLiteral("forsaken.mcad"));
+    const auto copy = copies.filePath(QStringLiteral("forsaken.pongo"));
     model::Document lost;
     lost.addEntity(geo::Circle{{0, 0}, 10});
     REQUIRE(io::native::saveFile(lost, toPath(copy)));
@@ -144,7 +144,7 @@ TEST_CASE("DRAWINGRECOVERY restores copies nobody uses", "[ui][names]") {
     other.run("_DRAWINGRECOVERY");
     CHECK(told);
     CHECK(otherTabs->count() == others);
-    const auto mine = copies.entryList({QStringLiteral("*_*.mcad")});
+    const auto mine = copies.entryList({QStringLiteral("*_*.pongo")});
     CHECK(mine.size() == 1);
     for (const auto& name : mine) {
         QFile::remove(copies.filePath(name));

@@ -2,16 +2,16 @@
 
 #include "fake_host.hpp"
 
-#include <microcad/tools/ToolInput.hpp>
+#include <pongocad/tools/ToolInput.hpp>
 
-using namespace microcad::test;
-using microcad::tools::ArcWay;
+using namespace pongocad::test;
+using pongocad::tools::ArcWay;
 
 namespace {
 
 struct Drawing {
     FakeHost host;
-    std::unique_ptr<microcad::tools::Tool> tool;
+    std::unique_ptr<pongocad::tools::Tool> tool;
 
     explicit Drawing(ArcWay way = ArcWay::ThreePoints) {
         host.settings().arcWay = way;

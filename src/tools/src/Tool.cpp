@@ -1,12 +1,12 @@
-#include <microcad/tools/Tool.hpp>
+#include <pongocad/tools/Tool.hpp>
 
 #include "BuiltinTools.hpp"
 
-#include <microcad/core/model/Associations.hpp>
+#include <pongocad/core/model/Associations.hpp>
 
 #include <algorithm>
 
-namespace microcad::tools {
+namespace pongocad::tools {
 
 void detail::addChanged(
     ToolPreview& preview,
@@ -371,4 +371,4 @@ std::unique_ptr<Tool> makeTool(ToolKind kind) {
     return nullptr;
 }
 
-} // namespace microcad::tools
+} // namespace pongocad::tools

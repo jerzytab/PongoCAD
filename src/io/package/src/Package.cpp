@@ -1,7 +1,7 @@
-#include <microcad/io/package/Package.hpp>
+#include <pongocad/io/package/Package.hpp>
 
-#include <microcad/core/commands/Paste.hpp>
-#include <microcad/io/native/NativeSerializer.hpp>
+#include <pongocad/core/commands/Paste.hpp>
+#include <pongocad/io/native/NativeSerializer.hpp>
 
 #include "Said.hpp"
 
@@ -17,7 +17,7 @@
 #include <cmath>
 #include <set>
 
-namespace microcad::io::package {
+namespace pongocad::io::package {
 
 namespace model = core::model;
 
@@ -157,11 +157,11 @@ std::expected<Package, PackageError> deserialize(std::string_view json) {
     const auto root =
         QJsonDocument::fromJson(QByteArray::fromRawData(json.data(), static_cast<qsizetype>(json.size())), &parse).object();
     if (parse.error != QJsonParseError::NoError || root.value(QStringLiteral("format")).toString() != text(kFormatName)) {
-        return fail(said("This is not a MicroCAD package."));
+        return fail(said("This is not a PongoCAD package."));
     }
     const int version = root.value(QStringLiteral("version")).toInt();
     if (version > kFormatVersion) {
-        return fail(said("The package is from a newer version of MicroCAD."));
+        return fail(said("The package is from a newer version of PongoCAD."));
     }
     if (version < 1) {
         return fail(said("The package is damaged: no format version."));
@@ -241,4 +241,4 @@ std::expected<Package, PackageError> loadFile(const std::filesystem::path& path)
     return deserialize(std::string_view{content.constData(), static_cast<std::size_t>(content.size())});
 }
 
-} // namespace microcad::io::package
+} // namespace pongocad::io::package

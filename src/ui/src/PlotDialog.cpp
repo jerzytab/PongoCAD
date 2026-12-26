@@ -1,9 +1,9 @@
-#include <microcad/ui/PlotDialog.hpp>
-#include <microcad/ui/Theme.hpp>
+#include <pongocad/ui/PlotDialog.hpp>
+#include <pongocad/ui/Theme.hpp>
 
 #include "Translated.hpp"
 
-#include <microcad/ui/PageSetupDialog.hpp>
+#include <pongocad/ui/PageSetupDialog.hpp>
 
 #include <QComboBox>
 #include <QDialogButtonBox>
@@ -19,7 +19,7 @@
 
 #include <algorithm>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 PlotDialog::PlotDialog(
     const core::model::Document& document, const core::model::Layout& sheet, bool ofModel, bool toPdf, QWidget* parent
@@ -141,4 +141,4 @@ void PlotDialog::refresh() {
     preview_->setPixmap(picture);
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

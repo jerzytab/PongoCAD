@@ -1,4 +1,4 @@
-#include <microcad/ui/GlyphPainter.hpp>
+#include <pongocad/ui/GlyphPainter.hpp>
 
 #include <QFont>
 #include <QFontMetricsF>
@@ -10,7 +10,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -146,4 +146,4 @@ void GlyphPainter::drawPiece(
     line(format.strikethrough, 0.45);
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

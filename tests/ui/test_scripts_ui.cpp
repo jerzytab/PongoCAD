@@ -1,10 +1,10 @@
 // A script dropped on the window: consent, its own command, the question for a point.
 
-#include <microcad/automation/PythonFinder.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/CommandLineDock.hpp>
-#include <microcad/ui/DocumentFile.hpp>
-#include <microcad/ui/MainWindow.hpp>
+#include <pongocad/automation/PythonFinder.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/CommandLineDock.hpp>
+#include <pongocad/ui/DocumentFile.hpp>
+#include <pongocad/ui/MainWindow.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -23,9 +23,9 @@
 #include <QToolButton>
 #include <QUrl>
 
-using microcad::tools::ToolKind;
-using microcad::ui::CanvasWidget;
-using microcad::ui::MainWindow;
+using pongocad::tools::ToolKind;
+using pongocad::ui::CanvasWidget;
+using pongocad::ui::MainWindow;
 using Consent = MainWindow::ScriptConsent;
 
 namespace {
@@ -35,24 +35,24 @@ QString scriptFolder() {
 }
 
 const QByteArray kHoles =
-    "import microcad as mc\n"
-    "@mc.command('OTWORY', title='Rząd otworów', labels={'count': 'Liczba'})\n"
+    "import pongocad as pc\n"
+    "@pc.command('OTWORY', title='Rząd otworów', labels={'count': 'Liczba'})\n"
     "def holes(count: int = 5, spacing: float = 20.0):\n"
-    "    start = mc.ask_point('Pierwszy otwór')\n"
+    "    start = pc.ask_point('Pierwszy otwór')\n"
     "    for i in range(count):\n"
-    "        mc.add_circle(start + (i * spacing, 0), 4, layer=mc.layers.ensure('Otwory', color='red'))\n"
+    "        pc.add_circle(start + (i * spacing, 0), 4, layer=pc.layers.ensure('Otwory', color='red'))\n"
     "    print(f'Wstawiono: {count}')\n";
 
 struct Desk {
     QTemporaryDir folder;
     MainWindow window;
     CanvasWidget* canvas{window.findChild<CanvasWidget*>()};
-    microcad::ui::CommandLineDock* dock{window.findChild<microcad::ui::CommandLineDock*>()};
+    pongocad::ui::CommandLineDock* dock{window.findChild<pongocad::ui::CommandLineDock*>()};
     Consent consent{Consent::Once};
     int asked{0};
 
     Desk() {
-        if (!microcad::automation::findPython()) {
+        if (!pongocad::automation::findPython()) {
             SKIP("no Python 3.11+");
         }
         window.setScriptConsent([this](const auto&, const QString&) {
@@ -163,8 +163,8 @@ TEST_CASE("A dropped script brings a command that asks and draws", "[scripts]") 
 TEST_CASE("Esc stops a script, waiting or at work, and nothing stays", "[scripts]") {
     Desk desk;
     const bool busy = GENERATE(false, true);
-    const QByteArray end = busy ? "print('praca')\nwhile True: pass\n" : "print('praca')\nmc.ask_point('Gdzie')\n";
-    desk.window.loadScripts({desk.file("a.py", "import microcad as mc\nmc.add_line((0, 0), (1, 1))\n" + end)});
+    const QByteArray end = busy ? "print('praca')\nwhile True: pass\n" : "print('praca')\npc.ask_point('Gdzie')\n";
+    desk.window.loadScripts({desk.file("a.py", "import pongocad as pc\npc.add_line((0, 0), (1, 1))\n" + end)});
     REQUIRE(desk.waitForText("praca"));
     REQUIRE(desk.wait([&] { return busy || desk.prompt() == QStringLiteral("Gdzie:"); }));
     desk.esc();
@@ -180,8 +180,8 @@ TEST_CASE("A script takes text in the console and objects from the drawing", "[s
     REQUIRE(desk.canvas->submitToolInput(QStringLiteral("10,0")));
     desk.canvas->cancelActiveTool();
     desk.window.loadScripts({desk.file("a.py",
-        "import microcad as mc\nname = mc.ask_text('Nazwa')\nchosen = mc.ask_selection()\n"
-        "print(name, len(chosen), mc.ask_yes_no('Dalej', default=True))\n")});
+        "import pongocad as pc\nname = pc.ask_text('Nazwa')\nchosen = pc.ask_selection()\n"
+        "print(name, len(chosen), pc.ask_yes_no('Dalej', default=True))\n")});
     REQUIRE(desk.wait([&] { return desk.prompt() == QStringLiteral("Nazwa:"); }));
     desk.key("Zawór b 2");
     CHECK(desk.dock->findChild<QLineEdit*>()->text() == QStringLiteral("Zawór b 2"));
@@ -197,7 +197,7 @@ TEST_CASE("A script takes text in the console and objects from the drawing", "[s
 
 TEST_CASE("An error is told in the console and the drawing stays", "[scripts]") {
     Desk desk;
-    desk.window.loadScripts({desk.file("a.py", "import microcad as mc\nmc.add_line((0, 0), (1, 1))\nboom\n")});
+    desk.window.loadScripts({desk.file("a.py", "import pongocad as pc\npc.add_line((0, 0), (1, 1))\nboom\n")});
     REQUIRE(desk.waitForText("Rysunek został bez zmian."));
     CHECK(desk.dock->history().contains(QStringLiteral("w wierszu 3: NameError")));
     CHECK(desk.canvas->activeDrawTool() == ToolKind::None);
@@ -206,7 +206,7 @@ TEST_CASE("An error is told in the console and the drawing stays", "[scripts]") 
 
 TEST_CASE("A changed file needs consent again, an installed one does not", "[scripts]") {
     Desk desk;
-    const QByteArray first = "import microcad as mc\n@mc.command('ZNAK')\ndef f():\n    print('pierwszy')\n";
+    const QByteArray first = "import pongocad as pc\n@pc.command('ZNAK')\ndef f():\n    print('pierwszy')\n";
     const QByteArray second = QByteArray{first}.replace("pierwszy", "drugi");
     const QString path = desk.file("znak.py", first);
     desk.window.loadScripts({path});
@@ -244,37 +244,37 @@ TEST_CASE("Refusing consent loads nothing", "[scripts]") {
 
 TEST_CASE("A script turns a folder of drawings into PDF files", "[scripts]") {
     Desk desk;
-    using namespace microcad;
-    for (const char* name : {"a.mcad", "b.dxf"}) {
+    using namespace pongocad;
+    for (const char* name : {"a.pongo", "b.dxf"}) {
         core::model::Document document;
         document.addEntity(core::geometry::LineSegment{{0, 0}, {100, 50}});
         REQUIRE(ui::saveDrawing(document, ui::toPath(desk.folder.filePath(QString::fromUtf8(name)))).has_value());
     }
-    const QString broken = desk.file("c.mcad", "nic");
+    const QString broken = desk.file("c.pongo", "nic");
     bool chosen = true;
     desk.window.setScriptPaths([&](const QString& kind) {
         CHECK(kind == QStringLiteral("folder"));
         return chosen ? QStringList{desk.folder.path()} : QStringList{};
     });
     REQUIRE(desk.drop(desk.file("pdf.py",
-        "import microcad as mc\n"
-        "@mc.command('FOLDERPDF')\n"
+        "import pongocad as pc\n"
+        "@pc.command('FOLDERPDF')\n"
         "def go():\n"
-        "    folder = mc.ask_folder()\n"
+        "    folder = pc.ask_folder()\n"
         "    for path in sorted(folder.glob('*.*')):\n"
-        "        if path.suffix not in ('.mcad', '.dxf'): continue\n"
+        "        if path.suffix not in ('.pongo', '.dxf'): continue\n"
         "        try:\n"
-        "            with mc.open_drawing(path) as d:\n"
-        "                mc.add_layout('Arkusz', 'A3')\n"
-        "                d.export_pdf(path.with_suffix('.pdf'), [*mc.layouts(), mc.model])\n"
-        "        except mc.Error as error:\n"
+        "            with pc.open_drawing(path) as d:\n"
+        "                pc.add_layout('Arkusz', 'A3')\n"
+        "                d.export_pdf(path.with_suffix('.pdf'), [*pc.layouts(), pc.model])\n"
+        "        except pc.Error as error:\n"
         "            print('Pominięto', error)\n"
         "    print('Gotowe')\n"
-        "    raise mc.Error('koniec')\n")));
+        "    raise pc.Error('koniec')\n")));
     REQUIRE(desk.wait([&] { return desk.suggested("FOLDERP").contains(QStringLiteral("FOLDERPDF")); }));
     desk.run("FOLDERPDF");
     REQUIRE(desk.waitForText("Pliki zapisane wcześniej przez skrypt zostały (2)."));
-    CHECK(desk.dock->history().contains(QStringLiteral("Pominięto c.mcad")));
+    CHECK(desk.dock->history().contains(QStringLiteral("Pominięto c.pongo")));
     for (const char* name : {"a.pdf", "b.pdf"}) {
         QFile pdf{desk.folder.filePath(QString::fromUtf8(name))};
         REQUIRE(pdf.open(QIODevice::ReadOnly));
@@ -293,18 +293,18 @@ TEST_CASE("A script turns a folder of drawings into PDF files", "[scripts]") {
 
 TEST_CASE("A sheet made by a script gets its tab and open files are safe", "[scripts]") {
     Desk desk;
-    using namespace microcad;
-    const QString path = desk.folder.filePath(QStringLiteral("otwarty.mcad"));
+    using namespace pongocad;
+    const QString path = desk.folder.filePath(QStringLiteral("otwarty.pongo"));
     REQUIRE(ui::saveDrawing(core::model::Document{}, ui::toPath(path)).has_value());
     REQUIRE(desk.window.openDrawingFile(path));
     REQUIRE(desk.drop(desk.file("arkusz.py",
-        "import microcad as mc\n"
-        "with mc.add_layout('Skryptowy'):\n"
-        "    mc.add_text('Na arkuszu', (20, 20))\n"
-        "mc.drawing().save('kopia.mcad')\n"
+        "import pongocad as pc\n"
+        "with pc.add_layout('Skryptowy'):\n"
+        "    pc.add_text('Na arkuszu', (20, 20))\n"
+        "pc.drawing().save('kopia.pongo')\n"
         "try:\n"
-        "    mc.drawing().save()\n"
-        "except mc.Error as error:\n"
+        "    pc.drawing().save()\n"
+        "except pc.Error as error:\n"
         "    print(error)\n")));
     REQUIRE(desk.waitForText("ten plik jest otwarty"));
     const auto* tab = desk.window.findChild<QToolButton*>(QStringLiteral("layoutTab1"));
@@ -312,7 +312,7 @@ TEST_CASE("A sheet made by a script gets its tab and open files are safe", "[scr
         tab = desk.window.findChild<QToolButton*>(QStringLiteral("layoutTab1"));
         return tab != nullptr && tab->text() == QStringLiteral("Skryptowy");
     }));
-    const auto copy = ui::loadDrawing(ui::toPath(desk.folder.filePath(QStringLiteral("kopia.mcad"))));
+    const auto copy = ui::loadDrawing(ui::toPath(desk.folder.filePath(QStringLiteral("kopia.pongo"))));
     REQUIRE(copy.has_value());
     CHECK(copy->document.layouts().size() == 1);
 }
@@ -320,7 +320,7 @@ TEST_CASE("A sheet made by a script gets its tab and open files are safe", "[scr
 TEST_CASE("What a script prints comes below its answered questions", "[scripts]") {
     Desk desk;
     desk.window.loadScripts({desk.file("a.py",
-        "import microcad as mc\nmc.ask_point('Gdzie')\nmc.ask_yes_no('Dalej', default=True)\nprint('wynik')\n")});
+        "import pongocad as pc\npc.ask_point('Gdzie')\npc.ask_yes_no('Dalej', default=True)\nprint('wynik')\n")});
     REQUIRE(desk.wait([&] { return desk.prompt() == QStringLiteral("Gdzie:"); }));
     desk.key("100,50");
     desk.press(Qt::Key_Return);

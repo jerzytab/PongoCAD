@@ -15,7 +15,7 @@ drawings with a double click. Making it took several commands with the right fol
   is free, has Polish texts and makes one `.exe`. NSIS would need more own scripts, and WiX is meant for companies.
 - **For one user by default**, in `%LOCALAPPDATA%\Programs`, without the password of an administrator. The first window lets
   the user install for everybody instead.
-- **`.mcad` files open in MicroCAD.** `.dxf` files stay with the program that has them; MicroCAD only appears under Open with.
+- **`.pongo` files open in PongoCAD.** `.dxf` files stay with the program that has them; PongoCAD only appears under Open with.
 - **The languages are chosen on a page of the installer**: any number of them, at first the one of the installer. A new
   language needs one line in `cmake/InstallerLanguages.pas` and one in `ProgramSettings.cpp`, besides its dictionary. The choice is in `languages.ini` beside the program, which then offers only these languages in the settings. A later installer
   suggests the same choice. Without the file, as in the ZIP, all are there.

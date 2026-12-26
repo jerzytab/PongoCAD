@@ -3,8 +3,8 @@
 #include "ChatPictures.hpp"
 #include "Translated.hpp"
 
-#include <microcad/ui/CadIcons.hpp>
-#include <microcad/ui/Theme.hpp>
+#include <pongocad/ui/CadIcons.hpp>
+#include <pongocad/ui/Theme.hpp>
 
 #include <QAbstractTextDocumentLayout>
 #include <QClipboard>
@@ -25,7 +25,7 @@
 #include <utility>
 #include <vector>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -243,4 +243,4 @@ void ChatMessageView::showMessage(const assistant::ChatMessage& message, const Q
     foot_->setVisible(!message.text.isEmpty() && message.calls.empty()); // otherwise more is coming
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

@@ -1,17 +1,17 @@
 // VPORTS: the parts of the screen with the model, as the drawing keeps them.
 
-#include <microcad/ui/MainWindow.hpp>
+#include <pongocad/ui/MainWindow.hpp>
 
 #include "ModelPanes.hpp"
 #include "ScreenPartsDialog.hpp"
 #include "Translated.hpp"
 
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/ui/CadIcons.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/ui/CadIcons.hpp>
 
 #include <QMenu>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace model = core::model;
 
@@ -77,4 +77,4 @@ void MainWindow::fillScreenPartsMenu(QMenu* menu) {
     addMenuItem(menu, tl("&Save and Change..."), QStringLiteral("NAMEDVPORTS"), CadIconId::NamedViews);
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

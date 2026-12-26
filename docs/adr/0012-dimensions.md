@@ -23,7 +23,7 @@ the points and a ready picture in a `*D` block.
    from the left. When space is short, first the arrowheads go outside, then the text.
 5. **An angle** is stored as a vertex and two points; the position of the arc says which side
    to measure. `betweenLines()` reduces a dimension from two lines to this.
-6. `.mcad` has `schema_version` 4 (`dimension_styles`, the object `dimension`).
+6. `.pongo` has `schema_version` 4 (`dimension_styles`, the object `dimension`).
    Older files get the ISO-25 style.
 7. **DXF**: we write DIMENSION together with a `*D` block. In the finished file the adapter
    adds the subclass name of a three-point dimension and removes from DIMSTYLE the

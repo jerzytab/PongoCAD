@@ -1,13 +1,13 @@
 #pragma once
 
-#include <microcad/core/geometry/Hatch.hpp>
+#include <pongocad/core/geometry/Hatch.hpp>
 
 #include <QBrush>
 #include <QLinearGradient>
 #include <QLineF>
 #include <QRadialGradient>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 /// `place` takes a world point to the painter. `gray`: for one-colour prints.
 template <typename Place>
@@ -34,4 +34,4 @@ template <typename Place>
     return linear;
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

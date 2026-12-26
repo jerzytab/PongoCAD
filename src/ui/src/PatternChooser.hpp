@@ -12,7 +12,7 @@ class QLineEdit;
 class QPushButton;
 class QTreeWidget;
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 /// Asks which linetypes or hatch patterns of a file to load.
 class PatternChooser final : public QDialog {
@@ -42,4 +42,4 @@ private:
     QPushButton* load_{nullptr};
 };
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

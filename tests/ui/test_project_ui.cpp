@@ -1,13 +1,13 @@
 // DWGPROPS: colours of the canvas and the description of the project.
 
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/io/native/NativeSerializer.hpp>
-#include <microcad/ui/CanvasColors.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/DocumentFile.hpp>
-#include <microcad/ui/MainWindow.hpp>
-#include <microcad/ui/ProjectDialog.hpp>
-#include <microcad/ui/Theme.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/io/native/NativeSerializer.hpp>
+#include <pongocad/ui/CanvasColors.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/DocumentFile.hpp>
+#include <pongocad/ui/MainWindow.hpp>
+#include <pongocad/ui/ProjectDialog.hpp>
+#include <pongocad/ui/Theme.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -26,10 +26,10 @@
 
 namespace {
 
-namespace geo = microcad::core::geometry;
-namespace model = microcad::core::model;
-namespace native = microcad::io::native;
-namespace ui = microcad::ui;
+namespace geo = pongocad::core::geometry;
+namespace model = pongocad::core::model;
+namespace native = pongocad::io::native;
+namespace ui = pongocad::ui;
 
 /// Whatever a test leaves in the settings.
 struct CleanDefaults {
@@ -101,7 +101,7 @@ TEST_CASE("The block editor has a background of its own", "[ui][project][block]"
 
     model::Document document;
     ui::CanvasWidget canvas;
-    microcad::core::commands::UndoStack undo;
+    pongocad::core::commands::UndoStack undo;
     canvas.setDocumentAndUndoStack(&document, &undo);
     const auto usual = canvas.colors().background;
     document.setBlockBehavior(model::BlockBehavior{});
@@ -150,7 +150,7 @@ TEST_CASE("Choosing colours in the project window", "[ui][project]") {
 TEST_CASE("The window changes the background as one step", "[ui][project]") {
     const CleanDefaults clean;
     QTemporaryDir folder;
-    const auto path = ui::toPath(folder.filePath(QStringLiteral("a.mcad")));
+    const auto path = ui::toPath(folder.filePath(QStringLiteral("a.pongo")));
     {
         model::Document drawing;
         auto layers = drawing.layers();

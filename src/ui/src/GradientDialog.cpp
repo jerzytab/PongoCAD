@@ -1,7 +1,7 @@
-#include <microcad/ui/GradientDialog.hpp>
+#include <pongocad/ui/GradientDialog.hpp>
 
-#include <microcad/tools/EntityProperties.hpp>
-#include <microcad/ui/CadIcons.hpp>
+#include <pongocad/tools/EntityProperties.hpp>
+#include <pongocad/ui/CadIcons.hpp>
 
 #include "GradientBrush.hpp"
 
@@ -23,7 +23,7 @@
 #include "AngleSpinBox.hpp"
 #include "Translated.hpp"
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace geo = core::geometry;
 
@@ -165,4 +165,4 @@ tools::ToolSettings GradientDialog::settings() const {
     return result;
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

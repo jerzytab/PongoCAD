@@ -2,9 +2,9 @@
 
 #include "document_compare.hpp"
 
-#include <microcad/core/model/Block.hpp>
-#include <microcad/io/dxf/DxfFactory.hpp>
-#include <microcad/io/native/NativeSerializer.hpp>
+#include <pongocad/core/model/Block.hpp>
+#include <pongocad/io/dxf/DxfFactory.hpp>
+#include <pongocad/io/native/NativeSerializer.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -14,7 +14,7 @@
 #include <string>
 #include <vector>
 
-using namespace microcad;
+using namespace pongocad;
 namespace geo = core::geometry;
 namespace model = core::model;
 namespace fs = std::filesystem;
@@ -22,7 +22,7 @@ namespace fs = std::filesystem;
 namespace {
 
 struct Folder {
-    fs::path path{fs::temp_directory_path() / "microcad_test_images"};
+    fs::path path{fs::temp_directory_path() / "pongocad_test_images"};
 
     Folder() {
         fs::remove_all(path);
@@ -113,15 +113,15 @@ TEST_CASE("Native file keeps pictures and finds them after a move", "[io][native
     const auto original = drawing(folder.path / "a");
     touch(folder.path / "a" / u8"mapy żółte" / "skan.png");
     touch(folder.path / "a" / "skan.png");
-    REQUIRE(io::native::saveFile(original, folder.path / "a" / "plan.mcad"));
+    REQUIRE(io::native::saveFile(original, folder.path / "a" / "plan.pongo"));
     const auto text = io::native::serialize(original, folder.path / "a");
     CHECK(text.contains("\"schema_version\": 33"));
-    const auto loaded = io::native::loadFile(folder.path / "a" / "plan.mcad");
+    const auto loaded = io::native::loadFile(folder.path / "a" / "plan.pongo");
     REQUIRE(loaded);
     checkSame(original, *loaded, 0.0);
 
     fs::rename(folder.path / "a", folder.path / "b");
-    const auto moved = io::native::loadFile(folder.path / "b" / "plan.mcad");
+    const auto moved = io::native::loadFile(folder.path / "b" / "plan.pongo");
     REQUIRE(moved);
     CHECK(std::get<model::RasterImage>(moved->entities().front().geometry).file == plain(folder.path / "b" / u8"mapy żółte" / "skan.png"));
 }

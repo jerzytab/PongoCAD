@@ -1,9 +1,9 @@
 // Fields: parts of texts and cells of tables that tell about the drawing.
 
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/core/commands/Paste.hpp>
-#include <microcad/core/model/Block.hpp>
-#include <microcad/core/model/Fields.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/commands/Paste.hpp>
+#include <pongocad/core/model/Block.hpp>
+#include <pongocad/core/model/Fields.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -12,9 +12,9 @@
 
 namespace {
 
-namespace commands = microcad::core::commands;
-namespace geo = microcad::core::geometry;
-namespace model = microcad::core::model;
+namespace commands = pongocad::core::commands;
+namespace geo = pongocad::core::geometry;
+namespace model = pongocad::core::model;
 using Kind = geo::TextFieldKind;
 using Value = geo::TextObjectValue;
 
@@ -116,8 +116,8 @@ TEST_CASE("Dates and names of files", "[field]") {
     geo::TextField file{Kind::FileName};
     const auto shown = [&](const geo::TextField& field) { return model::fieldValue(doc, model::SpaceId::model(), field, &facts); };
     CHECK(shown(file) == "----");
-    facts.file = "C:\\Projects\\House 1.2.mcad";
-    CHECK(shown(file) == "House 1.2.mcad");
+    facts.file = "C:\\Projects\\House 1.2.pongo";
+    CHECK(shown(file) == "House 1.2.pongo");
     file.extension = false;
     CHECK(shown(file) == "House 1.2");
     file.kind = Kind::FilePath;

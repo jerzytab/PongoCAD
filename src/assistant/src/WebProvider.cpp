@@ -1,4 +1,4 @@
-#include <microcad/assistant/WebProvider.hpp>
+#include <pongocad/assistant/WebProvider.hpp>
 
 #include "Faults.hpp"
 #include "Said.hpp"
@@ -12,7 +12,7 @@
 #include <algorithm>
 #include <utility>
 
-namespace microcad::assistant {
+namespace pongocad::assistant {
 
 namespace {
 
@@ -36,7 +36,7 @@ WebProvider::~WebProvider() { dropReply(); }
 QNetworkRequest WebProvider::requestFor(const QString& path, const QString& key) const {
     // Not resolved(): a ":" in the path would be taken for the end of a scheme.
     QNetworkRequest request{QUrl{address_.toString() + path}};
-    request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("MicroCAD"));
+    request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("PongoCAD"));
     request.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
     // The key must not go anywhere else.
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
@@ -157,4 +157,4 @@ ChatChoice validFrom(const ChatProvider& provider, ChatChoice choice, const QStr
     return choice;
 }
 
-} // namespace microcad::assistant
+} // namespace pongocad::assistant

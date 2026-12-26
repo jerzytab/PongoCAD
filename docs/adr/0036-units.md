@@ -24,7 +24,7 @@ inches.
    settings.
 5. Objects pasted from a drawing in other units are scaled. Without units on either side the scale is 1.
 6. DXF stores `$LUNITS`, `$LUPREC`, `$AUNITS`, `$AUPREC`, `$ANGBASE`, `$ANGDIR` and `$INSUNITS`. A file without
-   `$INSUNITS` is unitless. In `.mcad` units other than the default need schema 18.
+   `$INSUNITS` is unitless. In `.pongo` units other than the default need schema 18.
 
 ## Consequences
 

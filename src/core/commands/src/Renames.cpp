@@ -1,14 +1,14 @@
-#include <microcad/core/commands/Renames.hpp>
+#include <pongocad/core/commands/Renames.hpp>
 
-#include <microcad/core/commands/BlockCommands.hpp>
-#include <microcad/core/model/Block.hpp>
-#include <microcad/core/model/References.hpp>
+#include <pongocad/core/commands/BlockCommands.hpp>
+#include <pongocad/core/model/Block.hpp>
+#include <pongocad/core/model/References.hpp>
 
 #include <algorithm>
 #include <iterator>
 #include <utility>
 
-namespace microcad::core::commands {
+namespace pongocad::core::commands {
 
 namespace {
 
@@ -148,4 +148,4 @@ std::expected<std::unique_ptr<Command>, NameProblem> rename(
     return std::unexpected{NameProblem::Unknown};
 }
 
-} // namespace microcad::core::commands
+} // namespace pongocad::core::commands

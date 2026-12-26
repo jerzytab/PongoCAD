@@ -5,8 +5,8 @@
 
 #include "DxfDrawingConstraints.hpp"
 
-#include <microcad/core/model/Block.hpp>
-#include <microcad/core/model/Document.hpp>
+#include <pongocad/core/model/Block.hpp>
+#include <pongocad/core/model/Document.hpp>
 
 #include <cstdint>
 #include <map>
@@ -17,7 +17,7 @@
 #include <unordered_set>
 #include <vector>
 
-namespace microcad::io::dxf {
+namespace pongocad::io::dxf {
 
 /// The group an object says with that it is not seen. Before withDynamicBlocks()
 /// it has model::Entity::hiddenIn.
@@ -89,4 +89,4 @@ struct ChangedCopy {
     const std::vector<TiedSpace>& spaces
 );
 
-} // namespace microcad::io::dxf
+} // namespace pongocad::io::dxf

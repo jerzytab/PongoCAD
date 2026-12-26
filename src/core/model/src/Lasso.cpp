@@ -1,11 +1,11 @@
-#include <microcad/core/model/Lasso.hpp>
+#include <pongocad/core/model/Lasso.hpp>
 
-#include <microcad/core/geometry/BoundingBox.hpp>
-#include <microcad/core/geometry/Flatten.hpp>
-#include <microcad/core/geometry/Outline.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/geometry/WidePolyline.hpp>
-#include <microcad/core/model/Block.hpp>
+#include <pongocad/core/geometry/BoundingBox.hpp>
+#include <pongocad/core/geometry/Flatten.hpp>
+#include <pongocad/core/geometry/Outline.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/geometry/WidePolyline.hpp>
+#include <pongocad/core/model/Block.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -14,7 +14,7 @@
 #include <variant>
 #include <vector>
 
-namespace microcad::core::model {
+namespace pongocad::core::model {
 
 namespace geo = geometry;
 
@@ -167,4 +167,4 @@ bool touchesLasso(const EntityGeometry& geometry, std::span<const geo::Vec2> out
         || std::ranges::any_of(look.areas, [&](const Line& line) { return touches(line, true) || geo::isInsideOutline(line, outline.front()); });
 }
 
-} // namespace microcad::core::model
+} // namespace pongocad::core::model

@@ -1,18 +1,18 @@
 // What the Format menu keeps in the drawing: names, points, scales and leader styles.
 
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/core/commands/Renames.hpp>
-#include <microcad/core/geometry/Annotation.hpp>
-#include <microcad/core/model/Block.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/commands/Renames.hpp>
+#include <pongocad/core/geometry/Annotation.hpp>
+#include <pongocad/core/model/Block.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
 #include <memory>
 
-namespace geo = microcad::core::geometry;
-using namespace microcad::core::model;
-using namespace microcad::core::commands;
+namespace geo = pongocad::core::geometry;
+using namespace pongocad::core::model;
+using namespace pongocad::core::commands;
 
 namespace {
 

@@ -2,10 +2,10 @@
 // a plate with a hole (turned), two discs in one region (scaled) and half an
 // ellipse cut by a spline (mirrored).
 
-#include <microcad/core/geometry/Region.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/Document.hpp>
-#include <microcad/io/dxf/DxfFactory.hpp>
+#include <pongocad/core/geometry/Region.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/Document.hpp>
+#include <pongocad/io/dxf/DxfFactory.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -20,11 +20,11 @@
 
 namespace {
 
-namespace dxf = microcad::io::dxf;
-namespace geo = microcad::core::geometry;
+namespace dxf = pongocad::io::dxf;
+namespace geo = pongocad::core::geometry;
 
 std::filesystem::path sample(const char* version) {
-    return std::filesystem::path{MICROCAD_TEST_DATA} / (std::string{"autocad_regions_"} + version + ".dxf");
+    return std::filesystem::path{PONGOCAD_TEST_DATA} / (std::string{"autocad_regions_"} + version + ".dxf");
 }
 
 std::string contentOf(const std::filesystem::path& path) {
@@ -35,7 +35,7 @@ std::string contentOf(const std::filesystem::path& path) {
 struct Written {
     std::filesystem::path path;
     Written(const std::string& name, const std::string& text)
-        : path{std::filesystem::temp_directory_path() / ("microcad_test_region_" + name)} {
+        : path{std::filesystem::temp_directory_path() / ("pongocad_test_region_" + name)} {
         std::ofstream out{path, std::ios::binary};
         out << text;
     }
@@ -89,10 +89,10 @@ TEST_CASE("DXF: regions go out as such and come back the same", "[io][dxf][regio
     auto region = geo::combined(std::vector{slot}, hole, geo::RegionOperation::Subtract);
     region = geo::combined(region.loops, island, geo::RegionOperation::Union);
     // Holes and outlines the other way round. AutoCAD 2027 finds the same areas.
-    const auto mirrored = microcad::core::model::mirrorGeometry(region, {0, 0}, {0, 1});
+    const auto mirrored = pongocad::core::model::mirrorGeometry(region, {0, 0}, {0, 1});
     CHECK(geo::isClose(region.area(), 1035.96951049, 1e-7));
 
-    microcad::core::model::Document doc;
+    pongocad::core::model::Document doc;
     doc.addEntity(slot); // stays a polyline
     doc.addEntity(region);
     doc.addEntity(mirrored);
@@ -138,7 +138,7 @@ TEST_CASE("DXF: damaged regions are skipped", "[io][dxf][region]") {
 
 TEST_CASE("DXF: saving over an older file", "[io][dxf]") {
     const Written file{"again.dxf", "something else, and longer than nothing"};
-    microcad::core::model::Document doc;
+    pongocad::core::model::Document doc;
     doc.addEntity(geo::Circle{{1, 2}, 3});
     REQUIRE(dxf::makeDxfWriter()->writeFile(doc, file.path));
     doc.addEntity(geo::Circle{{5, 2}, 3});

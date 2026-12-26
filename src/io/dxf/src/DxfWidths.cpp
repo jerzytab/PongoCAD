@@ -5,7 +5,7 @@
 #include <array>
 #include <utility>
 
-namespace microcad::io::dxf {
+namespace pongocad::io::dxf {
 
 std::string widthsAtVertices(const std::string& dxf) {
     if (dxf.find("POLYLINE") == std::string::npos || dxf.find("VERTEX") == std::string::npos) {
@@ -44,4 +44,4 @@ std::string VertexWidths::before(std::string_view code) {
     return had ? group(41, "0") : std::string{};
 }
 
-} // namespace microcad::io::dxf
+} // namespace pongocad::io::dxf

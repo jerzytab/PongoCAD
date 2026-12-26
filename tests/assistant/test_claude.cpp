@@ -2,16 +2,16 @@
 
 #include "Service.hpp"
 
-#include <microcad/assistant/ClaudeClient.hpp>
-#include <microcad/assistant/ClaudeStream.hpp>
-#include <microcad/core/text/Language.hpp>
+#include <pongocad/assistant/ClaudeClient.hpp>
+#include <pongocad/assistant/ClaudeStream.hpp>
+#include <pongocad/core/text/Language.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <QStringList>
 
-using namespace microcad::assistant;
-using namespace microcad::assistant::testing;
+using namespace pongocad::assistant;
+using namespace pongocad::assistant::testing;
 
 namespace {
 
@@ -126,7 +126,7 @@ TEST_CASE("A question is sent with the whole chat", "[assistant][claude]") {
 }
 
 TEST_CASE("Errors of Claude are explained", "[assistant][claude]") {
-    microcad::core::text::setLanguage(microcad::core::text::Language::English);
+    pongocad::core::text::setLanguage(pongocad::core::text::Language::English);
     Service service;
     ClaudeClient client{nullptr, service.address()};
     Listener listener{client};
@@ -165,7 +165,7 @@ TEST_CASE("Errors of Claude are explained", "[assistant][claude]") {
         CHECK(listener.problem.isEmpty());
         CHECK(listener.answer->ending == Ending::Refused);
     }
-    microcad::core::text::setLanguage(microcad::core::text::Language::Polish);
+    pongocad::core::text::setLanguage(pongocad::core::text::Language::Polish);
 }
 
 TEST_CASE("A stopped answer keeps what has come", "[assistant][claude]") {

@@ -1,9 +1,9 @@
-#include <microcad/ui/AttachImageDialog.hpp>
+#include <pongocad/ui/AttachImageDialog.hpp>
 
 #include "AngleSpinBox.hpp"
 #include "Translated.hpp"
 
-#include <microcad/ui/ImageStore.hpp>
+#include <pongocad/ui/ImageStore.hpp>
 
 #include <QCheckBox>
 #include <QDialogButtonBox>
@@ -20,7 +20,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace model = core::model;
 
@@ -162,4 +162,4 @@ bool AttachImageDialog::locked() const {
     return locked_->isChecked();
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

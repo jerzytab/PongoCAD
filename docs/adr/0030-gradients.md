@@ -19,7 +19,7 @@ fill.
 4. **Colours of a gradient are plain RGB colours**, without "ByLayer". Monochrome plotting turns them
    into shades of grey.
 5. **GRADIENT and HATCH are one tool** with separately remembered angles.
-6. `.mcad` has `schema_version` 15. Older files read without changes.
+6. `.pongo` has `schema_version` 15. Older files read without changes.
 7. **DXF**: groups 450–470 are read straight from the file and added after writing, because libdxfrw does
    not know them. An unknown name of a shape gives a linear gradient.
 

@@ -1,8 +1,8 @@
-#include <microcad/ui/MakePackageDialog.hpp>
+#include <pongocad/ui/MakePackageDialog.hpp>
 
 #include "Translated.hpp"
 
-#include <microcad/core/model/References.hpp>
+#include <pongocad/core/model/References.hpp>
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -22,7 +22,7 @@
 
 #include <algorithm>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace package = io::package;
 
@@ -191,4 +191,4 @@ void MakePackageDialog::refresh() {
     save_->setEnabled(why.isEmpty());
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

@@ -14,7 +14,7 @@
 #include <unordered_map>
 #include <utility>
 
-namespace microcad::io::dxf {
+namespace pongocad::io::dxf {
 
 namespace geo = core::geometry;
 
@@ -326,7 +326,7 @@ struct OwnPart {
 /// The part of a table in the extended data of an object.
 std::optional<OwnPart> ownPart(const std::vector<Group>& record) {
     const auto own = std::ranges::find_if(record, [](const Group& g) {
-        return g.code == "1001" && g.value == kTableApplication;
+        return g.code == "1001" && isOurApplication(g.value);
     });
     const std::span rest{own, record.end()};
     if (rest.size() < 4 || rest[1].value != kVersion) {
@@ -372,7 +372,7 @@ std::optional<PackedTable> unpackTable(std::string_view text) {
 }
 
 std::string tablesAsTexts(const std::string& dxf) {
-    const bool own = dxf.find(kTableApplication) != std::string::npos;
+    const bool own = dxf.contains(kTableApplication) || dxf.contains(kOldTableApplication);
     if (!own && dxf.find("ACAD_TABLE") == std::string::npos) {
         return dxf;
     }
@@ -490,4 +490,4 @@ std::string textsAsTables(const std::string& dxf) {
     return out;
 }
 
-} // namespace microcad::io::dxf
+} // namespace pongocad::io::dxf

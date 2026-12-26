@@ -1,7 +1,7 @@
 #include "fake_host.hpp"
 
-#include <microcad/core/model/Block.hpp>
-#include <microcad/tools/EntityProperties.hpp>
+#include <pongocad/core/model/Block.hpp>
+#include <pongocad/tools/EntityProperties.hpp>
 
 #include <catch2/catch_approx.hpp>
 
@@ -9,7 +9,7 @@
 #include <array>
 #include <cmath>
 
-using namespace microcad::test;
+using namespace pongocad::test;
 using Catch::Approx;
 using model::Insert;
 
@@ -90,8 +90,8 @@ TEST_CASE("Properties show and change the lengths of inserts", "[tools][block][l
         host.doc.addEntity(Insert{block, {}, 1, 1, {}}), host.doc.addEntity(Insert{block, {0, 50}, 1, 1, {}})
     };
     const auto shown = [&](std::span<const model::EntityId> of) {
-        const auto sheet = microcad::tools::describeSelection(host.doc, of);
-        const auto row = std::ranges::find(sheet.rows, "parameter:Width", &microcad::tools::PropertyRow::key);
+        const auto sheet = pongocad::tools::describeSelection(host.doc, of);
+        const auto row = std::ranges::find(sheet.rows, "parameter:Width", &pongocad::tools::PropertyRow::key);
         REQUIRE(row != sheet.rows.end());
         return row->value ? std::get<double>(*row->value) : -1.0;
     };
@@ -192,13 +192,13 @@ TEST_CASE("Properties show every kind of parameter", "[tools][block][lengths][pr
     REQUIRE(host.doc.defineBlock(model::makeBlock("Shelf", {}, shelf()->entities, traits)));
     const std::array ids{host.doc.addEntity(Insert{host.doc.findBlock("Shelf"), {}, 1, 1, {}})};
     const auto valueOf = [&](const char* key) {
-        const auto sheet = microcad::tools::describeSelection(host.doc, ids);
-        const auto row = std::ranges::find(sheet.rows, key, &microcad::tools::PropertyRow::key);
+        const auto sheet = pongocad::tools::describeSelection(host.doc, ids);
+        const auto row = std::ranges::find(sheet.rows, key, &pongocad::tools::PropertyRow::key);
         REQUIRE(row != sheet.rows.end());
         REQUIRE(row->value);
         return *row->value;
     };
-    using Value = microcad::tools::PropertyValue;
+    using Value = pongocad::tools::PropertyValue;
     CHECK(valueOf("choice:Size") == Value{std::string{"S"}});
     host.execute(makePropertyChange(host.doc, ids, "choice:Size", std::string{"L"}));
     CHECK(std::get<double>(valueOf("parameter:Width")) == Approx(250));
@@ -231,11 +231,11 @@ TEST_CASE("INSERT and Properties choose the look of a block", "[tools][block][lo
     started(ToolKind::InsertBlock, host)->onPoint(host, {0, 0});
     const std::array ids{host.doc.entities().back().id};
     CHECK(host.doc.entities().back().boundingBox().height() == Approx(40));
-    const auto sheet = microcad::tools::describeSelection(host.doc, ids);
-    const auto row = std::ranges::find(sheet.rows, "look:View", &microcad::tools::PropertyRow::key);
+    const auto sheet = pongocad::tools::describeSelection(host.doc, ids);
+    const auto row = std::ranges::find(sheet.rows, "look:View", &pongocad::tools::PropertyRow::key);
     REQUIRE(row != sheet.rows.end());
     CHECK(row->options == std::vector<std::string>{"Top", "Front"});
-    CHECK(row->value == microcad::tools::PropertyValue{std::string{"Front"}});
+    CHECK(row->value == pongocad::tools::PropertyValue{std::string{"Front"}});
     host.execute(makePropertyChange(host.doc, ids, "look:View", std::string{"Top"}));
     CHECK(host.doc.findEntity(ids[0])->boundingBox().height() == Approx(0));
     CHECK(makePropertyChange(host.doc, ids, "look:View", std::string{"Back"}) == nullptr);
@@ -250,7 +250,7 @@ TEST_CASE("Properties leave out what is off in the look shown", "[tools][block][
     const auto block = model::makeBlock("Shelf", {}, shelf()->entities, traits);
     const auto has = [&](std::size_t look, const char* key) {
         const std::array ids{host.doc.addEntity(Insert{model::withLook(block, look), {0, 0}, 1, 1, {}})};
-        return std::ranges::contains(microcad::tools::describeSelection(host.doc, ids).rows, key, &microcad::tools::PropertyRow::key);
+        return std::ranges::contains(pongocad::tools::describeSelection(host.doc, ids).rows, key, &pongocad::tools::PropertyRow::key);
     };
     CHECK(has(0, "parameter:Width"));
     CHECK_FALSE(has(0, "choice:Size"));
@@ -427,8 +427,8 @@ TEST_CASE("Properties show the descriptions of the chosen row", "[tools][block][
     REQUIRE(host.doc.defineBlock(model::makeBlock("Valve", {}, {}, traits)));
     const std::vector ids{host.doc.addEntity(Insert{host.doc.findBlock("Valve"), {}, 1, 1, {}})};
     const auto part = [&] {
-        const auto sheet = microcad::tools::describeSelection(host.doc, ids);
-        const auto it = std::ranges::find(sheet.rows, "Part number", &microcad::tools::PropertyRow::label);
+        const auto sheet = pongocad::tools::describeSelection(host.doc, ids);
+        const auto it = std::ranges::find(sheet.rows, "Part number", &pongocad::tools::PropertyRow::label);
         REQUIRE(it != sheet.rows.end());
         CHECK(it->readOnly);
         return std::get<std::string>(it->value.value());

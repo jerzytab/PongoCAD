@@ -1,13 +1,13 @@
 // The Tools menu and data extraction.
 
-#include <microcad/ui/MainWindow.hpp>
+#include <pongocad/ui/MainWindow.hpp>
 
 #include "MainWindowShared.hpp"
 #include "Translated.hpp"
 
-#include <microcad/ui/CadIcons.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/DataExtractionDialog.hpp>
+#include <pongocad/ui/CadIcons.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/DataExtractionDialog.hpp>
 
 #include <QDir>
 #include <QFileDialog>
@@ -18,7 +18,7 @@
 
 #include <memory>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 void MainWindow::registerToolsCommands() {
     commandHandlers_.insert_or_assign("DATAEXTRACTION", [this] { extractDrawingData(); });
@@ -97,4 +97,4 @@ QMenu* MainWindow::addToolsMenu(QMenuBar* bar) {
     return menu;
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

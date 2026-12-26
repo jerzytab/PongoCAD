@@ -2,11 +2,11 @@
 
 #include "fake_host.hpp"
 
-#include <microcad/core/model/Blend.hpp>
+#include <pongocad/core/model/Blend.hpp>
 
 #include <cmath>
 
-using namespace microcad::test;
+using namespace pongocad::test;
 using model::BlendContinuity;
 
 namespace {

@@ -1,4 +1,4 @@
-#include <microcad/ui/CanvasPreferences.hpp>
+#include <pongocad/ui/CanvasPreferences.hpp>
 
 #include <QList>
 #include <QSettings>
@@ -8,7 +8,7 @@
 #include <cmath>
 #include <type_traits>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -95,4 +95,4 @@ void CanvasPreferences::save(const CanvasPreferences& before) const {
     });
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

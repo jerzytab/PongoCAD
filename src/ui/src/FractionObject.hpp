@@ -1,7 +1,7 @@
 #pragma once
 
-#include <microcad/core/geometry/Text.hpp>
-#include <microcad/ui/GlyphPainter.hpp>
+#include <pongocad/core/geometry/Text.hpp>
+#include <pongocad/ui/GlyphPainter.hpp>
 
 #include <QObject>
 #include <QPainter>
@@ -11,7 +11,7 @@
 
 #include <functional>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 /// A fraction or a field in the text editor: one letter for the cursor, drawn as on the drawing.
 class FractionObject final : public QObject, public QTextObjectInterface {
@@ -52,4 +52,4 @@ private:
     GlyphPainter glyphs_{};
 };
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

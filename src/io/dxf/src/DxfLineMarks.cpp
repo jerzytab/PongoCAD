@@ -2,11 +2,11 @@
 
 #include "DxfTables.hpp"
 
-#include <microcad/io/dxf/DxfText.hpp>
+#include <pongocad/io/dxf/DxfText.hpp>
 
-#include <microcad/core/geometry/Flatten.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/Block.hpp>
+#include <pongocad/core/geometry/Flatten.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/Block.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -17,7 +17,7 @@
 #include <variant>
 #include <vector>
 
-namespace microcad::io::dxf {
+namespace pongocad::io::dxf {
 
 namespace {
 
@@ -198,7 +198,7 @@ double number(std::string_view value) {
 } // namespace
 
 bool isMarkBlock(std::string_view name) noexcept {
-    return name.starts_with(kMarkBlock);
+    return name.starts_with(kMarkBlock) || name.starts_with(kOldMarkBlock);
 }
 
 std::optional<model::Document> withSymbolsOfLines(const model::Document& document) {
@@ -313,7 +313,7 @@ void RawLinetype::read(std::string_view code, std::string_view value) {
     } else if (code == "49") {
         elements_.push_back({.length = number(value)});
     } else if (code == "1001") {
-        ours_ = value == kTableApplication;
+        ours_ = isOurApplication(value);
     } else if (code == "1000" && ours_ && !value.empty()) {
         const char kind = value.front();
         const auto numbers = numbersIn(value.substr(1));
@@ -384,4 +384,4 @@ std::optional<geo::LinePattern> RawLinetype::pattern() const {
     return out;
 }
 
-} // namespace microcad::io::dxf
+} // namespace pongocad::io::dxf

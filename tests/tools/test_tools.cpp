@@ -2,12 +2,12 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/core/geometry/Primitives.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/Document.hpp>
-#include <microcad/tools/Tool.hpp>
-#include <microcad/tools/ToolInput.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/geometry/Primitives.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/Document.hpp>
+#include <pongocad/tools/Tool.hpp>
+#include <pongocad/tools/ToolInput.hpp>
 
 #include <string>
 #include <variant>
@@ -15,12 +15,12 @@
 
 namespace {
 
-namespace geo = microcad::core::geometry;
-namespace model = microcad::core::model;
-using namespace microcad::tools;
-using microcad::test::FakeHost;
-using microcad::test::geometryOf;
-using microcad::test::started;
+namespace geo = pongocad::core::geometry;
+namespace model = pongocad::core::model;
+using namespace pongocad::tools;
+using pongocad::test::FakeHost;
+using pongocad::test::geometryOf;
+using pongocad::test::started;
 
 } // namespace
 

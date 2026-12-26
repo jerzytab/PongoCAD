@@ -1,8 +1,8 @@
-#include <microcad/ui/CadIcons.hpp>
-#include <microcad/ui/MainWindow.hpp>
-#include <microcad/ui/ProgramSettings.hpp>
-#include <microcad/ui/SplashScreen.hpp>
-#include <microcad/ui/Theme.hpp>
+#include <pongocad/ui/CadIcons.hpp>
+#include <pongocad/ui/MainWindow.hpp>
+#include <pongocad/ui/ProgramSettings.hpp>
+#include <pongocad/ui/SplashScreen.hpp>
+#include <pongocad/ui/Theme.hpp>
 
 #include <QApplication>
 #include <QLocale>
@@ -12,24 +12,24 @@
 
 int main(int argc, char* argv[]) {
     QApplication app{argc, argv};
-    QApplication::setOrganizationName(QStringLiteral("MicroCAD"));
-    QApplication::setApplicationName(QStringLiteral("MicroCAD"));
-    QApplication::setApplicationVersion(QStringLiteral(MICROCAD_VERSION));
+    QApplication::setOrganizationName(QStringLiteral("PongoCAD"));
+    QApplication::setApplicationName(QStringLiteral("PongoCAD"));
+    QApplication::setApplicationVersion(QStringLiteral(PONGOCAD_VERSION));
 
-    QGuiApplication::setDesktopFileName(QStringLiteral("microcad")); // Linux finds the icon by it
-    QApplication::setWindowIcon(microcad::ui::CadIcons::icon(microcad::ui::CadIconId::AppLogoA));
+    QGuiApplication::setDesktopFileName(QStringLiteral("pongocad")); // Linux finds the icon by it
+    QApplication::setWindowIcon(pongocad::ui::CadIcons::icon(pongocad::ui::CadIconId::AppLogoA));
 
-    const auto settings = microcad::ui::ProgramSettings::load();
-    microcad::ui::Theme::apply(app, settings.look);
-    microcad::core::text::setLanguage(settings.language);
-    if (microcad::core::text::language() == microcad::core::text::Language::English) {
+    const auto settings = pongocad::ui::ProgramSettings::load();
+    pongocad::ui::Theme::apply(app, settings.look);
+    pongocad::core::text::setLanguage(settings.language);
+    if (pongocad::core::text::language() == pongocad::core::text::Language::English) {
         QLocale::setDefault(QLocale{QLocale::English, QLocale::UnitedKingdom}); // 2.5, not 2,5
     }
 
-    using Step = microcad::ui::SplashScreen::Step;
-    microcad::ui::SplashScreen splash{QApplication::applicationVersion(), QStringLiteral(MICROCAD_RELEASE_NAME)};
+    using Step = pongocad::ui::SplashScreen::Step;
+    pongocad::ui::SplashScreen splash{QApplication::applicationVersion(), QStringLiteral(PONGOCAD_RELEASE_NAME)};
     splash.say(Step::Window);
-    microcad::ui::MainWindow window;
+    pongocad::ui::MainWindow window;
     splash.say(Step::Arrangement);
     window.restoreArrangement();
     window.show();
@@ -39,7 +39,7 @@ int main(int argc, char* argv[]) {
     const QStringList arguments = QApplication::arguments();
     QTimer::singleShot(0, &window, [&window, arguments] {
         if (arguments.size() > 1) {
-            // "MicroCAD.exe rysunek.dxf", also used by "Open with".
+            // "PongoCAD.exe rysunek.dxf", also used by "Open with".
             for (const QString& path : arguments.mid(1)) {
                 window.openDrawingFile(path);
             }

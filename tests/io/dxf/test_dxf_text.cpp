@@ -1,7 +1,7 @@
 #include "../document_compare.hpp"
 
-#include <microcad/io/dxf/DxfFactory.hpp>
-#include <microcad/io/dxf/DxfText.hpp>
+#include <pongocad/io/dxf/DxfFactory.hpp>
+#include <pongocad/io/dxf/DxfText.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -13,24 +13,24 @@
 
 namespace {
 
-namespace dxf = microcad::io::dxf;
-using namespace microcad::test;
-using microcad::core::geometry::Ellipse;
-using microcad::core::geometry::Text;
-using microcad::core::geometry::TextAlignH;
-using microcad::core::geometry::TextAlignV;
-using microcad::core::geometry::ParagraphFormat;
-using microcad::core::geometry::TextFormat;
-using microcad::core::geometry::TextList;
-using microcad::core::geometry::TextScript;
-using microcad::core::geometry::TextSide;
+namespace dxf = pongocad::io::dxf;
+using namespace pongocad::test;
+using pongocad::core::geometry::Ellipse;
+using pongocad::core::geometry::Text;
+using pongocad::core::geometry::TextAlignH;
+using pongocad::core::geometry::TextAlignV;
+using pongocad::core::geometry::ParagraphFormat;
+using pongocad::core::geometry::TextFormat;
+using pongocad::core::geometry::TextList;
+using pongocad::core::geometry::TextScript;
+using pongocad::core::geometry::TextSide;
 
 /// Imports a DXF made of the given ENTITIES groups.
 dxf::ImportResult importEntities(const std::string& version, const std::vector<std::string>& groups) {
     // Unique: ctest may run several of these tests at once.
     const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
     const auto path = std::filesystem::temp_directory_path()
-        / ("microcad_test_text_" + std::to_string(stamp) + ".dxf");
+        / ("pongocad_test_text_" + std::to_string(stamp) + ".dxf");
     std::string text = "0\r\nSECTION\r\n2\r\nHEADER\r\n9\r\n$ACADVER\r\n1\r\n" + version
         + "\r\n0\r\nENDSEC\r\n0\r\nSECTION\r\n2\r\nENTITIES\r\n";
     for (const auto& line : groups) {
@@ -121,10 +121,10 @@ TEST_CASE("Text without visible characters is reported as skipped", "[io][dxf][t
 }
 
 TEST_CASE("MTEXT keeps the formats of its parts", "[io][dxf][text]") {
-    using microcad::core::geometry::Angle;
-    using microcad::core::geometry::TextFormat;
-    using microcad::core::geometry::TextRun;
-    using microcad::core::geometry::TextScript;
+    using pongocad::core::geometry::Angle;
+    using pongocad::core::geometry::TextFormat;
+    using pongocad::core::geometry::TextRun;
+    using pongocad::core::geometry::TextScript;
     Text text{{0.0, 0.0}, 2.5, Angle{}, ""};
     const auto letters = [&](std::size_t i) { return text.content.substr(text.runs.at(i).from, text.runs.at(i).to - text.runs.at(i).from); };
 
@@ -138,7 +138,7 @@ TEST_CASE("MTEXT keeps the formats of its parts", "[io][dxf][text]") {
     CHECK(isClose(text.runs[1].format.heightFactor, 2.0));
     CHECK(letters(2) == "ze");
     CHECK(text.runs[2].format.underline);
-    CHECK(text.runs[2].format.color == microcad::core::geometry::Rgb{255, 0, 0});
+    CHECK(text.runs[2].format.color == pongocad::core::geometry::Rgb{255, 0, 0});
     CHECK(letters(3) == "2");
     CHECK(text.runs[3].format.script == TextScript::Super);
     CHECK(isClose(text.runs[3].format.heightFactor, 1.0));
@@ -157,7 +157,7 @@ TEST_CASE("MTEXT keeps the formats of its parts", "[io][dxf][text]") {
     std::vector<TextRun> runs(6);
     runs[0].format.bold = runs[0].format.italic = true;
     runs[1].format.font = "Simplex";
-    runs[1].format.color = microcad::core::geometry::Rgb{12, 34, 56};
+    runs[1].format.color = pongocad::core::geometry::Rgb{12, 34, 56};
     runs[2].format.underline = runs[2].format.overline = runs[2].format.strikethrough = true;
     runs[2].format.heightFactor = 1.5;
     runs[3].format.widthFactor = 0.9;
@@ -253,12 +253,12 @@ dxf::ImportResult importLeader(const char* textX, const char* hook) {
 TEST_CASE("LEADER joins its MTEXT only when the drawing stays the same", "[io][dxf][leader]") {
     const auto close = importLeader("13.125", "1"); // the arrow size and the gap past the end
     REQUIRE(close.document.entityCount() == 1);
-    CHECK(std::get<microcad::core::geometry::Leader>(close.document.entities()[0].geometry).text == "Opis");
+    CHECK(std::get<pongocad::core::geometry::Leader>(close.document.entities()[0].geometry).text == "Opis");
     CHECK(close.report.skippedByType.at("MULTILEADER") == 1);
 
     const auto apart = importLeader("40.0", "1");
     REQUIRE(apart.document.entityCount() == 2);
-    CHECK(std::get<microcad::core::geometry::Leader>(apart.document.entities()[0].geometry).text.empty());
+    CHECK(std::get<pongocad::core::geometry::Leader>(apart.document.entities()[0].geometry).text.empty());
     CHECK(samePoint(std::get<Text>(apart.document.entities()[1].geometry).position, Vec2{40.0, 10.0}, 1e-9));
 
     // No line by the text in the file: it is not to appear.
@@ -267,7 +267,7 @@ TEST_CASE("LEADER joins its MTEXT only when the drawing stays the same", "[io][d
 
 namespace {
 
-using microcad::core::geometry::Leader;
+using pongocad::core::geometry::Leader;
 
 /// A MULTILEADER as AutoCAD writes it; `body`: the content, `arms`: the leaders.
 dxf::ImportResult importMultileader(const std::vector<const char*>& body, const std::vector<const char*>& arms) {
@@ -358,7 +358,7 @@ TEST_CASE("MULTILEADER may have a block or nothing", "[io][dxf][leader]") {
     );
     const auto& entities = result.document.entities();
     REQUIRE(entities.size() == 3);
-    const auto& insert = std::get<microcad::core::model::Insert>(entities[1].geometry);
+    const auto& insert = std::get<pongocad::core::model::Insert>(entities[1].geometry);
     CHECK(insert.blockName() == "NUMER");
     CHECK(samePoint(insert.position, Vec2{23.0, 10.0}, 1e-9));
     CHECK(isClose(insert.scaleX, 2.0));
@@ -371,37 +371,37 @@ TEST_CASE("MULTILEADER may have a block or nothing", "[io][dxf][leader]") {
 TEST_CASE("MTEXT keeps fractions", "[io][dxf][text]") {
     Text text;
     text.height = 5.0;
-    microcad::io::dxf::readMText(R"(a {\H0.7x;\S1/2;} b {\H0.7x;\S3#4;} {\H0.7x;\S+0,1^ -0,2;})", text);
+    pongocad::io::dxf::readMText(R"(a {\H0.7x;\S1/2;} b {\H0.7x;\S3#4;} {\H0.7x;\S+0,1^ -0,2;})", text);
     CHECK(text.content == "a 1/2 b 3#4 +0,1^-0,2");
     REQUIRE(text.runs.size() == 3);
     CHECK(text.runs[0].format.script == TextScript::Stack);
     CHECK(isClose(text.runs[0].format.heightFactor, 1.0));
-    CHECK(microcad::io::dxf::writeMText(text) == R"(\A1;a {\H0.7x;\S1/2;} b {\H0.7x;\S3#4;} {\H0.7x;\S+0,1^ -0,2;})");
+    CHECK(pongocad::io::dxf::writeMText(text) == R"(\A1;a {\H0.7x;\S1/2;} b {\H0.7x;\S3#4;} {\H0.7x;\S+0,1^ -0,2;})");
 }
 
 TEST_CASE("MTEXT keeps sides of paragraphs and lists", "[io][dxf][text]") {
-    Text text{{0.0, 0.0}, 5.0, microcad::core::geometry::Angle{}, "tytuł\nraz\ndwa\nkoniec\nprosty"};
+    Text text{{0.0, 0.0}, 5.0, pongocad::core::geometry::Angle{}, "tytuł\nraz\ndwa\nkoniec\nprosty"};
     text.columnWidth = 50.0;
     const ParagraphFormat item{{}, TextList::Number, 3.0};
     text.setParagraphs({{TextSide::Center, {}, 0.0}, item, item, {TextSide::Justify, {}, 0.0}});
     TextFormat bold;
     bold.bold = true;
     text.setRuns({{0, text.content.find("dwa") + 1, bold}});
-    const auto raw = microcad::io::dxf::writeMText(text);
+    const auto raw = pongocad::io::dxf::writeMText(text);
     INFO(raw);
     CHECK(raw.contains("\\pxi-3,l3,t3,q*;"));
-    CHECK_FALSE(microcad::io::dxf::fitsText(text));
+    CHECK_FALSE(pongocad::io::dxf::fitsText(text));
     auto back = text;
     back.content.clear();
     back.runs.clear();
     back.paragraphs.clear();
-    microcad::io::dxf::readMText(raw, back);
+    pongocad::io::dxf::readMText(raw, back);
     CHECK(back.content == text.content);
     CHECK(back.runs == text.runs);
     CHECK(back.paragraphs == text.paragraphs);
 
     // Codes last over a brace; letters that only look like a list stay.
-    microcad::io::dxf::readMText(R"({\pxqc;a}\Pb\P\pi-2,l2,q*;7.^Ic\P\pi0,l0;1.^Id)", back);
+    pongocad::io::dxf::readMText(R"({\pxqc;a}\Pb\P\pi-2,l2,q*;7.^Ic\P\pi0,l0;1.^Id)", back);
     CHECK(back.content == "a\nb\n7. c\n1. d");
     REQUIRE(back.paragraphs.size() == 2);
     CHECK(back.paragraphs[1].side == TextSide::Center);

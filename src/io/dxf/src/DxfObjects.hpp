@@ -4,7 +4,7 @@
 
 #include "DxfRecords.hpp"
 
-#include <microcad/core/geometry/Vec2.hpp>
+#include <pongocad/core/geometry/Vec2.hpp>
 
 #include <algorithm>
 #include <charconv>
@@ -16,7 +16,7 @@
 #include <utility>
 #include <vector>
 
-namespace microcad::io::dxf {
+namespace pongocad::io::dxf {
 
 inline constexpr std::string_view kDictionaryLink = "{ACAD_XDICTIONARY";
 
@@ -91,4 +91,4 @@ inline std::string dictionary(const std::string& handle, std::string_view owner,
         + (ofObject ? group(280, "1") : std::string{}) + group(281, "1");
 }
 
-} // namespace microcad::io::dxf
+} // namespace pongocad::io::dxf

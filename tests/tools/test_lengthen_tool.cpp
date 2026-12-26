@@ -2,9 +2,9 @@
 
 #include "fake_host.hpp"
 
-#include <microcad/tools/ToolInput.hpp>
+#include <pongocad/tools/ToolInput.hpp>
 
-using namespace microcad::test;
+using namespace pongocad::test;
 
 namespace {
 

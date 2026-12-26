@@ -2,15 +2,15 @@
 
 #include "../../tools/fake_host.hpp"
 
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/Associations.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/Associations.hpp>
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 
-using namespace microcad::test;
-namespace cmd = microcad::core::commands;
+using namespace pongocad::test;
+namespace cmd = pongocad::core::commands;
 
 namespace {
 

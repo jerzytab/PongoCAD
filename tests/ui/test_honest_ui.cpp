@@ -1,7 +1,7 @@
 // Stage 5: nothing visible in the main window pretends to work.
 
-#include <microcad/tools/CommandCatalog.hpp>
-#include <microcad/ui/MainWindow.hpp>
+#include <pongocad/tools/CommandCatalog.hpp>
+#include <pongocad/ui/MainWindow.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -16,10 +16,10 @@
 
 namespace {
 
-using microcad::ui::MainWindow;
+using pongocad::ui::MainWindow;
 
 QString commandOf(const QObject* object) {
-    return object->property("mcadCommand").toString();
+    return object->property("pongoCommand").toString();
 }
 
 /// A fresh window with no recent files left over from other runs.
@@ -46,7 +46,7 @@ TEST_CASE("Command availability follows the catalog and the handlers", "[ui][hon
 
     CHECK(w.window.isCommandAvailable(QStringLiteral("SPLAJN")));
     CHECK(w.window.isCommandAvailable(QStringLiteral("OSNAP")));
-    for (const auto& command : microcad::tools::standardCommands()) {
+    for (const auto& command : pongocad::tools::standardCommands()) {
         INFO(command.name);
         CHECK(w.window.isCommandAvailable(QString::fromStdString(std::string{command.name})));
     }

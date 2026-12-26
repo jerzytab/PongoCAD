@@ -1,8 +1,8 @@
-#include <microcad/ui/PageSetupDialog.hpp>
+#include <pongocad/ui/PageSetupDialog.hpp>
 
 #include "Translated.hpp"
 
-#include <microcad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -19,7 +19,7 @@
 #include <algorithm>
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 SheetEditor::SheetEditor(const core::model::Layout& layout, QWidget* parent) : QWidget{parent}, layout_{layout} {
     auto* form = new QFormLayout{this};
@@ -252,4 +252,4 @@ std::vector<core::model::Layout> PageSetupDialog::layouts() const {
     return out;
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

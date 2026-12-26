@@ -1,10 +1,10 @@
-#include <microcad/core/model/View.hpp>
+#include <pongocad/core/model/View.hpp>
 
-#include <microcad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
 
 #include <algorithm>
 
-namespace microcad::core::model {
+namespace pongocad::core::model {
 
 namespace {
 
@@ -42,4 +42,4 @@ bool haveSameFrames(std::span<const ScreenPart> a, std::span<const ScreenPart> b
     });
 }
 
-} // namespace microcad::core::model
+} // namespace pongocad::core::model

@@ -1,11 +1,11 @@
 // Linetypes and hatch patterns loaded from .lin and .pat files.
 
-#include <microcad/core/geometry/Hatch.hpp>
-#include <microcad/io/native/NativeSerializer.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/HatchDialog.hpp>
-#include <microcad/ui/LinetypeDialog.hpp>
-#include <microcad/ui/MainWindow.hpp>
+#include <pongocad/core/geometry/Hatch.hpp>
+#include <pongocad/io/native/NativeSerializer.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/HatchDialog.hpp>
+#include <pongocad/ui/LinetypeDialog.hpp>
+#include <pongocad/ui/MainWindow.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -28,8 +28,8 @@
 #include <filesystem>
 #include <functional>
 
-using namespace microcad;
-namespace geo = microcad::core::geometry;
+using namespace pongocad;
+namespace geo = pongocad::core::geometry;
 
 namespace {
 
@@ -117,7 +117,7 @@ TEST_CASE("Linetypes from a file go into the drawing", "[ui][patterns]") {
     run(window, "_LINETYPE");
     CHECK(chosen == QStringLiteral("FENCE"));
 
-    const QString saved = QDir{folder.path()}.filePath(QStringLiteral("fence.mcad"));
+    const QString saved = QDir{folder.path()}.filePath(QStringLiteral("fence.pongo"));
     whenOpen([&](QDialog& files) {
         files.findChild<QLineEdit*>(QStringLiteral("fileNameEdit"))->setText(saved);
         files.accept();

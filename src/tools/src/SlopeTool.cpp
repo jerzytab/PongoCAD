@@ -3,12 +3,12 @@
 
 #include "BuiltinTools.hpp"
 
-#include <microcad/core/commands/Paste.hpp>
-#include <microcad/core/commands/Signs.hpp>
-#include <microcad/core/commands/Slopes.hpp>
-#include <microcad/core/geometry/Slope.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/SlopeStrokes.hpp>
+#include <pongocad/core/commands/Paste.hpp>
+#include <pongocad/core/commands/Signs.hpp>
+#include <pongocad/core/commands/Slopes.hpp>
+#include <pongocad/core/geometry/Slope.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/SlopeStrokes.hpp>
 
 #include <algorithm>
 #include <format>
@@ -16,7 +16,7 @@
 #include <string>
 #include <utility>
 
-namespace microcad::tools::detail {
+namespace pongocad::tools::detail {
 
 namespace {
 
@@ -185,4 +185,4 @@ std::unique_ptr<Tool> makeSlopeTool() {
     return std::make_unique<SlopeTool>();
 }
 
-} // namespace microcad::tools::detail
+} // namespace pongocad::tools::detail

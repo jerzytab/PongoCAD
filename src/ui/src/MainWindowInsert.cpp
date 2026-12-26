@@ -1,17 +1,17 @@
 // The Insert menu, layouts from other drawings and hyperlinks.
 
-#include <microcad/ui/MainWindow.hpp>
+#include <pongocad/ui/MainWindow.hpp>
 
 #include "MainWindowShared.hpp"
 #include "Translated.hpp"
 
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/core/commands/Paste.hpp>
-#include <microcad/ui/CadIcons.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/DocumentFile.hpp>
-#include <microcad/ui/HyperlinkDialog.hpp>
-#include <microcad/ui/HyperlinkTarget.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/commands/Paste.hpp>
+#include <pongocad/ui/CadIcons.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/DocumentFile.hpp>
+#include <pongocad/ui/HyperlinkDialog.hpp>
+#include <pongocad/ui/HyperlinkTarget.hpp>
 
 #include <QDesktopServices>
 #include <QDialog>
@@ -29,7 +29,7 @@
 
 #include <algorithm>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -245,4 +245,4 @@ QMenu* MainWindow::addInsertMenu(QMenuBar* bar) {
     return menu;
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

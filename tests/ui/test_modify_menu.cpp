@@ -1,15 +1,15 @@
 // The Modify menu and the windows it opens.
 
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/Block.hpp>
-#include <microcad/io/native/NativeSerializer.hpp>
-#include <microcad/ui/AttributeDialogs.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/DocumentFile.hpp>
-#include <microcad/ui/HatchDialog.hpp>
-#include <microcad/ui/ImageAdjustDialog.hpp>
-#include <microcad/ui/MainWindow.hpp>
-#include <microcad/ui/Plot.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/Block.hpp>
+#include <pongocad/io/native/NativeSerializer.hpp>
+#include <pongocad/ui/AttributeDialogs.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/DocumentFile.hpp>
+#include <pongocad/ui/HatchDialog.hpp>
+#include <pongocad/ui/ImageAdjustDialog.hpp>
+#include <pongocad/ui/MainWindow.hpp>
+#include <pongocad/ui/Plot.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -29,8 +29,8 @@
 
 #include <array>
 
-using namespace microcad;
-using namespace microcad::ui;
+using namespace pongocad;
+using namespace pongocad::ui;
 namespace geo = core::geometry;
 namespace model = core::model;
 
@@ -54,7 +54,7 @@ struct Opened {
     MainWindow window;
 
     explicit Opened(const model::Document& document) {
-        const auto path = folder.filePath(QStringLiteral("modify.mcad"));
+        const auto path = folder.filePath(QStringLiteral("modify.pongo"));
         REQUIRE(io::native::saveFile(document, toPath(path)));
         REQUIRE(window.openDrawingFile(path));
     }
@@ -66,7 +66,7 @@ struct Opened {
     /// As saved.
     [[nodiscard]] model::Document document() {
         run("_QSAVE");
-        auto loaded = io::native::loadFile(toPath(folder.filePath(QStringLiteral("modify.mcad"))));
+        auto loaded = io::native::loadFile(toPath(folder.filePath(QStringLiteral("modify.pongo"))));
         REQUIRE(loaded);
         return std::move(*loaded);
     }

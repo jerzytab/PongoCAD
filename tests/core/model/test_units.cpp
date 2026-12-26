@@ -1,7 +1,7 @@
 // UNITS: numbers as AutoCAD 2027 writes them (RTOS and ANGTOS).
 
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/core/model/Document.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/model/Document.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
@@ -14,7 +14,7 @@
 #include <string>
 #include <utility>
 
-using namespace microcad::core::model;
+using namespace pongocad::core::model;
 using Catch::Matchers::WithinAbs;
 
 namespace {
@@ -165,9 +165,9 @@ TEST_CASE("Typed lengths and angles", "[model][units]") {
 
 TEST_CASE("Units of a drawing change with undo", "[model][units]") {
     Document doc;
-    microcad::core::commands::UndoStack undo;
+    pongocad::core::commands::UndoStack undo;
     const auto revision = doc.revision();
-    undo.executeAndPush(std::make_unique<microcad::core::commands::SetUnitsCommand>(geodetic()), doc);
+    undo.executeAndPush(std::make_unique<pongocad::core::commands::SetUnitsCommand>(geodetic()), doc);
     CHECK(doc.units() == geodetic());
     CHECK(doc.revision() != revision);
     undo.undo(doc);

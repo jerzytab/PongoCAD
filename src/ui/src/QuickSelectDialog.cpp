@@ -1,6 +1,6 @@
-#include <microcad/ui/QuickSelectDialog.hpp>
+#include <pongocad/ui/QuickSelectDialog.hpp>
 
-#include <microcad/ui/CadIcons.hpp>
+#include <pongocad/ui/CadIcons.hpp>
 
 #include "MainWindowShared.hpp"
 #include "Translated.hpp"
@@ -13,7 +13,7 @@
 #include <QPushButton>
 #include <QVBoxLayout>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -123,4 +123,4 @@ tools::QuickSelectQuery QuickSelectDialog::query() const {
     return q;
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

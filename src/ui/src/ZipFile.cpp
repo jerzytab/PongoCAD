@@ -9,7 +9,7 @@
 #include <cstdint>
 #include <limits>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -116,4 +116,4 @@ std::expected<void, QString> writeZip(const QString& path, const std::vector<Zip
     return {};
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

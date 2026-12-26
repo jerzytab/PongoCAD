@@ -1,6 +1,6 @@
 #pragma once
 
-#include <microcad/tools/Tool.hpp>
+#include <pongocad/tools/Tool.hpp>
 
 #include <QPointF>
 #include <QRectF>
@@ -11,7 +11,7 @@
 class QColor;
 class QPainter;
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 /// Draws the sizes MEASUREGEOM shows, in the manner of AutoCAD: dotted
 /// dimensions with dots at the ends, and numbers in gaps of the lines. Numbers
@@ -24,4 +24,4 @@ void drawMeasures(
     const QColor& background
 );
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

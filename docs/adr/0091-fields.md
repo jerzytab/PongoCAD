@@ -15,7 +15,7 @@ An area written by hand beside an outline is wrong as soon as the outline change
 4. An object that is gone shows `####`, an unknown value `----`, as in AutoCAD.
 5. A text copied with its object tells about the copy; copied alone, about the same object. Pasted into another drawing without its object it becomes plain letters.
 6. Editing the letters of a field by hand, for example in Properties, makes plain text of it.
-7. `.mcad` keeps fields since schema 48.
+7. `.pongo` keeps fields since schema 48.
 
 ## Consequences
 

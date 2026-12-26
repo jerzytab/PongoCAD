@@ -4,12 +4,12 @@
 
 #include "BuiltinTools.hpp"
 
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/Blend.hpp>
-#include <microcad/core/model/EditGeometry.hpp>
-#include <microcad/core/model/Measure.hpp>
-#include <microcad/core/model/MultilineEdit.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/Blend.hpp>
+#include <pongocad/core/model/EditGeometry.hpp>
+#include <pongocad/core/model/Measure.hpp>
+#include <pongocad/core/model/MultilineEdit.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -20,7 +20,7 @@
 #include <utility>
 #include <vector>
 
-namespace microcad::tools::detail {
+namespace pongocad::tools::detail {
 
 namespace {
 
@@ -1274,4 +1274,4 @@ std::unique_ptr<Tool> makeEditTool(ToolKind kind) {
     }
 }
 
-} // namespace microcad::tools::detail
+} // namespace pongocad::tools::detail

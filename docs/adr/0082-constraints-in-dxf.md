@@ -21,4 +21,4 @@ Blocks shaped by constraints ([ADR 0080](0080-constraints-in-blocks.md)) and for
 
 - AutoCAD changes our blocks by itself: checked by its audit, and by setting new dimensions there and comparing the shapes.
 - Constraints of points, texts, inserts, ellipses and polylines with bent sides cannot be written, nor formulas that use a length without a measure. Such blocks still go as plain ones.
-- Constraints that MicroCAD does not have (symmetry, smoothness, a point at an angle) keep a block of AutoCAD plain.
+- Constraints that PongoCAD does not have (symmetry, smoothness, a point at an angle) keep a block of AutoCAD plain.

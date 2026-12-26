@@ -1,11 +1,11 @@
 // The block manager and the block editor in the main window.
 
-#include <microcad/core/commands/BlockCommands.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/io/native/NativeSerializer.hpp>
-#include <microcad/ui/BlockManagerDialog.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/MainWindow.hpp>
+#include <pongocad/core/commands/BlockCommands.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/io/native/NativeSerializer.hpp>
+#include <pongocad/ui/BlockManagerDialog.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/MainWindow.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -20,12 +20,12 @@
 #include <QTemporaryDir>
 #include <QTimer>
 
-namespace geo = microcad::core::geometry;
-namespace model = microcad::core::model;
-namespace native = microcad::io::native;
-using microcad::ui::BlockManagerDialog;
-using microcad::ui::CanvasWidget;
-using microcad::ui::MainWindow;
+namespace geo = pongocad::core::geometry;
+namespace model = pongocad::core::model;
+namespace native = pongocad::io::native;
+using pongocad::ui::BlockManagerDialog;
+using pongocad::ui::CanvasWidget;
+using pongocad::ui::MainWindow;
 
 namespace {
 
@@ -44,7 +44,7 @@ struct Session {
 
     Session() {
         QSettings{}.remove(QStringLiteral("files/recent"));
-        path = std::filesystem::path{folder.path().toStdU16String()} / "rysunek.mcad";
+        path = std::filesystem::path{folder.path().toStdU16String()} / "rysunek.pongo";
         model::Document doc;
         const auto block = model::makeBlock("Okno", {}, {part(geo::Circle{{0, 0}, 10.0})});
         doc.addEntity(model::Insert{block, {0, 0}, 1.0, 1.0, {}});
@@ -179,14 +179,14 @@ TEST_CASE("Layouts and other blocks wait until the editor is closed", "[ui][bloc
 
 TEST_CASE("The block manager renames and removes", "[ui][block]") {
     model::Document doc;
-    microcad::core::commands::UndoStack undo;
+    pongocad::core::commands::UndoStack undo;
     const auto used = model::makeBlock("Okno", {}, {part(geo::Circle{{0, 0}, 10.0})});
     doc.addEntity(model::Insert{used, {0, 0}, 1.0, 1.0, {}});
     doc.defineBlock(model::makeBlock("Stary", {}, {part(geo::Circle{{0, 0}, 1.0})}));
 
     BlockManagerDialog dialog{
         doc, [](const auto&, const QSize& size) { return QPixmap{size}; },
-        [&](std::unique_ptr<microcad::core::commands::Command> change) { undo.executeAndPush(std::move(change), doc); }
+        [&](std::unique_ptr<pongocad::core::commands::Command> change) { undo.executeAndPush(std::move(change), doc); }
     };
     auto* list = dialog.findChild<QListWidget*>(QStringLiteral("managedBlocks"));
     auto* remove = dialog.findChild<QPushButton*>(QStringLiteral("removeBlock"));

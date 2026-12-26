@@ -1,6 +1,6 @@
 #pragma once
 
-#include <microcad/core/geometry/Rgb.hpp>
+#include <pongocad/core/geometry/Rgb.hpp>
 
 #include <QColor>
 #include <QComboBox>
@@ -8,7 +8,7 @@
 #include <functional>
 #include <optional>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 /// A list of colours: a default one, those added and any other.
 class ColorCombo final : public QComboBox {
@@ -31,4 +31,4 @@ private:
     int last_{0};
 };
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

@@ -7,7 +7,7 @@
 class QComboBox;
 class QPushButton;
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 /// The top row of the style dialogs: the style shown and buttons that add,
 /// rename and remove one.
@@ -37,4 +37,4 @@ private:
     QPushButton* remove_{nullptr};
 };
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

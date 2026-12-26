@@ -1,14 +1,14 @@
 // Scripts in Python: loading, consent, and their commands.
 
-#include <microcad/automation/PythonFinder.hpp>
-#include <microcad/automation/ScriptRun.hpp>
-#include <microcad/automation/ScriptTool.hpp>
-#include <microcad/tools/CommandCatalog.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/CommandLineDock.hpp>
-#include <microcad/ui/DocumentFile.hpp>
-#include <microcad/ui/MainWindow.hpp>
-#include <microcad/ui/Plot.hpp>
+#include <pongocad/automation/PythonFinder.hpp>
+#include <pongocad/automation/ScriptRun.hpp>
+#include <pongocad/automation/ScriptTool.hpp>
+#include <pongocad/tools/CommandCatalog.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/CommandLineDock.hpp>
+#include <pongocad/ui/DocumentFile.hpp>
+#include <pongocad/ui/MainWindow.hpp>
+#include <pongocad/ui/Plot.hpp>
 
 #include "MainWindowShared.hpp"
 #include "Translated.hpp"
@@ -30,7 +30,7 @@
 #include <memory>
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -50,7 +50,7 @@ QStringList filesIn(const QMimeData* data, const QString& extension) {
 }
 
 const QString kScript = QStringLiteral(".py");
-const QString kPackage = QStringLiteral(".mcpack");
+const QString kPackage = QStringLiteral(".pongopack");
 
 } // namespace
 
@@ -110,7 +110,7 @@ MainWindow::ScriptConsent MainWindow::scriptConsent(const ScriptFile& file, cons
     );
     if (!plain) {
         details += tl(
-            "\n\nInstall: the command will be available every time MicroCAD starts.\nOnly Now: until the program "
+            "\n\nInstall: the command will be available every time PongoCAD starts.\nOnly Now: until the program "
             "is closed."
         );
     }
@@ -235,7 +235,7 @@ automation::ScriptFiles MainWindow::scriptFiles() {
         },
         .save = [this](const core::model::Document& document, const QString& path) -> std::expected<void, QString> {
             if (findOpenDrawing(toPath(path)) >= 0) {
-                return std::unexpected{tl("this file is open in MicroCAD. Save it with QSAVE or close it.")};
+                return std::unexpected{tl("this file is open in PongoCAD. Save it with QSAVE or close it.")};
             }
             return ui::saveDrawing(document, toPath(path));
         },
@@ -363,4 +363,4 @@ void MainWindow::finishScript(ScriptRun& run, std::uint64_t revision) {
     canvasWidget_->update();
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

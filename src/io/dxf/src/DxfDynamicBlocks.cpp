@@ -3,9 +3,9 @@
 #include "DxfConstraints.hpp"
 #include "DxfObjects.hpp"
 
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/BlockFormulas.hpp>
-#include <microcad/core/model/ConstraintSolver.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/BlockFormulas.hpp>
+#include <pongocad/core/model/ConstraintSolver.hpp>
 
 #include <algorithm>
 #include <array>
@@ -13,7 +13,7 @@
 #include <numbers>
 #include <utility>
 
-namespace microcad::io::dxf {
+namespace pongocad::io::dxf {
 
 namespace {
 
@@ -141,7 +141,7 @@ struct ReadGraph {
     std::vector<std::string> rows{}; ///< the numbers of those with the names of the rows, by lists; empty: none
 };
 
-/// How many frames of an action a file has, and whether MicroCAD does the same.
+/// How many frames of an action a file has, and whether PongoCAD does the same.
 struct GraphReader {
     std::vector<const Kept*> nodes;
     const std::vector<Shape>& shapes;
@@ -2465,4 +2465,4 @@ std::string withDynamicBlocks(
     return DynamicWriter{document, dynamic, spaces}.write(dxf);
 }
 
-} // namespace microcad::io::dxf
+} // namespace pongocad::io::dxf

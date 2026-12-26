@@ -1,15 +1,15 @@
 // MainWindow: drawings attached to this one (EXTERNALREFERENCES, XATTACH).
 
-#include <microcad/ui/MainWindow.hpp>
+#include <pongocad/ui/MainWindow.hpp>
 
 #include "MainWindowShared.hpp"
 #include "Translated.hpp"
 
-#include <microcad/core/commands/References.hpp>
-#include <microcad/core/model/References.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/DocumentFile.hpp>
-#include <microcad/ui/ReferencesDialog.hpp>
+#include <pongocad/core/commands/References.hpp>
+#include <pongocad/core/model/References.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/DocumentFile.hpp>
+#include <pongocad/ui/ReferencesDialog.hpp>
 
 #include <QDir>
 #include <QFileDialog>
@@ -19,7 +19,7 @@
 #include <algorithm>
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 void MainWindow::registerReferenceCommands() {
     commandHandlers_.insert_or_assign("EXTERNALREFERENCES", [this] { openReferences(); });
@@ -85,7 +85,7 @@ void MainWindow::askForReference() {
     }
     canvasWidget_->cancelActiveTool();
     const QString file = QFileDialog::getOpenFileName(
-        this, tl("Attach Reference"), startFolder(), tl("Drawings (*.mcad *.dxf)")
+        this, tl("Attach Reference"), startFolder(), tl("Drawings (*.pongo *.mcad *.dxf)")
     );
     if (file.isEmpty()) {
         return;
@@ -184,4 +184,4 @@ void MainWindow::showMissingReferences(const QStringList& missing) {
     box.exec();
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

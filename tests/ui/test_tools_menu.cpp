@@ -1,10 +1,10 @@
 // The Tools menu and the window of data extraction.
 
-#include <microcad/core/model/Block.hpp>
-#include <microcad/io/native/NativeSerializer.hpp>
-#include <microcad/ui/DataExtractionDialog.hpp>
-#include <microcad/ui/DocumentFile.hpp>
-#include <microcad/ui/MainWindow.hpp>
+#include <pongocad/core/model/Block.hpp>
+#include <pongocad/io/native/NativeSerializer.hpp>
+#include <pongocad/ui/DataExtractionDialog.hpp>
+#include <pongocad/ui/DocumentFile.hpp>
+#include <pongocad/ui/MainWindow.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -19,14 +19,14 @@
 
 #include <array>
 
-namespace geo = microcad::core::geometry;
-namespace model = microcad::core::model;
-using namespace microcad::ui;
+namespace geo = pongocad::core::geometry;
+namespace model = pongocad::core::model;
+using namespace pongocad::ui;
 
 TEST_CASE("Nothing in the Tools menu is greyed out", "[ui][tools][menu]") {
     const QTemporaryDir folder;
-    const auto path = folder.filePath(QStringLiteral("tools.mcad"));
-    REQUIRE(microcad::io::native::saveFile({}, toPath(path)));
+    const auto path = folder.filePath(QStringLiteral("tools.pongo"));
+    REQUIRE(pongocad::io::native::saveFile({}, toPath(path)));
     MainWindow window;
     REQUIRE(window.openDrawingFile(path));
     const auto check = [](const QMenu* menu, const auto& self) -> void {

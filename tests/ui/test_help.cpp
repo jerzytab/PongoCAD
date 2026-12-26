@@ -1,9 +1,9 @@
-#include <microcad/core/model/Document.hpp>
-#include <microcad/tools/CommandCatalog.hpp>
-#include <microcad/tools/CommandHelp.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/HelpView.hpp>
-#include <microcad/ui/MainWindow.hpp>
+#include <pongocad/core/model/Document.hpp>
+#include <pongocad/tools/CommandCatalog.hpp>
+#include <pongocad/tools/CommandHelp.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/HelpView.hpp>
+#include <pongocad/ui/MainWindow.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -18,10 +18,10 @@
 #include <QTimer>
 #include <QToolButton>
 
-using microcad::ui::CanvasWidget;
-using microcad::ui::HelpView;
-using microcad::ui::MainWindow;
-namespace tools = microcad::tools;
+using pongocad::ui::CanvasWidget;
+using pongocad::ui::HelpView;
+using pongocad::ui::MainWindow;
+namespace tools = pongocad::tools;
 
 namespace {
 

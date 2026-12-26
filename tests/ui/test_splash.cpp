@@ -1,4 +1,4 @@
-#include <microcad/ui/SplashScreen.hpp>
+#include <pongocad/ui/SplashScreen.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -7,7 +7,7 @@
 #include <QImage>
 #include <QKeyEvent>
 
-using microcad::ui::SplashScreen;
+using pongocad::ui::SplashScreen;
 
 TEST_CASE("The splash screen shows the version without an empty patch number", "[ui][splash]") {
     CHECK(SplashScreen::shortVersion(QStringLiteral("1.0.0")) == QLatin1String{"1.0"});

@@ -1,10 +1,10 @@
-#include <microcad/ui/BlockManagerDialog.hpp>
+#include <pongocad/ui/BlockManagerDialog.hpp>
 
 #include "Translated.hpp"
 
-#include <microcad/core/model/References.hpp>
+#include <pongocad/core/model/References.hpp>
 
-#include <microcad/core/commands/BlockCommands.hpp>
+#include <pongocad/core/commands/BlockCommands.hpp>
 
 #include <QDialogButtonBox>
 #include <QHBoxLayout>
@@ -19,7 +19,7 @@
 
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 BlockManagerDialog::BlockManagerDialog(
     const core::model::Document& document, Preview preview, Execute execute, QWidget* parent
@@ -173,4 +173,4 @@ void BlockManagerDialog::leaveFor(Next next) {
     }
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

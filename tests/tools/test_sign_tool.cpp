@@ -1,17 +1,17 @@
 #include "fake_host.hpp"
 
-#include <microcad/core/commands/Paste.hpp>
-#include <microcad/core/commands/WidePipes.hpp>
-#include <microcad/core/geometry/Hatch.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/commands/Paste.hpp>
+#include <pongocad/core/commands/WidePipes.hpp>
+#include <pongocad/core/geometry/Hatch.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
 #include <array>
 
-using namespace microcad::test;
-using microcad::core::commands::copyOfObjects;
+using namespace pongocad::test;
+using pongocad::core::commands::copyOfObjects;
 
 namespace {
 
@@ -194,7 +194,7 @@ TEST_CASE("The text in the middle of an area sign stays there", "[tools][signs][
 }
 
 TEST_CASE("The size of a pipe goes into its text", "[tools][signs][pipes]") {
-    namespace cmd = microcad::core::commands;
+    namespace cmd = pongocad::core::commands;
     CHECK(cmd::parsePipeSize("1000")->width == 1000.0);
     CHECK(cmd::parsePipeSize("800/1200")->width == 1200.0); // height / width
     for (const auto* wrong : {"", "-5", "1,5", "800/", "0/5", "100000", "a", "1/2/3"}) {
@@ -258,7 +258,7 @@ TEST_CASE("A wide pipe is drawn by its edges", "[tools][signs][pipes]") {
 }
 
 TEST_CASE("A designed wide pipe has dashed edges, a short one one text", "[tools][signs][pipes]") {
-    namespace cmd = microcad::core::commands;
+    namespace cmd = pongocad::core::commands;
     model::Document library;
     const auto designed = library.defineLinetype(
         "w proj.", "", geo::LinePattern{.dashes = {3, -1, 3, -1, 3, -8}, .marks = {{.at = 15.0, .text = "w proj.", .height = 1.5}}}

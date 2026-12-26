@@ -2,11 +2,11 @@
 
 // What the tools that make dimensions share.
 
-#include <microcad/core/geometry/Dimension.hpp>
-#include <microcad/core/model/Document.hpp>
-#include <microcad/core/model/Ucs.hpp>
+#include <pongocad/core/geometry/Dimension.hpp>
+#include <pongocad/core/model/Document.hpp>
+#include <pongocad/core/model/Ucs.hpp>
 
-namespace microcad::tools::detail {
+namespace pongocad::tools::detail {
 
 [[nodiscard]] core::geometry::Angle directionOf(const core::model::Ucs& ucs, bool vertical);
 /// Along the X or the Y axis, whichever way the cursor left the box of the points.
@@ -18,4 +18,4 @@ namespace microcad::tools::detail {
 /// Between dimension lines one above another.
 [[nodiscard]] double baselineStep(const core::geometry::Dimension& d);
 
-} // namespace microcad::tools::detail
+} // namespace pongocad::tools::detail

@@ -1,12 +1,12 @@
-#include <microcad/ui/Transmit.hpp>
+#include <pongocad/ui/Transmit.hpp>
 
-#include <microcad/core/commands/Hyperlinks.hpp>
-#include <microcad/core/commands/Images.hpp>
-#include <microcad/core/model/References.hpp>
-#include <microcad/io/dxf/ReferencePath.hpp>
-#include <microcad/ui/DocumentFile.hpp>
-#include <microcad/ui/HyperlinkTarget.hpp>
-#include <microcad/ui/Plot.hpp>
+#include <pongocad/core/commands/Hyperlinks.hpp>
+#include <pongocad/core/commands/Images.hpp>
+#include <pongocad/core/model/References.hpp>
+#include <pongocad/io/dxf/ReferencePath.hpp>
+#include <pongocad/ui/DocumentFile.hpp>
+#include <pongocad/ui/HyperlinkTarget.hpp>
+#include <pongocad/ui/Plot.hpp>
 
 #include "FontFiles.hpp"
 #include "Translated.hpp"
@@ -23,7 +23,7 @@
 #include <utility>
 #include <variant>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -57,7 +57,7 @@ class Collector {
 public:
     explicit Collector(const TransmitDrawing& drawing)
         : own_{drawing.path},
-          taken_{drawing.name + QStringLiteral(".mcad"), drawing.name + QStringLiteral(".dxf"), drawing.name + QStringLiteral(".pdf")} {
+          taken_{drawing.name + QStringLiteral(".pongo"), drawing.name + QStringLiteral(".dxf"), drawing.name + QStringLiteral(".pdf")} {
         add(drawing.document, std::nullopt);
         noteLinks(drawing.document, folderOf(drawing.path));
         // After all that is attached, which goes in anyway. Links of linked
@@ -215,7 +215,7 @@ void pointLinksAtPackage(model::Document& document, const QString& folder, const
             return std::nullopt;
         }
         if (!own.path.isEmpty() && isSameFile(own.path, target->file)) {
-            return (own.name + QStringLiteral(".mcad")).toStdString();
+            return (own.name + QStringLiteral(".pongo")).toStdString();
         }
         const auto file = std::ranges::find_if(files, [&](const TransmitFile& one) { return isSameFile(one.source, target->file); });
         if (file != files.end() && (file->missing || goesIntoPackage(files, *file))) {
@@ -350,7 +350,7 @@ std::expected<void, QString> writeTransmitPackage(
         return [&drawing](const QString& file) { return saveDrawing(drawing, toPath(file)); };
     };
     const auto moved = pointedAtPackage(document, folder, own, files);
-    auto done = package.add(drawingName + QStringLiteral(".mcad"), save(moved));
+    auto done = package.add(drawingName + QStringLiteral(".pongo"), save(moved));
     for (const auto& file : files) {
         if (!done || !goesIntoPackage(files, file)) {
             continue;
@@ -380,4 +380,4 @@ std::expected<void, QString> writeTransmitPackage(
     return done ? writeZip(path, package.entries()) : done;
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

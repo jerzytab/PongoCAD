@@ -1,11 +1,11 @@
-#include <microcad/io/dxf/ReferencePath.hpp>
+#include <pongocad/io/dxf/ReferencePath.hpp>
 
 #include <algorithm>
 #include <cctype>
 #include <string>
 #include <system_error>
 
-namespace microcad::io::dxf {
+namespace pongocad::io::dxf {
 
 namespace fs = std::filesystem;
 
@@ -26,7 +26,7 @@ bool isDwg(const fs::path& file) {
 
 fs::path readableDrawing(const fs::path& file) {
     if (isDwg(file)) {
-        for (const char* ext : {".dxf", ".mcad"}) {
+        for (const char* ext : {".dxf", ".pongo", ".mcad"}) {
             auto other = file;
             other.replace_extension(ext);
             if (isThere(other)) {
@@ -47,4 +47,4 @@ fs::path referencePath(std::string_view written, const fs::path& folder) {
     return !readable(whole) && readable(beside) ? beside : whole;
 }
 
-} // namespace microcad::io::dxf
+} // namespace pongocad::io::dxf

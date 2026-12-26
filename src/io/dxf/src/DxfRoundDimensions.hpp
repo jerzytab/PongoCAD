@@ -4,14 +4,14 @@
 // own, ARC_DIMENSION and LARGE_RADIAL_DIMENSION, which libdxfrw does not know,
 // and nearly the same as an angular one and a radius, which it does.
 
-#include <microcad/core/geometry/Dimension.hpp>
+#include <pongocad/core/geometry/Dimension.hpp>
 
 #include <cstdint>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
 
-namespace microcad::io::dxf {
+namespace pongocad::io::dxf {
 
 /// By their handles.
 struct RoundDimensions {
@@ -40,4 +40,4 @@ inline constexpr int kJoggedRadiusType = 9;
 /// The X axis of an Ordinate: AutoCAD tells the direction measured by it.
 [[nodiscard]] core::geometry::Angle ordinateLevel(const core::geometry::Dimension& d);
 
-} // namespace microcad::io::dxf
+} // namespace pongocad::io::dxf

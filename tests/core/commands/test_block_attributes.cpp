@@ -1,17 +1,17 @@
 // Attributes of blocks: the manager and changes in many inserts; descriptions.
 
-#include <microcad/core/commands/BlockAttributes.hpp>
-#include <microcad/core/commands/BlockCommands.hpp>
-#include <microcad/core/model/Block.hpp>
-#include <microcad/core/model/Document.hpp>
+#include <pongocad/core/commands/BlockAttributes.hpp>
+#include <pongocad/core/commands/BlockCommands.hpp>
+#include <pongocad/core/model/Block.hpp>
+#include <pongocad/core/model/Document.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <string>
 #include <utility>
 
-using namespace microcad::core;
-using namespace microcad::core::commands;
+using namespace pongocad::core;
+using namespace pongocad::core::commands;
 
 namespace {
 

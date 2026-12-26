@@ -2,7 +2,7 @@
 
 #include "Translated.hpp"
 
-#include <microcad/ui/Theme.hpp>
+#include <pongocad/ui/Theme.hpp>
 
 #include <QDialogButtonBox>
 #include <QHBoxLayout>
@@ -15,7 +15,7 @@
 #include <algorithm>
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace model = core::model;
 
@@ -200,4 +200,4 @@ void ScreenPartsDialog::choose() {
     }
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

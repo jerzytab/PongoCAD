@@ -1,4 +1,4 @@
-#include <microcad/ui/PurgeDialog.hpp>
+#include <pongocad/ui/PurgeDialog.hpp>
 
 #include "Translated.hpp"
 
@@ -11,7 +11,7 @@
 #include <type_traits>
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -126,4 +126,4 @@ void PurgeDialog::refresh() {
     remove_->setEnabled(going > 0);
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

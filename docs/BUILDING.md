@@ -1,6 +1,6 @@
-# Building MicroCAD
+# Building PongoCAD
 
-MicroCAD is written in **C++23** with **Qt 6 Widgets** and built with **CMake**.
+PongoCAD is written in **C++23** with **Qt 6 Widgets** and built with **CMake**.
 
 ## Requirements
 - A compiler that supports **C++23** (GCC 13+, Clang 17+, MSVC 19.38+)
@@ -12,7 +12,7 @@ MicroCAD is written in **C++23** with **Qt 6 Widgets** and built with **CMake**.
 1. Open the folder of the repository in CLion.
 2. CLion finds the profiles of `CMakePresets.json` by itself (`debug`, `release`, `asan-ubsan`).
 3. If you use an external installation of Qt 6 (e.g. `C:/Qt/6.x.x/mingw_64` or `msvc2022_64`), set `CMAKE_PREFIX_PATH` in the CMake settings of CLion or turn on the `vcpkg` integration.
-4. Build the target `microcad_app` (the program) or `microcad_tests` (unit tests).
+4. Build the target `pongocad_app` (the program) or `pongocad_tests` (unit tests).
 
 ## A version for users
 
@@ -26,9 +26,9 @@ The files are made in `build\package\packages`:
 
 | File | What it is |
 | --- | --- |
-| `MicroCAD-<version>-win64.exe` | the installer |
-| `MicroCAD-<version>-win64.zip` | the same program to unpack and run, `MicroCAD.exe` |
-| `MicroCAD-<version>-source.zip` | the source code, which the GPL requires; publish it next to the others |
+| `PongoCAD-<version>-win64.exe` | the installer |
+| `PongoCAD-<version>-win64.zip` | the same program to unpack and run, `PongoCAD.exe` |
+| `PongoCAD-<version>-source.zip` | the source code, which the GPL requires; publish it next to the others |
 | `*.sha256` | sums to check that a file was downloaded whole |
 
 It needs:
@@ -42,10 +42,10 @@ To make a new version, change the number in `project(... VERSION ...)` in the ma
 The program, the installer and the names of files take it from there. The installer replaces an older version and keeps the
 settings of the user.
 
-Do not give anybody `MicroCAD.exe` alone, nor one built in CLion for work: it needs the libraries that lie next to it.
+Do not give anybody `PongoCAD.exe` alone, nor one built in CLion for work: it needs the libraries that lie next to it.
 
 The user chooses the languages of the program in the installer. Without windows, for example in a school, it can be done with
-`MicroCAD-<version>-win64.exe /VERYSILENT /CURRENTUSER /PROGRAMLANGUAGES=pl,en`.
+`PongoCAD-<version>-win64.exe /VERYSILENT /CURRENTUSER /PROGRAMLANGUAGES=pl,en`.
 
 The files are not signed, so Windows may warn that the publisher is unknown.
 
@@ -67,7 +67,7 @@ On Windows, with [Docker Desktop](https://www.docker.com/products/docker-desktop
 make-release-fedora.cmd
 ```
 
-It builds MicroCAD in a container and puts `microcad-<version>-1.fc<fedora>.x86_64.rpm` in `build\fedora`. The first time it
+It builds PongoCAD in a container and puts `pongocad-<version>-1.fc<fedora>.x86_64.rpm` in `build\fedora`. The first time it
 downloads Fedora with a compiler and Qt (about 0.5 GB). A package fits one release of Fedora; another one than the newest is
 chosen with `set FEDORA=44`.
 
@@ -81,8 +81,8 @@ sh make-release-fedora.sh
 Installing it, and removing it again:
 
 ```
-sudo dnf install ./microcad-0.1.0-1.fc45.x86_64.rpm
-sudo dnf remove microcad
+sudo dnf install ./pongocad-0.1.0-1.fc45.x86_64.rpm
+sudo dnf remove pongocad
 ```
 
 ## Where things are
@@ -97,7 +97,7 @@ unit tests in **Catch2**.
 - `core_snap` — the engine of object snaps (OSNAP) and of Ortho mode
 - `core_text` — the language of the program and the dictionary of Polish texts
 - `io_native` — writing and reading the native format, compressed JSON (`schema_version`)
-- `io_package` — packages of symbols and scripts (`.mcpack`)
+- `io_package` — packages of symbols and scripts (`.pongopack`)
 - `io_patterns` — linetypes and hatch patterns of AutoCAD (`.lin`, `.pat`, shapes in `.shx`)
 - `io_dxf` — an isolated adapter over the `libdxfrw` library (`IDxfReader`, `IDxfWriter`)
 - `tools` — interactive drawing and editing tools as state machines

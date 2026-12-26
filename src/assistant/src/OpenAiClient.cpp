@@ -1,4 +1,4 @@
-#include <microcad/assistant/OpenAiClient.hpp>
+#include <pongocad/assistant/OpenAiClient.hpp>
 
 #include "Calls.hpp"
 #include "Efforts.hpp"
@@ -11,7 +11,7 @@
 #include <array>
 #include <utility>
 
-namespace microcad::assistant {
+namespace pongocad::assistant {
 
 namespace {
 
@@ -301,4 +301,4 @@ QString OpenAiClient::explainRefusal(int status, const QJsonObject& body) const 
     return explainError(status, body.value(QStringLiteral("error")).toObject());
 }
 
-} // namespace microcad::assistant
+} // namespace pongocad::assistant

@@ -1,9 +1,9 @@
 // Hiding objects and selecting those that touch, on the canvas.
 
-#include <microcad/io/native/NativeSerializer.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/DocumentFile.hpp>
-#include <microcad/ui/MainWindow.hpp>
+#include <pongocad/io/native/NativeSerializer.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/DocumentFile.hpp>
+#include <pongocad/ui/MainWindow.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -12,8 +12,8 @@
 
 #include <vector>
 
-using namespace microcad;
-using namespace microcad::ui;
+using namespace pongocad;
+using namespace pongocad::ui;
 namespace geo = core::geometry;
 namespace model = core::model;
 
@@ -21,7 +21,7 @@ namespace {
 
 struct Opened {
     QTemporaryDir folder;
-    QString path = folder.filePath(QStringLiteral("sight.mcad"));
+    QString path = folder.filePath(QStringLiteral("sight.pongo"));
     MainWindow window;
     CanvasWidget* canvas{nullptr};
     std::vector<model::EntityId> ids;

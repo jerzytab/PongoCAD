@@ -5,9 +5,9 @@
 
 #include "DxfObjects.hpp"
 
-#include <microcad/core/model/Block.hpp>
-#include <microcad/core/model/BlockParameters.hpp>
-#include <microcad/core/model/ConstraintSolver.hpp>
+#include <pongocad/core/model/Block.hpp>
+#include <pongocad/core/model/BlockParameters.hpp>
+#include <pongocad/core/model/ConstraintSolver.hpp>
 
 #include <cstdint>
 #include <functional>
@@ -16,7 +16,7 @@
 #include <string>
 #include <vector>
 
-namespace microcad::io::dxf {
+namespace pongocad::io::dxf {
 
 /// A dimension that shapes a block.
 struct RawMeasure {
@@ -39,7 +39,7 @@ enum class Unknown {
     Refuse, ///< a block has to change just as in AutoCAD
     Skip
 };
-/// nullopt when there is something MicroCAD does not have and it is not to be
+/// nullopt when there is something PongoCAD does not have and it is not to be
 /// skipped. `find` gives records by handles.
 [[nodiscard]] std::optional<RawConstraints> constraintsIn(
     const Kept& network, const std::function<const Kept*(std::uint64_t)>& find, Unknown unknown = Unknown::Refuse
@@ -98,4 +98,4 @@ struct WrittenNetwork {
 /// The network of a drawing, which has `networks` of blocks.
 [[nodiscard]] std::string rootNetwork(const std::string& handle, const std::string& owner, const std::vector<std::string>& networks);
 
-} // namespace microcad::io::dxf
+} // namespace pongocad::io::dxf

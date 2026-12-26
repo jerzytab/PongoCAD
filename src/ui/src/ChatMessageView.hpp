@@ -1,6 +1,6 @@
 #pragma once
 
-#include <microcad/assistant/Conversation.hpp>
+#include <pongocad/assistant/Conversation.hpp>
 
 #include <QFrame>
 #include <QTextBrowser>
@@ -8,7 +8,7 @@
 class QLabel;
 class QToolButton;
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 /// A text as tall as it needs to be. It loads nothing, neither from the disk
 /// nor from the network: the text comes from a model, not from the program.
@@ -57,4 +57,4 @@ private:
     QToolButton* copy_{nullptr};
 };
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

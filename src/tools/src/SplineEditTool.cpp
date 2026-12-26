@@ -2,16 +2,16 @@
 
 #include "BuiltinTools.hpp"
 
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/core/geometry/Spline.hpp>
-#include <microcad/core/model/PolylineEdit.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/geometry/Spline.hpp>
+#include <pongocad/core/model/PolylineEdit.hpp>
 
 #include <optional>
 #include <string_view>
 #include <utility>
 #include <vector>
 
-namespace microcad::tools::detail {
+namespace pongocad::tools::detail {
 
 namespace {
 
@@ -262,4 +262,4 @@ std::unique_ptr<Tool> makeSplineEditTool() {
     return std::make_unique<SplineEditTool>();
 }
 
-} // namespace microcad::tools::detail
+} // namespace pongocad::tools::detail

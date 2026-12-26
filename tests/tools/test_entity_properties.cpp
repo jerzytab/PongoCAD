@@ -1,10 +1,10 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include <microcad/core/geometry/Primitives.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/Document.hpp>
-#include <microcad/tools/EntityProperties.hpp>
-#include <microcad/tools/QuickSelect.hpp>
+#include <pongocad/core/geometry/Primitives.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/Document.hpp>
+#include <pongocad/tools/EntityProperties.hpp>
+#include <pongocad/tools/QuickSelect.hpp>
 
 #include <string>
 #include <variant>
@@ -12,9 +12,9 @@
 
 namespace {
 
-namespace geo = microcad::core::geometry;
-namespace model = microcad::core::model;
-using namespace microcad::tools;
+namespace geo = pongocad::core::geometry;
+namespace model = pongocad::core::model;
+using namespace pongocad::tools;
 
 const PropertyRow* rowOf(const PropertySheet& sheet, std::string_view key) {
     for (const auto& row : sheet.rows) {
@@ -185,7 +185,7 @@ TEST_CASE("Quick select can search only inside the current selection", "[tools][
 
 TEST_CASE("A dimension can be let go and tied again", "[tools][properties][links]") {
     model::Document doc;
-    microcad::core::commands::UndoStack undo;
+    pongocad::core::commands::UndoStack undo;
     doc.addEntity(geo::LineSegment{{0.0, 0.0}, {10.0, 0.0}});
     geo::Dimension d;
     d.second = {10.0, 0.0};
@@ -207,7 +207,7 @@ TEST_CASE("A dimension can be let go and tied again", "[tools][properties][links
 
 TEST_CASE("The text of a line is a property", "[tools][properties][linetext]") {
     model::Document doc;
-    microcad::core::commands::UndoStack undo;
+    pongocad::core::commands::UndoStack undo;
     const auto water = doc.defineLinetype("w", "", geo::LinePattern{.dashes = {46.0, -4.0}, .marks = {{.at = 48.0, .text = "w", .height = 1.5}}});
     const auto a = doc.addEntity(geo::LineSegment{{0, 0}, {100, 0}}, std::nullopt, std::nullopt, water);
     const auto b = doc.addEntity(geo::Circle{{0, 0}, 50}, std::nullopt, std::nullopt, water);

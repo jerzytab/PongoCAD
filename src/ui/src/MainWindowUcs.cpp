@@ -1,13 +1,13 @@
 // The toolbar, the menu and the saved systems of the UCS.
 
-#include <microcad/ui/MainWindow.hpp>
+#include <pongocad/ui/MainWindow.hpp>
 
 #include "Translated.hpp"
 
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/ui/CadIcons.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/NamedUcsDialog.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/ui/CadIcons.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/NamedUcsDialog.hpp>
 
 #include <QComboBox>
 #include <QInputDialog>
@@ -20,7 +20,7 @@
 #include <utility>
 #include <vector>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace model = core::model;
 
@@ -237,4 +237,4 @@ void MainWindow::openNamedUcs() {
     }
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

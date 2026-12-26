@@ -1,7 +1,7 @@
-#include <microcad/ui/ObjectScaleDialog.hpp>
+#include <pongocad/ui/ObjectScaleDialog.hpp>
 
-#include <microcad/core/geometry/Annotation.hpp>
-#include <microcad/core/model/Layout.hpp>
+#include <pongocad/core/geometry/Annotation.hpp>
+#include <pongocad/core/model/Layout.hpp>
 
 #include "AskScale.hpp"
 #include "Translated.hpp"
@@ -14,7 +14,7 @@
 
 #include <algorithm>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 ObjectScaleDialog::ObjectScaleDialog(
     std::vector<double> offered, const std::vector<double>& chosen, double current, QWidget* parent
@@ -90,4 +90,4 @@ void ObjectScaleDialog::askForScale() {
     list_->scrollToBottom();
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

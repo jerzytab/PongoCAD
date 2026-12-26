@@ -11,7 +11,7 @@ changes of the map.
 ## Decision
 
 1. **An underlay is a block with the path of a file** (`BlockTraits::file`). Drawing, snapping, scale, rotation, layouts and plotting work without separate code.
-2. **The `.mcad` file has only the path**, full and relative (schema 30). We first look for the file next to the drawing, so a design can be moved together with its
+2. **The `.pongo` file has only the path**, full and relative (schema 30). We first look for the file next to the drawing, so a design can be moved together with its
    underlays.
 3. **Layers of an underlay** are in the table as "mapa|DROGI" (file|layer). They can be turned off and recoloured, and the settings stay after a reload. They cannot be
    current, renamed or deleted.

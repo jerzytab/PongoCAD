@@ -1,7 +1,7 @@
-#include <microcad/ui/AttributeDialogs.hpp>
+#include <pongocad/ui/AttributeDialogs.hpp>
 
-#include <microcad/core/model/Block.hpp>
-#include <microcad/core/model/References.hpp>
+#include <pongocad/core/model/Block.hpp>
+#include <pongocad/core/model/References.hpp>
 
 #include "Translated.hpp"
 
@@ -21,7 +21,7 @@
 #include <algorithm>
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace model = core::model;
 namespace commands = core::commands;
@@ -347,4 +347,4 @@ std::string BlockDescriptionDialog::description() const {
     return text_->toPlainText().trimmed().toStdString();
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

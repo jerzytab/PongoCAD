@@ -1,11 +1,11 @@
-#include <microcad/core/geometry/Dimension.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/geometry/Dimension.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
 
-using namespace microcad::core::geometry;
+using namespace pongocad::core::geometry;
 
 namespace {
 

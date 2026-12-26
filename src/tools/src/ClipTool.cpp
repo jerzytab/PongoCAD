@@ -4,12 +4,12 @@
 
 #include "BuiltinTools.hpp"
 
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/core/geometry/Outline.hpp>
-#include <microcad/core/model/Block.hpp>
-#include <microcad/core/model/Links.hpp>
-#include <microcad/core/model/ObjectOutline.hpp>
-#include <microcad/core/model/References.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/geometry/Outline.hpp>
+#include <pongocad/core/model/Block.hpp>
+#include <pongocad/core/model/Links.hpp>
+#include <pongocad/core/model/ObjectOutline.hpp>
+#include <pongocad/core/model/References.hpp>
 
 #include <algorithm>
 #include <format>
@@ -18,7 +18,7 @@
 #include <utility>
 #include <vector>
 
-namespace microcad::tools::detail {
+namespace pongocad::tools::detail {
 
 namespace {
 
@@ -309,4 +309,4 @@ std::unique_ptr<Tool> makeClipTool(ToolKind kind) {
     return std::make_unique<ClipTool>(kind);
 }
 
-} // namespace microcad::tools::detail
+} // namespace pongocad::tools::detail

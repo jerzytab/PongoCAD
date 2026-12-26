@@ -1,16 +1,16 @@
 // CanvasWidget painting: grid, entities, selection, tool previews, snap markers.
 
-#include <microcad/core/geometry/Dashes.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/Associations.hpp>
-#include <microcad/core/model/Block.hpp>
-#include <microcad/ui/CadIcons.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
+#include <pongocad/core/geometry/Dashes.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/Associations.hpp>
+#include <pongocad/core/model/Block.hpp>
+#include <pongocad/ui/CadIcons.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
 
 #include "MeasurePainter.hpp"
 #include "OsnapModes.hpp"
 #include "Translated.hpp"
-#include <microcad/ui/Theme.hpp>
+#include <pongocad/ui/Theme.hpp>
 
 #include <QContextMenuEvent>
 #include <QCursor>
@@ -46,7 +46,7 @@
 #include <variant>
 #include <vector>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 void CanvasWidget::paintEvent(QPaintEvent* /*event*/) {
     // Every selection change ends in update(), so this one check reports them all.
@@ -1209,9 +1209,9 @@ void CanvasWidget::drawOsnapMarker(QPainter& painter) const {
     painter.restore();
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 void CanvasWidget::drawObjectTracking(QPainter& painter) const {
     if (!isPointAcquisitionActive() || (trackingPoints_.empty() && heldCurves_.empty())) {
@@ -1278,4 +1278,4 @@ void CanvasWidget::drawObjectTracking(QPainter& painter) const {
     painter.restore();
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

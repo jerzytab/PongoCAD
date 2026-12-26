@@ -1,16 +1,16 @@
 // Canvas rendering benchmarks (PLAN.md target: 50k entities).
 // Not registered with CTest; run manually from a Release build:
-//   microcad_ui_benchmarks "[!benchmark]" --benchmark-samples 20
+//   pongocad_ui_benchmarks "[!benchmark]" --benchmark-samples 20
 
 #include <catch2/benchmark/catch_benchmark.hpp>
 #include <catch2/catch_session.hpp>
 #include <catch2/catch_test_macros.hpp>
 
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/core/geometry/Angle.hpp>
-#include <microcad/core/geometry/Primitives.hpp>
-#include <microcad/core/model/Document.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/geometry/Angle.hpp>
+#include <pongocad/core/geometry/Primitives.hpp>
+#include <pongocad/core/model/Document.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
 
 #include <QApplication>
 #include <QImage>
@@ -22,7 +22,7 @@
 
 namespace {
 
-using namespace microcad;
+using namespace pongocad;
 
 constexpr std::size_t kEntityCount = 50'000;
 constexpr double kWorldSize = 5'000.0;
@@ -142,6 +142,6 @@ TEST_CASE("Canvas rendering of an empty drawing", "[!benchmark][render]") {
 
 int main(int argc, char* argv[]) {
     QApplication app{argc, argv};
-    QApplication::setOrganizationName(QStringLiteral("MicroCAD-tests")); // not the settings of the user
+    QApplication::setOrganizationName(QStringLiteral("PongoCAD-tests")); // not the settings of the user
     return Catch::Session().run(argc, argv);
 }

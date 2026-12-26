@@ -1,6 +1,6 @@
-#include <microcad/core/commands/Audit.hpp>
+#include <pongocad/core/commands/Audit.hpp>
 
-#include <microcad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -11,7 +11,7 @@
 #include <utility>
 #include <variant>
 
-namespace microcad::core::commands {
+namespace pongocad::core::commands {
 
 namespace {
 
@@ -109,4 +109,4 @@ AuditFindings findFaults(const model::Document& document) {
     return found;
 }
 
-} // namespace microcad::core::commands
+} // namespace pongocad::core::commands

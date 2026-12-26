@@ -1,8 +1,8 @@
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/core/model/Document.hpp>
-#include <microcad/ui/CalculatorPanel.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/MainWindow.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/model/Document.hpp>
+#include <pongocad/ui/CalculatorPanel.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/MainWindow.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -16,10 +16,10 @@
 #include <QSettings>
 #include <QToolButton>
 
-using microcad::ui::CalculatorPanel;
-using microcad::ui::CanvasWidget;
-namespace geo = microcad::core::geometry;
-namespace model = microcad::core::model;
+using pongocad::ui::CalculatorPanel;
+using pongocad::ui::CanvasWidget;
+namespace geo = pongocad::core::geometry;
+namespace model = pongocad::core::model;
 
 namespace {
 
@@ -126,7 +126,7 @@ TEST_CASE("The calculator converts units of the chosen kind", "[ui][calculator][
 
 TEST_CASE("Points are taken from the drawing while a command waits", "[ui][calculator]") {
     model::Document doc;
-    microcad::core::commands::UndoStack undo;
+    pongocad::core::commands::UndoStack undo;
     doc.addEntity(geo::LineSegment{{0.0, 0.0}, {300.0, 400.0}});
     CanvasWidget canvas;
     canvas.setDocumentAndUndoStack(&doc, &undo);
@@ -135,7 +135,7 @@ TEST_CASE("Points are taken from the drawing while a command waits", "[ui][calcu
     QCoreApplication::sendEvent(&canvas, &resize);
     canvas.zoomExtents();
     canvas.setOsnapEnabled(true);
-    canvas.startDrawTool(microcad::ui::ActiveDrawTool::Circle);
+    canvas.startDrawTool(pongocad::ui::ActiveDrawTool::Circle);
     click(canvas, {100.0, 100.0});
 
     std::vector<geo::Vec2> given;
@@ -159,7 +159,7 @@ TEST_CASE("Points are taken from the drawing while a command waits", "[ui][calcu
     press(canvas, Qt::Key_Escape);
     CHECK(answers == 2);
     CHECK(given.empty());
-    REQUIRE(canvas.activeDrawTool() == microcad::ui::ActiveDrawTool::Circle); // still waits
+    REQUIRE(canvas.activeDrawTool() == pongocad::ui::ActiveDrawTool::Circle); // still waits
 
     canvas.typeText(QStringLiteral("12.5"));
     press(canvas, Qt::Key_Return);
@@ -171,7 +171,7 @@ TEST_CASE("Points are taken from the drawing while a command waits", "[ui][calcu
 }
 
 TEST_CASE("QUICKCALC opens beside a running command", "[ui][calculator]") {
-    microcad::ui::MainWindow window;
+    pongocad::ui::MainWindow window;
     const auto submit = [&](const char* command) {
         QMetaObject::invokeMethod(&window, "onCommandSubmitted", Qt::DirectConnection, Q_ARG(QString, QString::fromUtf8(command)));
     };
@@ -188,7 +188,7 @@ TEST_CASE("QUICKCALC opens beside a running command", "[ui][calculator]") {
 
     submit("OKRĄG");
     const auto running = canvas->activeDrawTool();
-    REQUIRE(running != microcad::ui::ActiveDrawTool::None);
+    REQUIRE(running != pongocad::ui::ActiveDrawTool::None);
     canvas->typeText(QStringLiteral("kalk"));
     press(*canvas, Qt::Key_Return);
     CHECK_FALSE(panel->isHidden());
@@ -202,12 +202,12 @@ TEST_CASE("QUICKCALC opens beside a running command", "[ui][calculator]") {
     panel->findChild<QLineEdit*>(QStringLiteral("calcInput"))->setText(QStringLiteral("100/8"));
     panel->findChild<QToolButton*>(QStringLiteral("calcPaste"))->click();
     press(*canvas, Qt::Key_Return);
-    CHECK(canvas->activeDrawTool() == microcad::ui::ActiveDrawTool::None); // drawn
+    CHECK(canvas->activeDrawTool() == pongocad::ui::ActiveDrawTool::None); // drawn
 }
 
 TEST_CASE("The calculator is docked and remembers its place", "[ui][calculator]") {
     QSettings{}.remove(QStringLiteral("window"));
-    const auto open = [](microcad::ui::MainWindow& window) {
+    const auto open = [](pongocad::ui::MainWindow& window) {
         window.resize(1200, 700);
         window.restoreArrangement();
         window.show();
@@ -219,7 +219,7 @@ TEST_CASE("The calculator is docked and remembers its place", "[ui][calculator]"
         return window.findChild<CalculatorPanel*>();
     };
     {
-        microcad::ui::MainWindow window;
+        pongocad::ui::MainWindow window;
         auto* panel = open(window);
         CHECK_FALSE(panel->isFloating());
         CHECK(window.dockWidgetArea(panel) == Qt::RightDockWidgetArea);
@@ -230,14 +230,14 @@ TEST_CASE("The calculator is docked and remembers its place", "[ui][calculator]"
         window.close();
     }
     {
-        microcad::ui::MainWindow window;
+        pongocad::ui::MainWindow window;
         auto* panel = open(window);
         CHECK(window.dockWidgetArea(panel) == Qt::LeftDockWidgetArea);
         panel->undock();
         CHECK(panel->isFloating());
         window.close();
     }
-    microcad::ui::MainWindow window;
+    pongocad::ui::MainWindow window;
     auto* panel = open(window);
     CHECK(panel->isFloating());
     panel->dockAt(Qt::RightDockWidgetArea);

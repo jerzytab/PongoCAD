@@ -1,13 +1,13 @@
 // ETRANSMIT and AUDIT.
 
-#include <microcad/core/commands/Images.hpp>
-#include <microcad/core/commands/References.hpp>
-#include <microcad/core/model/References.hpp>
-#include <microcad/io/native/NativeSerializer.hpp>
-#include <microcad/ui/DocumentFile.hpp>
-#include <microcad/ui/MainWindow.hpp>
-#include <microcad/ui/Transmit.hpp>
-#include <microcad/ui/TransmitDialog.hpp>
+#include <pongocad/core/commands/Images.hpp>
+#include <pongocad/core/commands/References.hpp>
+#include <pongocad/core/model/References.hpp>
+#include <pongocad/io/native/NativeSerializer.hpp>
+#include <pongocad/ui/DocumentFile.hpp>
+#include <pongocad/ui/MainWindow.hpp>
+#include <pongocad/ui/Transmit.hpp>
+#include <pongocad/ui/TransmitDialog.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -26,11 +26,11 @@
 #include <memory>
 #include <span>
 
-namespace commands = microcad::core::commands;
-namespace geo = microcad::core::geometry;
-namespace model = microcad::core::model;
-namespace native = microcad::io::native;
-namespace ui = microcad::ui;
+namespace commands = pongocad::core::commands;
+namespace geo = pongocad::core::geometry;
+namespace model = pongocad::core::model;
+namespace native = pongocad::io::native;
+namespace ui = pongocad::ui;
 
 namespace {
 
@@ -98,12 +98,12 @@ struct Project {
         model::Document map;
         map.addEntity(geo::LineSegment{{0, 0}, {100, 50}});
         attach(map, "maps/photo.png");
-        REQUIRE(native::saveFile(map, pathOf(path("maps/mapa ż.mcad"))));
+        REQUIRE(native::saveFile(map, pathOf(path("maps/mapa ż.pongo"))));
 
         attach(plan, "photo.png");
-        commands::AttachReferenceCommand{"mapa", path("maps/mapa ż.mcad").toStdString(), std::make_shared<model::Document>(map), {}}.execute(plan);
+        commands::AttachReferenceCommand{"mapa", path("maps/mapa ż.pongo").toStdString(), std::make_shared<model::Document>(map), {}}.execute(plan);
     }
-    [[nodiscard]] ui::TransmitDrawing drawing() const { return {plan, QStringLiteral("Plan"), path("Plan.mcad")}; }
+    [[nodiscard]] ui::TransmitDrawing drawing() const { return {plan, QStringLiteral("Plan"), path("Plan.pongo")}; }
     void write(const char* name) const {
         QFile file{path(name)};
         REQUIRE(file.open(QIODevice::WriteOnly));
@@ -130,7 +130,7 @@ TEST_CASE("A package has the files of attached drawings too", "[ui][transmit]") 
     const Project project;
     const auto files = ui::filesToTransmit(project.drawing());
     REQUIRE(files.size() == 3);
-    CHECK(files[0].name == QString::fromUtf8("mapa ż.mcad"));
+    CHECK(files[0].name == QString::fromUtf8("mapa ż.pongo"));
     CHECK(files[0].drawing.has_value());
     CHECK(files[1].name == QStringLiteral("photo.png"));
     CHECK(files[2].name == QStringLiteral("photo (2).png"));
@@ -138,7 +138,7 @@ TEST_CASE("A package has the files of attached drawings too", "[ui][transmit]") 
     const auto zip = project.path("plan.zip");
     REQUIRE(ui::writeTransmitPackage(zip, project.drawing(), files, {.dxf = true}));
     CHECK(namesIn(zip) == QStringList{
-        QStringLiteral("Plan.mcad"), QString::fromUtf8("mapa ż.mcad"), QStringLiteral("photo.png"), QStringLiteral("photo (2).png"),
+        QStringLiteral("Plan.pongo"), QString::fromUtf8("mapa ż.pongo"), QStringLiteral("photo.png"), QStringLiteral("photo (2).png"),
         QStringLiteral("Plan.dxf")
     });
 }
@@ -151,8 +151,8 @@ TEST_CASE("A drawing with bare names finds its files in any folder", "[ui][trans
     image.pixelsWide = 20;
     image.pixelsHigh = 10;
     commands::attachImage(moved, image, false)->execute(moved);
-    REQUIRE(native::saveFile(moved, pathOf(project.path("maps/moved.mcad"))));
-    const auto loaded = ui::loadDrawing(pathOf(project.path("maps/moved.mcad")));
+    REQUIRE(native::saveFile(moved, pathOf(project.path("maps/moved.pongo"))));
+    const auto loaded = ui::loadDrawing(pathOf(project.path("maps/moved.pongo")));
     REQUIRE(loaded);
     CHECK(loaded->missingReferences.isEmpty());
     CHECK(commands::imageFiles(loaded->document).front().file == project.path("maps/photo.png").toStdString());
@@ -174,7 +174,7 @@ TEST_CASE("AUDIT asks before it deletes", "[ui][audit]") {
     document.addEntity(geo::Circle{{0, 0}, 5});
     document.addEntity(geo::Circle{{0, 0}, 5});
     document.addEntity(geo::LineSegment{{1, 1}, {1, 1}});
-    const auto path = folder.filePath(QStringLiteral("faults.mcad"));
+    const auto path = folder.filePath(QStringLiteral("faults.pongo"));
     REQUIRE(native::saveFile(document, pathOf(path)));
     ui::MainWindow window;
     REQUIRE(window.openDrawingFile(path));
@@ -222,11 +222,11 @@ TEST_CASE("A package has the files that hyperlinks lead to", "[ui][transmit][hyp
     model::Document detail; // linked, with a picture of its own
     project.attach(detail, "docs/detail.png");
     REQUIRE(QFile::copy(project.path("photo.png"), project.path("docs/detail.png")));
-    Project::link(detail, project.path("Plan.mcad"));
-    REQUIRE(native::saveFile(detail, pathOf(project.path("docs/detail.mcad"))));
+    Project::link(detail, project.path("Plan.pongo"));
+    REQUIRE(native::saveFile(detail, pathOf(project.path("docs/detail.pongo"))));
 
     for (const auto& address : {QStringLiteral("docs/karta.pdf"), project.path("docs/karta.pdf"), QStringLiteral("https://example.com/a"),
-                                QStringLiteral("docs/detail.mcad"), QStringLiteral("tool.exe"), outside, QStringLiteral("gone.pdf"),
+                                QStringLiteral("docs/detail.pongo"), QStringLiteral("tool.exe"), outside, QStringLiteral("gone.pdf"),
                                 QStringLiteral("//server.invalid/a/b.pdf"), QStringLiteral("docs"), project.path("photo.png")}) {
         Project::link(project.plan, address);
     }
@@ -239,7 +239,7 @@ TEST_CASE("A package has the files that hyperlinks lead to", "[ui][transmit][hyp
     CHECK(files.size() == 10); // the three attached, six linked and the picture of one
     CHECK(named("photo.png").kind == ui::TransmitFile::Kind::Image);
     CHECK(named("karta.pdf").chosen);
-    CHECK(named("detail.mcad").chosen);
+    CHECK(named("detail.pongo").chosen);
     CHECK_FALSE(named("tool.exe").chosen);
     CHECK_FALSE(named("secret.pdf").chosen);
     CHECK_FALSE(named("b.pdf").chosen);
@@ -256,15 +256,15 @@ TEST_CASE("A package has the files that hyperlinks lead to", "[ui][transmit][hyp
     CHECK_FALSE(names.contains(QStringLiteral("secret.pdf")));
 #ifdef Q_OS_WIN
     // Nothing tells where the files were; those left out may still be found.
-    CHECK(addressesIn(zip, QStringLiteral("Plan.mcad")) == QStringList{
-        QStringLiteral("karta.pdf"), QStringLiteral("karta.pdf"), QStringLiteral("https://example.com/a"), QStringLiteral("detail.mcad"),
+    CHECK(addressesIn(zip, QStringLiteral("Plan.pongo")) == QStringList{
+        QStringLiteral("karta.pdf"), QStringLiteral("karta.pdf"), QStringLiteral("https://example.com/a"), QStringLiteral("detail.pongo"),
         QStringLiteral("tool.exe"), QStringLiteral("secret.pdf"), QStringLiteral("gone.pdf"), QStringLiteral("//server.invalid/a/b.pdf"),
         QStringLiteral("docs"), QStringLiteral("photo (2).png")
     });
-    CHECK(addressesIn(zip, QStringLiteral("detail.mcad")) == QStringList{QStringLiteral("Plan.mcad")});
+    CHECK(addressesIn(zip, QStringLiteral("detail.pongo")) == QStringList{QStringLiteral("Plan.pongo")});
 #endif
 
-    named("detail.mcad").chosen = false;
+    named("detail.pongo").chosen = false;
     CHECK_FALSE(ui::goesIntoPackage(files, named("detail.png")));
 }
 
@@ -300,6 +300,6 @@ TEST_CASE("A package has the fonts of texts", "[ui][transmit]") {
     project.plan.addEntity(text);
     const auto zip = project.path("plan.zip");
     REQUIRE(ui::writeTransmitPackage(zip, project.drawing(), {}, {.fonts = true}));
-    CHECK(namesIn(zip) == QStringList{QStringLiteral("Plan.mcad"), QStringLiteral("Fonts/Arial.ttf")});
+    CHECK(namesIn(zip) == QStringList{QStringLiteral("Plan.pongo"), QStringLiteral("Fonts/Arial.ttf")});
 }
 #endif

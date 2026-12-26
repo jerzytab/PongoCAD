@@ -7,7 +7,7 @@
 #include <map>
 #include <span>
 
-namespace microcad::io::dxf {
+namespace pongocad::io::dxf {
 
 namespace {
 
@@ -259,4 +259,4 @@ std::optional<std::size_t> multileaderIndex(std::string_view text) {
     return markedIndex(text, kKind);
 }
 
-} // namespace microcad::io::dxf
+} // namespace pongocad::io::dxf

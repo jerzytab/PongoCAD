@@ -2,11 +2,11 @@
 
 #include "BuiltinTools.hpp"
 
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/geometry/WidePolyline.hpp>
-#include <microcad/core/model/EditGeometry.hpp>
-#include <microcad/core/model/PolylineEdit.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/geometry/WidePolyline.hpp>
+#include <pongocad/core/model/EditGeometry.hpp>
+#include <pongocad/core/model/PolylineEdit.hpp>
 
 #include <algorithm>
 #include <array>
@@ -16,7 +16,7 @@
 #include <utility>
 #include <vector>
 
-namespace microcad::tools::detail {
+namespace pongocad::tools::detail {
 
 namespace {
 
@@ -485,4 +485,4 @@ std::unique_ptr<Tool> makePolylineEditTool() {
     return std::make_unique<PolylineEditTool>();
 }
 
-} // namespace microcad::tools::detail
+} // namespace pongocad::tools::detail

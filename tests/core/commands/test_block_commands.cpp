@@ -1,5 +1,5 @@
-#include <microcad/core/commands/BlockCommands.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/commands/BlockCommands.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -7,9 +7,9 @@
 #include <string>
 #include <vector>
 
-namespace geo = microcad::core::geometry;
-namespace model = microcad::core::model;
-using namespace microcad::core::commands;
+namespace geo = pongocad::core::geometry;
+namespace model = pongocad::core::model;
+using namespace pongocad::core::commands;
 
 namespace {
 

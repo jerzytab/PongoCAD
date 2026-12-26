@@ -1,7 +1,7 @@
 """Rysuje wszystkie znaki punktowe mapy zasadniczej i robi z nich bloki.
 
-Tak powstała paczka bdot500-znaki-punktowe.mcpack. Żeby zrobić ją od nowa: otwórz
-nowy rysunek, przeciągnij ten plik na okno MicroCAD-a, a potem wpisz PACZKA i zaznacz
+Tak powstała paczka bdot500-znaki-punktowe.pongopack. Żeby zrobić ją od nowa: otwórz
+nowy rysunek, przeciągnij ten plik na okno PongoCAD-a, a potem wpisz PACZKA i zaznacz
 „To znaki mapy 1:500, rysowane w milimetrach”.
 
 Wymiary, kolory i grubości linii są z załącznika nr 4 do rozporządzenia o BDOT500
@@ -12,7 +12,7 @@ Tam, gdzie znak ma opis (na przykład numer punktu osnowy), blok ma atrybut.
 
 import math
 
-import microcad as mc
+import pongocad as pc
 
 BLACK = "#ffffff"
 WATER = "#0000ff"
@@ -28,29 +28,29 @@ DIAGONAL = math.sqrt(0.5)
 
 
 def circle(diameter, center=(0, 0)):
-    return mc.add_circle(center, diameter / 2, layer="0")
+    return pc.add_circle(center, diameter / 2, layer="0")
 
 
 def line(start, end):
-    return mc.add_line(start, end, layer="0")
+    return pc.add_line(start, end, layer="0")
 
 
 def polygon(points):
-    return mc.add_polyline(points, closed=True, layer="0")
+    return pc.add_polyline(points, closed=True, layer="0")
 
 
 def path(points):
-    return mc.add_polyline(points, layer="0")
+    return pc.add_polyline(points, layer="0")
 
 
 def arc(center, radius, start, end):
-    return mc.add_arc(center, radius, start, end, layer="0")
+    return pc.add_arc(center, radius, start, end, layer="0")
 
 
 def filled(*outlines):
     """Wypełnia obszar w pierwszym obrysie; następne obrysy są w nim dziurami."""
-    fill = mc.add_hatch(outlines, "SOLID", layer="0")
-    mc.delete(outlines)
+    fill = pc.add_hatch(outlines, "SOLID", layer="0")
+    pc.delete(outlines)
     return fill
 
 
@@ -59,15 +59,15 @@ def dot(diameter, center=(0, 0)):
 
 
 def letter(text, position):
-    return mc.add_text(text, position, TEXT, layer="0")
+    return pc.add_text(text, position, TEXT, layer="0")
 
 
 def label(tag, prompt, position, default=""):
-    return mc.add_attribute(tag, position, TEXT, prompt=prompt, default=default, layer="0")
+    return pc.add_attribute(tag, position, TEXT, prompt=prompt, default=default, layer="0")
 
 
 def box(width, height):
-    return mc.add_rectangle((-width / 2, -height / 2), width, height, layer="0")
+    return pc.add_rectangle((-width / 2, -height / 2), width, height, layer="0")
 
 
 def triangle(side, up=True):
@@ -230,7 +230,7 @@ def wind_turbine():
     # Łopata to trójkąt prostokątny: 1,8 jest przeciwprostokątną, bo dopiero wtedy
     # cały znak ma szerokość 3 z tabeli.
     long = math.sqrt(1.8 ** 2 - 0.5 ** 2)
-    hub = mc.Point(0, 5 - long * math.sin(math.radians(120)) - 0.25)
+    hub = pc.Point(0, 5 - long * math.sin(math.radians(120)) - 0.25)
     parts = [filled(polygon([hub, (-0.25, 0), (0.25, 0)]))]
     for turn in (0, 120, 240):
         end = hub.polar(long, turn)
@@ -244,7 +244,7 @@ def charger():
 
 def telecom_tower():
     # Mniejsze łuki mają wysokość 1,3, tak jak na rysunku w załączniku (w tabeli jest 0,8).
-    top = mc.Point(0, 3.7)
+    top = pc.Point(0, 3.7)
     parts = [dot(0.7, top), *(line(top, (x, 0)) for x in (-1.5, 0, 1.5))]
     for height, near, far in ((1.3, 0.67, 1.0), (2.6, 1.08, 1.64)):  # x końców i środka łuku
         rise, half = far - near, height / 2
@@ -307,14 +307,14 @@ def leafy_tree():
     # końce łuków wypadają na promieniu 1,3.
     petals = []
     for angle in range(0, 360, 72):
-        petals.append(arc(mc.Point(0, 0).polar(0.8, angle), 0.7, angle - 60, angle + 60))
+        petals.append(arc(pc.Point(0, 0).polar(0.8, angle), 0.7, angle - 60, angle + 60))
     return [*petals, dot(0.2)]
 
 
 def conifer():
     outer = 3.2 / (1 + math.cos(math.radians(36)))
     inner = outer * math.cos(math.radians(72)) / math.cos(math.radians(36))
-    points = [mc.Point(0, 0).polar((outer, inner)[i % 2], -90 + 36 * i) for i in range(10)]
+    points = [pc.Point(0, 0).polar((outer, inner)[i % 2], -90 + 36 * i) for i in range(10)]
     return [polygon(points), dot(0.2)]
 
 
@@ -394,11 +394,11 @@ COLUMNS = 8
 
 for index, (code, name, color, draw) in enumerate(SIGNS):
     row, column = divmod(index, COLUMNS)
-    place = mc.Point(column * 14, -row * 14)
-    layer = mc.layers.ensure(code, color=color)
+    place = pc.Point(column * 14, -row * 14)
+    layer = pc.layers.ensure(code, color=color)
     layer.lineweight = WIDER.get(code, 0.18)
     block = f"{code} {name}"
-    mc.define_block(block, draw())
-    mc.insert_block(block, place, layer=layer)
-    mc.add_text(code, place - (1.6, 4.5), 1.2, layer="0")
+    pc.define_block(block, draw())
+    pc.insert_block(block, place, layer=layer)
+    pc.add_text(code, place - (1.6, 4.5), 1.2, layer="0")
 print(f"Gotowe znaki: {len(SIGNS)}")

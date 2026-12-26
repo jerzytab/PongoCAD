@@ -1,11 +1,11 @@
 #include "fake_host.hpp"
 
-#include <microcad/core/geometry/Dimension.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/tools/EntityProperties.hpp>
-#include <microcad/tools/ToolInput.hpp>
+#include <pongocad/core/geometry/Dimension.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/tools/EntityProperties.hpp>
+#include <pongocad/tools/ToolInput.hpp>
 
-using namespace microcad::test;
+using namespace pongocad::test;
 using geo::DimensionKind;
 
 namespace {

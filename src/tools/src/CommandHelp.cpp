@@ -1,12 +1,12 @@
 // The help texts. "{TRIM}" is the name of a command, shown in the language of the
 // program; "|" ends a step. The Polish ones are in PolishHelp.cpp.
 
-#include <microcad/tools/CommandHelp.hpp>
+#include <pongocad/tools/CommandHelp.hpp>
 
 #include <algorithm>
 #include <array>
 
-namespace microcad::tools {
+namespace pongocad::tools {
 
 namespace {
 
@@ -575,7 +575,7 @@ constexpr std::array kCommands = std::to_array<CommandHelp>({
      ""},
     {"WBLOCK", "Blocks",
      "Writes a block or chosen objects to a drawing file of their own.",
-     "Choose the block, or point at the objects.|For objects specify the base point, which becomes 0,0 of the file.|Choose the name and the kind of the file: .mcad or .dxf.",
+     "Choose the block, or point at the objects.|For objects specify the base point, which becomes 0,0 of the file.|Choose the name and the kind of the file: .pongo or .dxf.",
      ""},
     {"ATTDEF", "Blocks",
      "Adds an attribute: a text of a block that is different in every insertion, e.g. a number.",
@@ -599,7 +599,7 @@ constexpr std::array kCommands = std::to_array<CommandHelp>({
      ""},
     {"PACKAGE", "Blocks",
      "Makes a package of the blocks of the open drawing, to share them or use them elsewhere.",
-     "Fill in the name and the description.|Save the .mcpack file.",
+     "Fill in the name and the description.|Save the .pongopack file.",
      ""},
     {"MARKETPLACE", "Blocks",
      "Opens the window with packages of symbols and scripts to install.",
@@ -820,7 +820,7 @@ constexpr std::array kCommands = std::to_array<CommandHelp>({
      ""},
     {"LAYOUTTEMPLATE", "Sheets and printing",
      "Adds a ready sheet from another drawing: its paper, frame, title block and viewports.",
-     "Select a .mcad or .dxf file.|If it has several layouts, select those to add.|The viewports show this drawing at the same scale. Layers, styles and blocks that are missing here come with the sheet.",
+     "Select a .pongo or .dxf file.|If it has several layouts, select those to add.|The viewports show this drawing at the same scale. Layers, styles and blocks that are missing here come with the sheet.",
      ""},
     {"MVIEW", "Sheets and printing",
      "Puts a viewport on a sheet: a window with a view of the drawing at a chosen scale.",
@@ -1078,7 +1078,7 @@ constexpr std::array kCommands = std::to_array<CommandHelp>({
      "Start the command. The other drawings stay open.",
      ""},
     {"OPEN", "File and program",
-     "Opens a drawing: .mcad or .dxf.",
+     "Opens a drawing: .pongo or .dxf.",
      "Choose the file. It opens in another tab.",
      ""},
     {"QSAVE", "File and program",
@@ -1087,10 +1087,10 @@ constexpr std::array kCommands = std::to_array<CommandHelp>({
      ""},
     {"SAVEAS", "File and program",
      "Saves the drawing under another name or as DXF, for other programs.",
-     "Choose the folder, the name and the format.|DXF does not keep everything. Keep your own copy in .mcad.",
+     "Choose the folder, the name and the format.|DXF does not keep everything. Keep your own copy in .pongo.",
      ""},
     {"IMPORT", "File and program",
-     "Adds the objects of another drawing, .mcad or .dxf, to the current one.",
+     "Adds the objects of another drawing, .pongo or .dxf, to the current one.",
      "Choose the file. The objects come where they are in it, with their layers and blocks.",
      ""},
     {"EXPORT", "File and program",
@@ -1103,7 +1103,7 @@ constexpr std::array kCommands = std::to_array<CommandHelp>({
      ""},
     {"DRAWINGRECOVERY", "File and program",
      "Restores drawings from the automatic copies left after a failure.",
-     "MicroCAD offers it by itself at the next start. This command asks once more when the copies are still there.|Save a restored drawing to keep it.",
+     "PongoCAD offers it by itself at the next start. This command asks once more when the copies are still there.|Save a restored drawing to keep it.",
      ""},
     {"CLOSE", "File and program",
      "Closes the drawing.",
@@ -1206,4 +1206,4 @@ const CommandHelp* findHelp(std::string_view command) noexcept {
     return found != kCommands.end() ? &*found : nullptr;
 }
 
-} // namespace microcad::tools
+} // namespace pongocad::tools

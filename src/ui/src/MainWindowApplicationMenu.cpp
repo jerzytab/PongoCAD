@@ -1,8 +1,8 @@
 // What stands in the menu under the logo.
 
-#include <microcad/ui/MainWindow.hpp>
+#include <pongocad/ui/MainWindow.hpp>
 
-#include <microcad/tools/CommandHelp.hpp>
+#include <pongocad/tools/CommandHelp.hpp>
 
 #include "ApplicationMenu.hpp"
 #include "MainWindowShared.hpp"
@@ -11,7 +11,7 @@
 #include <QRegularExpression>
 #include <QToolButton>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -52,20 +52,20 @@ void MainWindow::showApplicationMenu() {
         }},
         {CadIconId::OpenFile, tl("Open"), command("OPEN"), {
             .heading = tl("Open a File"),
-            .options = {{CadIconId::FileDrawing, tl("Saved Drawing"), tl("Opens MicroCAD (.mcad) and DXF drawings, each in its own tab."), command("OPEN")}},
+            .options = {{CadIconId::FileDrawing, tl("Saved Drawing"), tl("Opens PongoCAD (.pongo) and DXF drawings, each in its own tab."), command("OPEN")}},
         }},
         {CadIconId::SaveFile, tl("Save"), command("QSAVE")},
         {CadIconId::SaveAsFile, tl("Save As"), command("SAVEAS"), {
             .heading = tl("Save the Drawing Under Another Name"),
             .options = {
-                {CadIconId::FileDrawing, tl("MicroCAD Drawing"), tl("Saves everything the drawing has in an .mcad file."), saveAs(FileFormat::Native)},
+                {CadIconId::FileDrawing, tl("PongoCAD Drawing"), tl("Saves everything the drawing has in a .pongo file."), saveAs(FileFormat::Native)},
                 {CadIconId::FileDxf, tl("DXF Drawing"), tl("Saves the drawing in a DXF file and goes on working in that file."), saveAs(FileFormat::Dxf)},
             },
         }},
         {CadIconId::FileImport, tl("Import"), {}, {
             .heading = tl("Import Into the Current Drawing"),
             .options = {
-                {CadIconId::FileDxf, tl("Objects of a Drawing"), tl("Adds the objects of a DXF or .mcad file to the current drawing."), command("IMPORT")},
+                {CadIconId::FileDxf, tl("Objects of a Drawing"), tl("Adds the objects of a DXF or .pongo file to the current drawing."), command("IMPORT")},
                 {CadIconId::ExternalRefs, tl("Drawing as an Underlay"), tl("Attaches another drawing by a link: it follows the changes of its file."), command("XATTACH")},
                 {CadIconId::RasterImage, tl("Image"), tl("Puts a picture, a scan or an aerial photo under the drawing."), command("IMAGEATTACH")},
             },
@@ -134,7 +134,7 @@ void MainWindow::showApplicationMenu() {
     };
     contents.below = {
         {CadIconId::OptionsCheck, tl("Options"), {}, command("OPTIONS")},
-        {CadIconId::OptionsCheck, tl("Exit MicroCAD"), {}, [this] { close(); }},
+        {CadIconId::OptionsCheck, tl("Exit PongoCAD"), {}, [this] { close(); }},
     };
 
     auto* menu = new ApplicationMenu{std::move(contents), this};
@@ -145,4 +145,4 @@ void MainWindow::showApplicationMenu() {
     menu->show();
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

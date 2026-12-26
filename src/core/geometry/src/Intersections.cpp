@@ -1,9 +1,9 @@
-#include <microcad/core/geometry/Intersections.hpp>
+#include <pongocad/core/geometry/Intersections.hpp>
 
 #include <algorithm>
 #include <cmath>
 
-namespace microcad::core::geometry {
+namespace pongocad::core::geometry {
 
 namespace {
 
@@ -208,4 +208,4 @@ std::vector<Vec2> intersectArcArc(
     return results;
 }
 
-} // namespace microcad::core::geometry
+} // namespace pongocad::core::geometry

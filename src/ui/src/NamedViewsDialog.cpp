@@ -1,4 +1,4 @@
-#include <microcad/ui/NamedViewsDialog.hpp>
+#include <pongocad/ui/NamedViewsDialog.hpp>
 
 #include "Translated.hpp"
 
@@ -13,7 +13,7 @@
 #include <algorithm>
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -181,4 +181,4 @@ void NamedViewsDialog::choose() {
     }
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

@@ -26,7 +26,7 @@ not be lost.
    boundaries. A pattern too dense or too sparse is refused with a hint.
 6. Hatches are drawn under the rest of the drawing and give way to other objects when
    picking. MIRROR reflects the boundary but not the pattern (like MIRRHATCH = 0).
-7. `.mcad` has `schema_version` 5. Older files read without changes.
+7. `.pongo` has `schema_version` 5. Older files read without changes.
 8. **DXF**: libdxfrw does not read the lines of a pattern and writes neither them nor
    boundaries of polylines. The adapter reads them straight from the file and adds them
    after writing.

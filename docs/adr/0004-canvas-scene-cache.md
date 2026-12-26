@@ -10,7 +10,7 @@
 - the pen of objects was 1.35 px wide, which in Qt means the slow path of the full stroker,
 - arcs were divided into 16–144 segments regardless of their size on the screen.
 
-With 50 thousand objects (Release, 1600×900, `microcad_ui_benchmarks`) one frame took 374 ms. With everything selected it took 1.6 s.
+With 50 thousand objects (Release, 1600×900, `pongocad_ui_benchmarks`) one frame took 374 ms. With everything selected it took 1.6 s.
 
 ## Decision
 

@@ -1,10 +1,10 @@
-#include <microcad/core/commands/WidePipes.hpp>
+#include <pongocad/core/commands/WidePipes.hpp>
 
 #include "SignObjects.hpp"
 
-#include <microcad/core/commands/Signs.hpp>
-#include <microcad/core/geometry/Dashes.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/commands/Signs.hpp>
+#include <pongocad/core/geometry/Dashes.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
 
 #include <algorithm>
 #include <charconv>
@@ -14,7 +14,7 @@
 #include <utility>
 #include <variant>
 
-namespace microcad::core::commands {
+namespace pongocad::core::commands {
 
 namespace {
 
@@ -161,4 +161,4 @@ std::expected<model::Document, std::string> widePipeAlong(
     return std::move(out.objects);
 }
 
-} // namespace microcad::core::commands
+} // namespace pongocad::core::commands

@@ -21,7 +21,7 @@ curves, which must be shown and given back without a change of shape.
 5. **The boundary of a hatch** replaces a spline with a chain of arcs. Ends of other
    objects that lie on a spline or an ellipse become its vertices. Otherwise a line trimmed
    at a spline would not close the boundary.
-6. `.mcad` has `schema_version` 6. Older files read without changes.
+6. `.pongo` has `schema_version` 6. Older files read without changes.
 7. **DXF**: fit points are added by the adapter, because libdxfrw does not write them.
    On import they stay only if they give exactly the same curve. Splines in hatch
    boundaries are read by the adapter straight from the file.

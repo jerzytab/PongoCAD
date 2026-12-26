@@ -1,14 +1,14 @@
-#include <microcad/core/geometry/Region.hpp>
+#include <pongocad/core/geometry/Region.hpp>
 
-#include <microcad/core/geometry/Hatch.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/geometry/Hatch.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
 
 #include <cmath>
 #include <limits>
 #include <optional>
 #include <utility>
 
-namespace microcad::core::geometry {
+namespace pongocad::core::geometry {
 
 namespace {
 
@@ -225,4 +225,4 @@ Region Region::offset(double distance) const {
     return combined(loops, unionOf(swept).loops, outwards ? RegionOperation::Union : RegionOperation::Subtract);
 }
 
-} // namespace microcad::core::geometry
+} // namespace pongocad::core::geometry

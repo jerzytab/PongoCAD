@@ -1,12 +1,12 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/core/geometry/Dimension.hpp>
-#include <microcad/core/geometry/Primitives.hpp>
-#include <microcad/core/model/Document.hpp>
-#include <microcad/core/model/EditGeometry.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/geometry/Dimension.hpp>
+#include <pongocad/core/geometry/Primitives.hpp>
+#include <pongocad/core/model/Document.hpp>
+#include <pongocad/core/model/EditGeometry.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
 
 #include <QCoreApplication>
 #include <QEventLoop>
@@ -28,9 +28,9 @@
 
 namespace {
 
-namespace geo = microcad::core::geometry;
-namespace model = microcad::core::model;
-using microcad::ui::CanvasWidget;
+namespace geo = pongocad::core::geometry;
+namespace model = pongocad::core::model;
+using pongocad::ui::CanvasWidget;
 
 constexpr int kWidth = 400;
 constexpr int kHeight = 300;
@@ -39,7 +39,7 @@ constexpr int kHeight = 300;
 struct TestCanvas {
     CanvasWidget canvas;
 
-    TestCanvas(model::Document& doc, microcad::core::commands::UndoStack& undo) {
+    TestCanvas(model::Document& doc, pongocad::core::commands::UndoStack& undo) {
         canvas.setDocumentAndUndoStack(&doc, &undo);
         canvas.resize(kWidth, kHeight);
         QResizeEvent resize{QSize{kWidth, kHeight}, QSize{}};
@@ -55,7 +55,7 @@ struct TestCanvas {
 
 struct Fixture {
     model::Document doc;
-    microcad::core::commands::UndoStack undo;
+    pongocad::core::commands::UndoStack undo;
 
     Fixture() {
         doc.addEntity(geo::LineSegment{{0.0, 0.0}, {100.0, 50.0}});
@@ -283,14 +283,14 @@ TEST_CASE("Replacing the document forgets the old selection and tool", "[ui][ren
     Fixture first;
     TestCanvas canvas{first.doc, first.undo};
     canvas.canvas.selectAll();
-    canvas.canvas.startDrawTool(microcad::ui::ActiveDrawTool::Line);
+    canvas.canvas.startDrawTool(pongocad::ui::ActiveDrawTool::Line);
     REQUIRE_FALSE(canvas.canvas.selectedEntityIds().empty());
 
     Fixture second;
     canvas.canvas.setDocumentAndUndoStack(&second.doc, &second.undo);
 
     CHECK(canvas.canvas.selectedEntityIds().empty());
-    CHECK(canvas.canvas.activeDrawTool() == microcad::ui::ActiveDrawTool::None);
+    CHECK(canvas.canvas.activeDrawTool() == pongocad::ui::ActiveDrawTool::None);
 }
 
 TEST_CASE("Acquired tracking points carry line extensions and clear per command", "[ui][tracking]") {
@@ -306,14 +306,14 @@ TEST_CASE("Acquired tracking points carry line extensions and clear per command"
     CHECK(t.canvas.trackingPoints().empty());
 
     t.canvas.acquireTrackingPoint({40.0, 20.0});
-    t.canvas.startDrawTool(microcad::tools::ToolKind::Line);
+    t.canvas.startDrawTool(pongocad::tools::ToolKind::Line);
     CHECK(t.canvas.trackingPoints().empty());
     t.canvas.cancelActiveTool();
 }
 
 TEST_CASE("Text typed on the canvas keeps case, spaces and Polish letters", "[ui][text]") {
     model::Document doc;
-    microcad::core::commands::UndoStack undo;
+    pongocad::core::commands::UndoStack undo;
     TestCanvas test{doc, undo};
     auto& canvas = test.canvas;
     const auto press = [&](int key, const QString& text, Qt::KeyboardModifiers mods = Qt::NoModifier) {
@@ -321,7 +321,7 @@ TEST_CASE("Text typed on the canvas keeps case, spaces and Polish letters", "[ui
         return canvas.handleDynamicKeyPress(&event);
     };
 
-    canvas.startDrawTool(microcad::tools::ToolKind::TextSingle);
+    canvas.startDrawTool(pongocad::tools::ToolKind::TextSingle);
     REQUIRE(canvas.submitToolInput(QStringLiteral("0,0")));
     REQUIRE(canvas.submitToolInput(QStringLiteral("10")));
     REQUIRE(canvas.submitToolInput(QStringLiteral("0")));
@@ -338,7 +338,7 @@ TEST_CASE("Text typed on the canvas keeps case, spaces and Polish letters", "[ui
     REQUIRE(canvas.submitToolInput(QStringLiteral("z Linii Poleceń")));
     press(Qt::Key_Return, QStringLiteral("\r"));
 
-    CHECK(canvas.activeDrawTool() == microcad::tools::ToolKind::None);
+    CHECK(canvas.activeDrawTool() == pongocad::tools::ToolKind::None);
     REQUIRE(doc.entityCount() == 2);
     CHECK(std::get<geo::Text>(doc.entities()[0].geometry).content == "Ló 1");
     CHECK(std::get<geo::Text>(doc.entities()[1].geometry).content == "z Linii Poleceń");
@@ -352,7 +352,7 @@ TEST_CASE("Point, ellipse and text are painted", "[ui][render]") {
          }) {
         INFO("type " << geometry.index());
         model::Document doc;
-        microcad::core::commands::UndoStack undo;
+        pongocad::core::commands::UndoStack undo;
         TestCanvas test{doc, undo};
         const QImage blank = test.render();
         const auto id = doc.addEntity(geometry);
@@ -365,7 +365,7 @@ TEST_CASE("Point, ellipse and text are painted", "[ui][render]") {
 
 TEST_CASE("Canvas draws linetypes and lineweights", "[ui][render][linestyle]") {
     model::Document doc;
-    microcad::core::commands::UndoStack undo;
+    pongocad::core::commands::UndoStack undo;
     const auto id = doc.addEntity(geo::LineSegment{{0.0, 0.0}, {200.0, 0.0}});
     doc.addEntity(geo::Point{{0.0, 60.0}});
     TestCanvas view{doc, undo};
@@ -405,7 +405,7 @@ TEST_CASE("Canvas draws linetypes and lineweights", "[ui][render][linestyle]") {
 }
 
 TEST_CASE("Dimension commands work through the real canvas", "[ui][dimension]") {
-    using microcad::tools::ToolKind;
+    using pongocad::tools::ToolKind;
     Fixture f;
     TestCanvas view{f.doc, f.undo};
     auto& canvas = view.canvas;
@@ -454,7 +454,7 @@ TEST_CASE("Dimension commands work through the real canvas", "[ui][dimension]") 
 
 TEST_CASE("Resting on lines feeds the Parallel and Apparent Intersection modes", "[ui][tracking][curves]") {
     model::Document doc;
-    microcad::core::commands::UndoStack undo;
+    pongocad::core::commands::UndoStack undo;
     doc.addEntity(geo::LineSegment{{0, 60}, {60, 90}});
     doc.addEntity(geo::LineSegment{{120, 100}, {120, 60}});
     doc.addEntity(geo::Point{{220, 190}}); // keeps the rest away from the view cube
@@ -484,7 +484,7 @@ TEST_CASE("Resting on lines feeds the Parallel and Apparent Intersection modes",
         mouse(QEvent::MouseButtonPress, at);
         mouse(QEvent::MouseButtonRelease, at);
     };
-    t.canvas.startDrawTool(microcad::tools::ToolKind::Line);
+    t.canvas.startDrawTool(pongocad::tools::ToolKind::Line);
     click({0, 0});
     rest({15, 67.5});
     rest({120, 70});
@@ -499,7 +499,7 @@ TEST_CASE("Resting on lines feeds the Parallel and Apparent Intersection modes",
 
 TEST_CASE("Canvas draws texts and symbols of a linetype", "[ui][render][linestyle]") {
     model::Document doc;
-    microcad::core::commands::UndoStack undo;
+    pongocad::core::commands::UndoStack undo;
     const auto posts = doc.defineLinetype(
         "PLOT", "", geo::LinePattern{.dashes = {40.0}, .marks = {{.at = 20.0, .strokes = {{{-3, 4}, {3, 4}, {3, 10}, {-3, 10}}}, .filled = true}}}
     );
@@ -530,7 +530,7 @@ TEST_CASE("Canvas draws texts and symbols of a linetype", "[ui][render][linestyl
 
 TEST_CASE("Wide polylines are filled and picked by the strip", "[ui][render][width]") {
     model::Document doc;
-    microcad::core::commands::UndoStack undo;
+    pongocad::core::commands::UndoStack undo;
     geo::Polyline wall;
     wall.vertices = {{{0.0, 0.0}, 0.0, 20.0, 20.0}, {{100.0, 0.0}, 0.0, 20.0, 20.0}, {{100.0, 60.0}}};
     const auto id = doc.addEntity(wall);

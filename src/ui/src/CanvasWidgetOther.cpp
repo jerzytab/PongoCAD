@@ -3,7 +3,7 @@
 // They have no state but the place they show. Everything is painted from here,
 // with the view of that part put for a moment in place of this one.
 
-#include <microcad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
 
 #include <QPainter>
 #include <QTimer>
@@ -11,7 +11,7 @@
 
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 void CanvasWidget::inOther(OtherView& other, const std::function<void()>& action) {
     const auto exchange = [&] {
@@ -93,4 +93,4 @@ void CanvasWidget::exchangeView(OtherView& other) {
     update();
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

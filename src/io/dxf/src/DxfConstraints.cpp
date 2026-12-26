@@ -1,9 +1,9 @@
 #include "DxfConstraints.hpp"
 
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/BlockFormulas.hpp>
-#include <microcad/core/model/Calculator.hpp>
-#include <microcad/core/model/ConstraintSolver.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/BlockFormulas.hpp>
+#include <pongocad/core/model/Calculator.hpp>
+#include <pongocad/core/model/ConstraintSolver.hpp>
 
 #include <algorithm>
 #include <array>
@@ -14,7 +14,7 @@
 #include <tuple>
 #include <utility>
 
-namespace microcad::io::dxf {
+namespace pongocad::io::dxf {
 
 namespace {
 
@@ -25,7 +25,7 @@ using Measure = model::MeasureKind;
 using Spot = model::ConstraintSpot;
 using Find = std::function<const Kept*(std::uint64_t)>;
 
-/// Thrown away with the whole group: AutoCAD has more than MicroCAD can do.
+/// Thrown away with the whole group: AutoCAD has more than PongoCAD can do.
 struct NotKnown {};
 
 void need(bool holds) {
@@ -1111,4 +1111,4 @@ std::string rootNetwork(const std::string& handle, const std::string& owner, con
     return out + group(90, "0");
 }
 
-} // namespace microcad::io::dxf
+} // namespace pongocad::io::dxf

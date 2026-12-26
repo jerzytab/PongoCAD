@@ -1,45 +1,45 @@
 // Developer tool: saves screenshots of the UI for visual review.
-//   microcad_ui_snapshot <output-dir>
+//   pongocad_ui_snapshot <output-dir>
 // Writes main_window.png, icons.png (every CadIconId at 16, 20 and 32 px) and
 // icons_x4.png (every icon at 16 px, magnified 4x).
 
-#include <microcad/ui/AboutDialog.hpp>
-#include <microcad/ui/BlockManagerDialog.hpp>
-#include <microcad/ui/CadIcons.hpp>
-#include <microcad/ui/DocumentFile.hpp>
-#include <microcad/ui/LayerCombo.hpp>
-#include <microcad/ui/LayerStateDialog.hpp>
-#include <microcad/ui/LayerWalkDialog.hpp>
-#include <microcad/ui/MainWindow.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/PropertiesPanel.hpp>
-#include <microcad/ui/TextEditor.hpp>
-#include <microcad/ui/TableDialog.hpp>
-#include <microcad/ui/TableStyleDialog.hpp>
-#include <microcad/ui/LayerManagerDialog.hpp>
-#include <microcad/ui/DimensionStyleDialog.hpp>
-#include <microcad/ui/GradientDialog.hpp>
-#include <microcad/ui/HatchDialog.hpp>
-#include <microcad/ui/InsertBlockDialog.hpp>
-#include <microcad/ui/PageSetupDialog.hpp>
-#include <microcad/ui/Plot.hpp>
-#include <microcad/ui/PlotDialog.hpp>
-#include <microcad/ui/LinetypeDialog.hpp>
-#include <microcad/ui/UnitsDialog.hpp>
-#include <microcad/ui/TextStyleDialog.hpp>
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/core/model/EditGeometry.hpp>
-#include <microcad/core/model/Block.hpp>
-#include <microcad/core/model/Document.hpp>
-#include <microcad/core/model/HatchBoundary.hpp>
-#include <microcad/tools/EntityProperties.hpp>
+#include <pongocad/ui/AboutDialog.hpp>
+#include <pongocad/ui/BlockManagerDialog.hpp>
+#include <pongocad/ui/CadIcons.hpp>
+#include <pongocad/ui/DocumentFile.hpp>
+#include <pongocad/ui/LayerCombo.hpp>
+#include <pongocad/ui/LayerStateDialog.hpp>
+#include <pongocad/ui/LayerWalkDialog.hpp>
+#include <pongocad/ui/MainWindow.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/PropertiesPanel.hpp>
+#include <pongocad/ui/TextEditor.hpp>
+#include <pongocad/ui/TableDialog.hpp>
+#include <pongocad/ui/TableStyleDialog.hpp>
+#include <pongocad/ui/LayerManagerDialog.hpp>
+#include <pongocad/ui/DimensionStyleDialog.hpp>
+#include <pongocad/ui/GradientDialog.hpp>
+#include <pongocad/ui/HatchDialog.hpp>
+#include <pongocad/ui/InsertBlockDialog.hpp>
+#include <pongocad/ui/PageSetupDialog.hpp>
+#include <pongocad/ui/Plot.hpp>
+#include <pongocad/ui/PlotDialog.hpp>
+#include <pongocad/ui/LinetypeDialog.hpp>
+#include <pongocad/ui/UnitsDialog.hpp>
+#include <pongocad/ui/TextStyleDialog.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/model/EditGeometry.hpp>
+#include <pongocad/core/model/Block.hpp>
+#include <pongocad/core/model/Document.hpp>
+#include <pongocad/core/model/HatchBoundary.hpp>
+#include <pongocad/tools/EntityProperties.hpp>
 #include <QAbstractItemView>
 #include <QImage>
 #include <QMenu>
 #include <QDialog>
 #include <QKeyEvent>
 #include <QMouseEvent>
-#include <microcad/ui/Theme.hpp>
+#include <pongocad/ui/Theme.hpp>
 
 #include <QTabBar>
 #include <QToolButton>
@@ -59,8 +59,8 @@
 
 namespace {
 
-using microcad::ui::CadIconId;
-using microcad::ui::CadIcons;
+using pongocad::ui::CadIconId;
+using pongocad::ui::CadIcons;
 
 void settle() {
     for (int i = 0; i < 20; ++i) {
@@ -130,12 +130,12 @@ QPixmap iconSheetZoomed() {
 
 int main(int argc, char* argv[]) {
     QApplication app{argc, argv};
-    QApplication::setOrganizationName(QStringLiteral("MicroCAD-tests")); // not the settings of the user
-    microcad::ui::Theme::apply(app);
+    QApplication::setOrganizationName(QStringLiteral("PongoCAD-tests")); // not the settings of the user
+    pongocad::ui::Theme::apply(app);
     const QDir out{argc > 1 ? QString::fromLocal8Bit(argv[1]) : QStringLiteral(".")};
     QDir{}.mkpath(out.absolutePath());
 
-    microcad::ui::MainWindow window;
+    pongocad::ui::MainWindow window;
     window.resize(1600, 960);
     window.show();
     QMetaObject::invokeMethod(&window, "onCommandSubmitted", Q_ARG(QString, QStringLiteral("NOWY")));
@@ -152,26 +152,26 @@ int main(int argc, char* argv[]) {
         && iconSheetZoomed().save(out.filePath(QStringLiteral("icons_x4.png")));
 
     // Stage 6: the PROPERTIES palette for a circle, and OTRACK on a canvas.
-    namespace geo = microcad::core::geometry;
-    microcad::core::model::Document doc;
-    microcad::core::commands::UndoStack undo;
+    namespace geo = pongocad::core::geometry;
+    pongocad::core::model::Document doc;
+    pongocad::core::commands::UndoStack undo;
     const auto circle = doc.addEntity(geo::Circle{{60.0, 40.0}, 15.0});
     doc.addEntity(geo::LineSegment{{0.0, 0.0}, {40.0, 20.0}});
-    microcad::ui::PropertiesPanel panel;
+    pongocad::ui::PropertiesPanel panel;
     panel.resize(300, 420);
     panel.show();
     const std::vector ids{circle};
-    panel.showSheet(doc, microcad::tools::describeSelection(doc, ids));
+    panel.showSheet(doc, pongocad::tools::describeSelection(doc, ids));
     settle();
     const bool okPanel = panel.grab().save(out.filePath(QStringLiteral("properties.png")));
 
-    microcad::ui::CanvasWidget canvas;
+    pongocad::ui::CanvasWidget canvas;
     canvas.setDocumentAndUndoStack(&doc, &undo);
     canvas.resize(800, 500);
     canvas.show();
     settle();
     canvas.zoomExtents();
-    canvas.startDrawTool(microcad::tools::ToolKind::Line);
+    canvas.startDrawTool(pongocad::tools::ToolKind::Line);
     canvas.acquireTrackingPoint({40.0, 20.0});
     canvas.acquireTrackingPoint({60.0, 40.0});
     const QPointF target = canvas.worldToScreen({80.0, 40.0}) + QPointF{2.0, 3.0};
@@ -183,8 +183,8 @@ int main(int argc, char* argv[]) {
 
     // Stage 7: every annotation object, one of them selected, and a text
     // being typed.
-    microcad::core::model::Document sheetDoc;
-    microcad::core::commands::UndoStack sheetUndo;
+    pongocad::core::model::Document sheetDoc;
+    pongocad::core::commands::UndoStack sheetUndo;
     using geo::Text;
     sheetDoc.addEntity(geo::LineSegment{{0.0, 0.0}, {120.0, 0.0}});
     sheetDoc.addEntity(geo::Ellipse{{30.0, 40.0}, geo::Vec2{22.0, 0.0}.rotated(geo::Angle::fromDegrees(20.0)), 0.5, {}, {}});
@@ -199,7 +199,7 @@ int main(int argc, char* argv[]) {
         {60.0, -8.0}, 4.0, geo::Angle{}, "UWAGI:\nFazować krawędzie 1x45°\nWyśrodkowane",
         geo::TextAlignH::Center, geo::TextAlignV::Top
     });
-    microcad::ui::CanvasWidget sheet;
+    pongocad::ui::CanvasWidget sheet;
     sheet.setDocumentAndUndoStack(&sheetDoc, &sheetUndo);
     sheet.resize(1000, 640);
     sheet.show();
@@ -209,7 +209,7 @@ int main(int argc, char* argv[]) {
     settle();
     const bool okSheet = sheet.grab().save(out.filePath(QStringLiteral("annotation.png")));
     sheet.clearSelection();
-    sheet.startDrawTool(microcad::tools::ToolKind::TextMultiline);
+    sheet.startDrawTool(pongocad::tools::ToolKind::TextMultiline);
     for (const char* input : {"0,75", "80,60"}) {
         sheet.submitToolInput(QString::fromUtf8(input));
     }
@@ -220,9 +220,9 @@ int main(int argc, char* argv[]) {
 
     // Stage 7b: linetypes and lineweights on lines, a circle, an arc, an
     // ellipse and a polyline; plus the layer manager and linetype dialogs.
-    microcad::core::model::Document styleDoc;
-    microcad::core::commands::UndoStack styleUndo;
-    using microcad::core::model::Lineweight;
+    pongocad::core::model::Document styleDoc;
+    pongocad::core::commands::UndoStack styleUndo;
+    using pongocad::core::model::Lineweight;
     double y = 0.0;
     for (const auto& linetype : styleDoc.linetypes()) {
         styleDoc.addEntity(geo::LineSegment{{0.0, y}, {150.0, y}}, {}, {}, linetype.id);
@@ -237,13 +237,13 @@ int main(int argc, char* argv[]) {
     const auto hiddenType = styleDoc.findLinetypeByName("HIDDEN")->id;
     const auto centerType = styleDoc.findLinetypeByName("CENTER2")->id;
     styleDoc.addEntity(geo::Circle{{40.0, -45.0}, 30.0}, {}, {}, hiddenType);
-    styleDoc.addEntity(geo::LineSegment{{5.0, -45.0}, {75.0, -45.0}}, {}, microcad::core::model::ColorRgb{255, 75, 75}, centerType);
-    styleDoc.addEntity(geo::LineSegment{{40.0, -80.0}, {40.0, -10.0}}, {}, microcad::core::model::ColorRgb{255, 75, 75}, centerType);
+    styleDoc.addEntity(geo::LineSegment{{5.0, -45.0}, {75.0, -45.0}}, {}, pongocad::core::model::ColorRgb{255, 75, 75}, centerType);
+    styleDoc.addEntity(geo::LineSegment{{40.0, -80.0}, {40.0, -10.0}}, {}, pongocad::core::model::ColorRgb{255, 75, 75}, centerType);
     styleDoc.addEntity(geo::Ellipse{{130.0, -45.0}, {40.0, 0.0}, 0.5, {}, {}}, {}, {}, hiddenType, Lineweight{50});
     const auto box = styleDoc.addEntity(
         geo::Polyline::makeRectangle({190.0, -70.0}, {280.0, -20.0}), {}, {}, hiddenType, Lineweight{35}
     );
-    microcad::ui::CanvasWidget styles;
+    pongocad::ui::CanvasWidget styles;
     styles.setDocumentAndUndoStack(&styleDoc, &styleUndo);
     styles.resize(1200, 640);
     styles.show();
@@ -255,24 +255,24 @@ int main(int argc, char* argv[]) {
     auto helper = styleDoc.layers().back();
     helper.printed = false;
     styleDoc.updateLayer(helper);
-    microcad::ui::LayerManagerDialog layerDialog{styleDoc, {}};
+    pongocad::ui::LayerManagerDialog layerDialog{styleDoc, {}};
     layerDialog.show();
-    microcad::ui::LinetypeDialog linetypeDialog{styleDoc};
+    pongocad::ui::LinetypeDialog linetypeDialog{styleDoc};
     linetypeDialog.show();
-    panel.showSheet(styleDoc, microcad::tools::describeSelection(styleDoc, std::array{box}));
+    panel.showSheet(styleDoc, pongocad::tools::describeSelection(styleDoc, std::array{box}));
     settle();
     const bool okDialogs = layerDialog.grab().save(out.filePath(QStringLiteral("layers.png")))
         && linetypeDialog.grab().save(out.filePath(QStringLiteral("linetypes.png")))
         && panel.grab().save(out.filePath(QStringLiteral("properties_line.png")));
     std::printf("linestyles.png: %s\ndialogs: %s\n", okStyles ? "ok" : "FAILED", okDialogs ? "ok" : "FAILED");
     // UNITS set up as geodesists use it: grads, clockwise, from the North, metres.
-    const microcad::core::model::DrawingUnits geodetic{
-        .angle = microcad::core::model::AngleFormat::Grads, .anglePrecision = 0, .clockwise = true,
+    const pongocad::core::model::DrawingUnits geodetic{
+        .angle = pongocad::core::model::AngleFormat::Grads, .anglePrecision = 0, .clockwise = true,
         .zeroDirection = 90.0, .insertUnit = 6
     };
-    microcad::ui::UnitsDialog unitsDialog{geodetic};
+    pongocad::ui::UnitsDialog unitsDialog{geodetic};
     unitsDialog.show();
-    microcad::ui::ZeroDirectionDialog directionDialog{geodetic};
+    pongocad::ui::ZeroDirectionDialog directionDialog{geodetic};
     directionDialog.show();
     settle();
     const bool okUnits = unitsDialog.grab().save(out.filePath(QStringLiteral("units.png")))
@@ -280,15 +280,15 @@ int main(int argc, char* argv[]) {
     std::printf("units: %s\n", okUnits ? "ok" : "FAILED");
 
     // Stage 7c: a plate with every kind of dimension, tight ones included.
-    microcad::core::model::Document dimDoc;
-    microcad::core::commands::UndoStack dimUndo;
+    pongocad::core::model::Document dimDoc;
+    pongocad::core::commands::UndoStack dimUndo;
     using geo::Dimension;
     using geo::DimensionKind;
     dimDoc.addEntity(geo::Polyline{{{{0, 0}, 0}, {{120, 0}, 0}, {{120, 40}, 0}, {{90, 70}, 0}, {{0, 70}, 0}}, true});
     dimDoc.addEntity(geo::Circle{{30, 40}, 12.5});
     dimDoc.addEntity(geo::Circle{{75, 25}, 5.0});
     dimDoc.addEntity(geo::Arc{{75, 45}, 14.0, geo::Angle{}, geo::Angle::fromDegrees(180.0)});
-    const auto dims = dimDoc.addLayer("Wymiary opisowe", microcad::core::model::ColorRgb{0, 210, 255});
+    const auto dims = dimDoc.addLayer("Wymiary opisowe", pongocad::core::model::ColorRgb{0, 210, 255});
     const auto addDim = [&](DimensionKind kind, geo::Vec2 a, geo::Vec2 b, geo::Vec2 at, double degrees = 0.0) {
         Dimension d;
         d.kind = kind;
@@ -323,7 +323,7 @@ int main(int argc, char* argv[]) {
     tick.text = "<> H7";
     tick.style = ticks;
     dimDoc.addEntity(tick, dims);
-    microcad::ui::CanvasWidget plate;
+    pongocad::ui::CanvasWidget plate;
     plate.setDocumentAndUndoStack(&dimDoc, &dimUndo);
     plate.resize(1300, 900);
     plate.show();
@@ -331,9 +331,9 @@ int main(int argc, char* argv[]) {
     plate.zoomExtents();
     plate.setSelection(std::array{slanted});
     settle();
-    microcad::ui::DimensionStyleDialog dimDialog{dimDoc};
+    pongocad::ui::DimensionStyleDialog dimDialog{dimDoc};
     dimDialog.show();
-    panel.showSheet(dimDoc, microcad::tools::describeSelection(dimDoc, std::array{slanted}));
+    panel.showSheet(dimDoc, pongocad::tools::describeSelection(dimDoc, std::array{slanted}));
     settle();
     const bool okDims = plate.grab().save(out.filePath(QStringLiteral("dimensions.png")))
         && dimDialog.grab().save(out.filePath(QStringLiteral("dimension_style.png")))
@@ -341,8 +341,8 @@ int main(int argc, char* argv[]) {
     std::printf("dimensions: %s\n", okDims ? "ok" : "FAILED");
 
     // Leaders: to both sides, with a bend, turned, and one being typed.
-    microcad::core::model::Document leaderDoc;
-    microcad::core::commands::UndoStack leaderUndo;
+    pongocad::core::model::Document leaderDoc;
+    pongocad::core::commands::UndoStack leaderUndo;
     leaderDoc.addEntity(geo::Polyline::makeRectangle({0, 0}, {70, 40}));
     leaderDoc.addEntity(geo::Circle{{20, 20}, 6});
     geo::Leader note;
@@ -357,22 +357,22 @@ int main(int argc, char* argv[]) {
     note.text = "Spoina";
     note.rotation = geo::Angle::fromDegrees(90.0);
     leaderDoc.addEntity(note);
-    microcad::ui::CanvasWidget leaderView;
+    pongocad::ui::CanvasWidget leaderView;
     leaderView.setDocumentAndUndoStack(&leaderDoc, &leaderUndo);
     leaderView.resize(1100, 700);
     leaderView.show();
     settle();
     leaderView.zoomExtents();
     leaderView.setSelection(std::array{picked});
-    panel.showSheet(leaderDoc, microcad::tools::describeSelection(leaderDoc, std::array{picked}));
+    panel.showSheet(leaderDoc, pongocad::tools::describeSelection(leaderDoc, std::array{picked}));
     settle();
     const bool okLeaders = leaderView.grab().save(out.filePath(QStringLiteral("leaders.png")))
         && panel.grab().save(out.filePath(QStringLiteral("properties_leader.png")));
     std::printf("leaders: %s\n", okLeaders ? "ok" : "FAILED");
 
     // Tables: a list of parts, turned one, and the window with its cells.
-    microcad::core::model::Document tableDoc;
-    microcad::core::commands::UndoStack tableUndo;
+    pongocad::core::model::Document tableDoc;
+    pongocad::core::commands::UndoStack tableUndo;
     auto list = geo::Table::make(4, 6, 20, 6);
     list.columns = {14, 52, 16, 28};
     list.title = true;
@@ -391,17 +391,17 @@ int main(int argc, char* argv[]) {
     side.style = list.style;
     side.cells = {"Skala", "1:10", "Data", "2026", "Arkusz", "1"};
     tableDoc.addEntity(side);
-    microcad::ui::CanvasWidget tableView;
+    pongocad::ui::CanvasWidget tableView;
     tableView.setDocumentAndUndoStack(&tableDoc, &tableUndo);
     tableView.resize(1100, 600);
     tableView.show();
     settle();
     tableView.zoomExtents();
     tableView.setSelection(std::array{pickedTable});
-    panel.showSheet(tableDoc, microcad::tools::describeSelection(tableDoc, std::array{pickedTable}));
-    microcad::ui::TableDialog tableDialog{tableDoc, list, microcad::ui::TableDialog::Purpose::Edit};
+    panel.showSheet(tableDoc, pongocad::tools::describeSelection(tableDoc, std::array{pickedTable}));
+    pongocad::ui::TableDialog tableDialog{tableDoc, list, pongocad::ui::TableDialog::Purpose::Edit};
     tableDialog.show();
-    microcad::ui::TableStyleDialog tableStyles{tableDoc};
+    pongocad::ui::TableStyleDialog tableStyles{tableDoc};
     tableStyles.show();
     settle();
     const bool okTables = tableView.grab().save(out.filePath(QStringLiteral("tables.png")))
@@ -411,8 +411,8 @@ int main(int argc, char* argv[]) {
     std::printf("tables: %s\n", okTables ? "ok" : "FAILED");
 
     // Stage 7d: a section with materials, islands, a text and a dimension.
-    microcad::core::model::Document hatchDoc;
-    microcad::core::commands::UndoStack hatchUndo;
+    pongocad::core::model::Document hatchDoc;
+    pongocad::core::commands::UndoStack hatchUndo;
     hatchDoc.addEntity(geo::Polyline{{{{0, 0}, 0}, {{140, 0}, 0}, {{140, 60}, 0.4}, {{100, 80}, 0}, {{0, 80}, 0}}, true});
     hatchDoc.addEntity(geo::Circle{{35, 40}, 18});
     hatchDoc.addEntity(geo::Circle{{35, 40}, 9});
@@ -422,7 +422,7 @@ int main(int argc, char* argv[]) {
     const auto hatchLayer = hatchDoc.findLayerByName("Kreskowanie")->id;
     const auto hatchAt = [&](geo::Vec2 at, const char* pattern, double scale, double degrees = 0.0) {
         geo::Hatch h;
-        h.loops = microcad::core::model::HatchBoundary{hatchDoc}.around(at).value();
+        h.loops = pongocad::core::model::HatchBoundary{hatchDoc}.around(at).value();
         h.pattern = *geo::findHatchPattern(pattern);
         h.scale = scale;
         h.rotation = geo::Angle::fromDegrees(degrees);
@@ -446,7 +446,7 @@ int main(int argc, char* argv[]) {
             bottom += 24.0;
         }
     }
-    microcad::ui::CanvasWidget section;
+    pongocad::ui::CanvasWidget section;
     section.setDocumentAndUndoStack(&hatchDoc, &hatchUndo);
     section.resize(1500, 560);
     section.show();
@@ -454,9 +454,9 @@ int main(int argc, char* argv[]) {
     section.zoomExtents();
     section.setSelection(std::array{chosenHatch});
     settle();
-    microcad::ui::HatchDialog hatchDialog{microcad::tools::ToolSettings{}};
+    pongocad::ui::HatchDialog hatchDialog{pongocad::tools::ToolSettings{}};
     hatchDialog.show();
-    panel.showSheet(hatchDoc, microcad::tools::describeSelection(hatchDoc, std::array{chosenHatch}));
+    panel.showSheet(hatchDoc, pongocad::tools::describeSelection(hatchDoc, std::array{chosenHatch}));
     settle();
     const bool okHatches = section.grab().save(out.filePath(QStringLiteral("hatches.png")))
         && hatchDialog.grab().save(out.filePath(QStringLiteral("hatch_dialog.png")))
@@ -464,8 +464,8 @@ int main(int argc, char* argv[]) {
     std::printf("hatches: %s\n", okHatches ? "ok" : "FAILED");
 
     // Stage 7e: splines through points, by control points, closed, cut and hatched.
-    microcad::core::model::Document splineDoc;
-    microcad::core::commands::UndoStack splineUndo;
+    pongocad::core::model::Document splineDoc;
+    pongocad::core::commands::UndoStack splineUndo;
     const auto fit = [](std::vector<geo::Vec2> points, bool closed) {
         return geo::Spline::throughPoints(points, closed).value();
     };
@@ -478,13 +478,13 @@ int main(int argc, char* argv[]) {
     const auto ringPoints = std::vector<geo::Vec2>{{20, 22}, {34, 34}, {52, 28}, {60, 16}, {40, 12}};
     splineDoc.addEntity(fit(ringPoints, true));
     geo::Hatch material;
-    material.loops = microcad::core::model::HatchBoundary{splineDoc}.around({5, 5}).value();
+    material.loops = pongocad::core::model::HatchBoundary{splineDoc}.around({5, 5}).value();
     material.pattern = *geo::findHatchPattern("ANSI31");
     splineDoc.addEntity(material, splineDoc.findLayerByName("Kreskowanie")->id);
     const std::vector<geo::Vec2> shape{{110, 5}, {125, 45}, {145, -5}, {160, 40}, {185, 20}};
     const auto throughId = splineDoc.addEntity(fit(shape, false));
     splineDoc.addEntity(geo::Spline::fromControls(shape, false).value(), splineDoc.findLayerByName("Osie")->id);
-    microcad::ui::CanvasWidget curves;
+    pongocad::ui::CanvasWidget curves;
     curves.setDocumentAndUndoStack(&splineDoc, &splineUndo);
     curves.resize(1500, 560);
     curves.show();
@@ -496,8 +496,8 @@ int main(int argc, char* argv[]) {
     std::printf("splines: %s\n", okSplines ? "ok" : "FAILED");
 
     // Stage 7f: text styles, one row per measured font, in the frames of the model.
-    microcad::core::model::Document styleTextDoc;
-    microcad::core::commands::UndoStack styleTextUndo;
+    pongocad::core::model::Document styleTextDoc;
+    pongocad::core::commands::UndoStack styleTextUndo;
     double rowY = 0.0;
     const auto addStyled = [&](geo::Vec2 at, const geo::TextStyle& style, const std::string& content) {
         Text text{at, 5.0, geo::Angle{}, content};
@@ -526,7 +526,7 @@ int main(int argc, char* argv[]) {
     isoDim.style.textHeight = 5.0;
     isoDim.style.arrowSize = 4.0;
     styleTextDoc.addEntity(isoDim);
-    microcad::ui::CanvasWidget letters;
+    pongocad::ui::CanvasWidget letters;
     letters.setDocumentAndUndoStack(&styleTextDoc, &styleTextUndo);
     letters.resize(1500, 900);
     letters.show();
@@ -536,9 +536,9 @@ int main(int argc, char* argv[]) {
     auto shownStyles = styleTextDoc.textStyles();
     shownStyles.current = static_cast<std::size_t>(styleTextDoc.findTextStyle("Pochylony") - styleTextDoc.textStyles().styles.data());
     styleTextDoc.setTextStyles(shownStyles);
-    microcad::ui::TextStyleDialog textDialog{styleTextDoc};
+    pongocad::ui::TextStyleDialog textDialog{styleTextDoc};
     textDialog.show();
-    panel.showSheet(styleTextDoc, microcad::tools::describeSelection(styleTextDoc, std::array{twoLines}));
+    panel.showSheet(styleTextDoc, pongocad::tools::describeSelection(styleTextDoc, std::array{twoLines}));
     settle();
     const bool okTextStyles = letters.grab().save(out.filePath(QStringLiteral("text_styles.png")))
         && textDialog.grab().save(out.filePath(QStringLiteral("text_style_dialog.png")))
@@ -546,9 +546,9 @@ int main(int argc, char* argv[]) {
     std::printf("text styles: %s\n", okTextStyles ? "ok" : "FAILED");
 
     // Stage 8a: a floor plan and a flange, all of it from blocks.
-    namespace model = microcad::core::model;
+    namespace model = pongocad::core::model;
     model::Document blockDoc;
-    microcad::core::commands::UndoStack blockUndo;
+    pongocad::core::commands::UndoStack blockUndo;
     const auto part = [](model::EntityGeometry geometry, model::LayerId layer = model::LayerId{1},
                          model::ColorRgb color = model::ColorRgb::fromByLayer()) {
         model::Entity entity;
@@ -609,7 +609,7 @@ int main(int argc, char* argv[]) {
     put("Kołnierz DN50", {850, 330}, 1.6, 1.6, 0, model::LayerId{1});
     put("Kołnierz DN50", {850, 120}, 1.6, 0.6, 20, model::LayerId{1});
     const auto chosenInsert = put("Drzwi 90", {240, 0}, 0.7, 0.7, 0, doors);
-    microcad::ui::CanvasWidget plan;
+    pongocad::ui::CanvasWidget plan;
     plan.setDocumentAndUndoStack(&blockDoc, &blockUndo);
     plan.resize(1500, 800);
     plan.show();
@@ -617,14 +617,14 @@ int main(int argc, char* argv[]) {
     plan.zoomExtents();
     plan.setSelection(std::array{chosenInsert});
     settle();
-    microcad::tools::ToolSettings insertSettings;
+    pongocad::tools::ToolSettings insertSettings;
     insertSettings.insertBlock = "Stół z krzesłami";
-    microcad::ui::InsertBlockDialog insertDialog{
+    pongocad::ui::InsertBlockDialog insertDialog{
         blockDoc.blocks(), insertSettings,
         [&](const model::BlockPtr& block, const QSize& size) { return plan.blockPreview(block, size, 1.0); }
     };
     insertDialog.show();
-    panel.showSheet(blockDoc, microcad::tools::describeSelection(blockDoc, std::array{chosenInsert}));
+    panel.showSheet(blockDoc, pongocad::tools::describeSelection(blockDoc, std::array{chosenInsert}));
     settle();
     const bool okBlocks = plan.grab().save(out.filePath(QStringLiteral("blocks.png")))
         && insertDialog.grab().save(out.filePath(QStringLiteral("insert_dialog.png")))
@@ -633,7 +633,7 @@ int main(int argc, char* argv[]) {
 
     // Block attributes: two labelled rooms and a third waiting for its number.
     model::Document labelDoc;
-    microcad::core::commands::UndoStack labelUndo;
+    pongocad::core::commands::UndoStack labelUndo;
     const auto attribute = [&](const char* tag, const char* prompt, const char* value, geo::Vec2 at, double height) {
         geo::Text text{at, height, {}, tag, geo::TextAlignH::Center, geo::TextAlignV::Middle};
         text.attribute = geo::AttributeDefinition{prompt, value, false};
@@ -658,20 +658,20 @@ int main(int argc, char* argv[]) {
         text.position += geo::Vec2{definitionX, 40};
         labelDoc.addEntity(text);
     }
-    microcad::ui::CanvasWidget labels;
+    pongocad::ui::CanvasWidget labels;
     labels.setDocumentAndUndoStack(&labelDoc, &labelUndo);
     labels.resize(1200, 420);
     labels.show();
     settle();
     labels.zoomExtents();
     labels.toolSettings().insertBlock = "Pokój";
-    labels.startDrawTool(microcad::tools::ToolKind::InsertBlock);
+    labels.startDrawTool(pongocad::tools::ToolKind::InsertBlock);
     labels.submitToolInput(QStringLiteral("200,40"));
     for (const QChar c : QStringLiteral("1.03")) {
         QKeyEvent key{QEvent::KeyPress, 0, Qt::NoModifier, QString{c}};
         QCoreApplication::sendEvent(&labels, &key);
     }
-    panel.showSheet(labelDoc, microcad::tools::describeSelection(labelDoc, std::array{roomLabel}));
+    panel.showSheet(labelDoc, pongocad::tools::describeSelection(labelDoc, std::array{roomLabel}));
     settle();
     const bool okLabels = labels.grab().save(out.filePath(QStringLiteral("attributes.png")))
         && panel.grab().save(out.filePath(QStringLiteral("properties_attributes.png")));
@@ -682,7 +682,7 @@ int main(int argc, char* argv[]) {
     planLayout.name = "Rzut parteru";
     planLayout.width = 420.0;
     planLayout.height = 297.0;
-    blockUndo.executeAndPush(microcad::core::commands::addLayout(blockDoc, planLayout), blockDoc);
+    blockUndo.executeAndPush(pongocad::core::commands::addLayout(blockDoc, planLayout), blockDoc);
     plan.showSpace(planLayout.id);
     {
         const auto whole = blockDoc.entities().back();
@@ -693,14 +693,14 @@ int main(int argc, char* argv[]) {
         view.height = 220.0;
         view = view.showing(blockDoc.computeExtents(model::SpaceId::model()));
         blockUndo.executeAndPush(
-            std::make_unique<microcad::core::commands::ModifyEntitiesCommand>(
+            std::make_unique<pongocad::core::commands::ModifyEntitiesCommand>(
                 std::vector{whole}, std::vector{frame}, "Rzutnia"
             ),
             blockDoc
         );
         blockDoc.addEntity(model::SheetView{{350.0, 200.0}, 110.0, 110.0, {850.0, 330.0}, 0.5});
         blockDoc.addEntity(geo::Polyline::makeRectangle({10.0, 10.0}, {410.0, 287.0}));
-        blockDoc.addEntity(geo::Text{{20.0, 25.0}, 8.0, {}, "Rzut parteru  1:10   ·   MicroCAD"});
+        blockDoc.addEntity(geo::Text{{20.0, 25.0}, 8.0, {}, "Rzut parteru  1:10   ·   PongoCAD"});
         blockDoc.addEntity(geo::Text{{298.0, 135.0}, 5.0, {}, "Kołnierz DN50  1:2"});
         // Measured through the view of the whole plan.
         const auto seen = std::get<model::SheetView>(frame.geometry);
@@ -719,20 +719,20 @@ int main(int argc, char* argv[]) {
     settle();
     okLayouts = plan.grab().save(out.filePath(QStringLiteral("layout_view.png"))) && okLayouts;
     plan.leaveSheetView();
-    microcad::ui::PlotDialog plotDialog{blockDoc, planLayout, false, true};
+    pongocad::ui::PlotDialog plotDialog{blockDoc, planLayout, false, true};
     plotDialog.show();
-    microcad::ui::PlotDialog modelPlot{blockDoc, model::Layout{}, true, true};
+    pongocad::ui::PlotDialog modelPlot{blockDoc, model::Layout{}, true, true};
     modelPlot.show();
-    microcad::ui::PageSetupDialog pageSetup{planLayout, {}};
+    pongocad::ui::PageSetupDialog pageSetup{planLayout, {}};
     pageSetup.show();
     settle();
     okLayouts = plotDialog.grab().save(out.filePath(QStringLiteral("plot_layout.png"))) && okLayouts;
     okLayouts = modelPlot.grab().save(out.filePath(QStringLiteral("plot_model.png"))) && okLayouts;
     okLayouts = pageSetup.grab().save(out.filePath(QStringLiteral("page_setup.png"))) && okLayouts;
-    okLayouts = microcad::ui::writePdf(
+    okLayouts = pongocad::ui::writePdf(
         out.filePath(QStringLiteral("layout.pdf")), blockDoc, {planLayout, std::nullopt}
     ).has_value() && okLayouts;
-    microcad::ui::MainWindow layoutWindow;
+    pongocad::ui::MainWindow layoutWindow;
     layoutWindow.resize(1500, 850);
     layoutWindow.show();
     QMetaObject::invokeMethod(&layoutWindow, "onCommandSubmitted", Q_ARG(QString, QStringLiteral("NOWY")));
@@ -742,7 +742,7 @@ int main(int argc, char* argv[]) {
     }
     settle();
     okLayouts = layoutWindow.grab().save(out.filePath(QStringLiteral("layout_window.png"))) && okLayouts;
-    microcad::ui::AboutDialog about;
+    pongocad::ui::AboutDialog about;
     about.show();
     settle();
     okLayouts = about.grab().save(out.filePath(QStringLiteral("about.png"))) && okLayouts;
@@ -760,7 +760,7 @@ int main(int argc, char* argv[]) {
         plan.syncWithDocument();
         settle();
         okLayouts = plan.grab().save(out.filePath(QStringLiteral("layout_frozen.png"))) && okLayouts;
-        microcad::ui::LayerCombo combo;
+        pongocad::ui::LayerCombo combo;
         combo.setFixedWidth(272);
         combo.setLayers(blockDoc.layers(), blockDoc.activeLayerId(), std::vector{pipes});
         combo.showPopup();
@@ -774,12 +774,12 @@ int main(int argc, char* argv[]) {
     bool okChange = true;
     {
         model::Document doc;
-        microcad::core::commands::UndoStack undo;
+        pongocad::core::commands::UndoStack undo;
         geo::Polyline slot = geo::Polyline::makeRectangle({60.0, -6.0}, {90.0, 6.0});
         const auto slotId = doc.addEntity(slot);
         doc.addEntity(geo::Circle{{0.0, 0.0}, 100.0});
         doc.addEntity(geo::Circle{{0.0, 0.0}, 30.0});
-        microcad::ui::CanvasWidget view;
+        pongocad::ui::CanvasWidget view;
         view.setDocumentAndUndoStack(&doc, &undo);
         view.resize(900, 600);
         view.show();
@@ -797,18 +797,18 @@ int main(int argc, char* argv[]) {
             }
         };
         view.setSelection(std::array{slotId});
-        view.startDrawTool(microcad::tools::ToolKind::Array);
+        view.startDrawTool(pongocad::tools::ToolKind::Array);
         type({"B", "0,0", "8"});
         settle();
         okChange = view.grab().save(out.filePath(QStringLiteral("array_polar.png"))) && okChange;
         view.cancelActiveTool();
-        view.startDrawTool(microcad::tools::ToolKind::Array);
+        view.startDrawTool(pongocad::tools::ToolKind::Array);
         type({"P", "3", "4"});
         hover({95.0, 14.0});
         okChange = view.grab().save(out.filePath(QStringLiteral("array_grid.png"))) && okChange;
         view.cancelActiveTool();
         view.clearSelection();
-        view.startDrawTool(microcad::tools::ToolKind::Stretch);
+        view.startDrawTool(pongocad::tools::ToolKind::Stretch);
         type({"75,-15", "110,15", "90,0"});
         hover({130.0, 20.0});
         okChange = view.grab().save(out.filePath(QStringLiteral("stretch.png"))) && okChange;
@@ -820,7 +820,7 @@ int main(int argc, char* argv[]) {
     bool okGradient = true;
     {
         model::Document doc;
-        microcad::core::commands::UndoStack undo;
+        pongocad::core::commands::UndoStack undo;
         const auto add = [&](std::vector<geo::Polyline> loops, geo::HatchGradient gradient, double degrees) {
             geo::Hatch h;
             h.loops = std::move(loops);
@@ -844,7 +844,7 @@ int main(int argc, char* argv[]) {
             {*model::boundaryCurve(geo::Ellipse{{110.0, 76.0}, {34.0, 0.0}, 0.4})},
             {geo::GradientShape::Cylinder, {60, 70, 80}, {225, 230, 235}, true}, 90.0
         );
-        microcad::ui::CanvasWidget view;
+        pongocad::ui::CanvasWidget view;
         view.setDocumentAndUndoStack(&doc, &undo);
         view.resize(1000, 640);
         view.show();
@@ -859,9 +859,9 @@ int main(int argc, char* argv[]) {
         okGradient = okGradient && std::ranges::equal(view.selectedEntityIds(), std::array{chosen});
         settle();
         okGradient = view.grab().save(out.filePath(QStringLiteral("gradient_selected.png"))) && okGradient;
-        microcad::ui::GradientDialog dialog{microcad::tools::ToolSettings{}};
+        pongocad::ui::GradientDialog dialog{pongocad::tools::ToolSettings{}};
         dialog.show();
-        panel.showSheet(doc, microcad::tools::describeSelection(doc, std::array{ring}));
+        panel.showSheet(doc, pongocad::tools::describeSelection(doc, std::array{ring}));
         settle();
         okGradient = dialog.grab().save(out.filePath(QStringLiteral("gradient_dialog.png")))
             && panel.grab().save(out.filePath(QStringLiteral("properties_gradient.png"))) && okGradient;
@@ -871,10 +871,10 @@ int main(int argc, char* argv[]) {
     // OFFSET of polylines with arcs, both ways and more than once.
     bool okOffset = true;
     {
-        namespace geo = microcad::core::geometry;
+        namespace geo = pongocad::core::geometry;
         model::Document doc;
-        microcad::core::commands::UndoStack undo;
-        microcad::ui::CanvasWidget view;
+        pongocad::core::commands::UndoStack undo;
+        pongocad::ui::CanvasWidget view;
         view.setDocumentAndUndoStack(&doc, &undo);
         view.resize(1000, 640);
         view.show();
@@ -910,11 +910,11 @@ int main(int argc, char* argv[]) {
     // Construction lines: solid, dashed, a ray and one trimmed, with the tool at work.
     bool okEndless = true;
     {
-        namespace geo = microcad::core::geometry;
-        using microcad::tools::ToolKind;
+        namespace geo = pongocad::core::geometry;
+        using pongocad::tools::ToolKind;
         model::Document doc;
-        microcad::core::commands::UndoStack undo;
-        microcad::ui::CanvasWidget view;
+        pongocad::core::commands::UndoStack undo;
+        pongocad::ui::CanvasWidget view;
         view.setDocumentAndUndoStack(&doc, &undo);
         view.resize(1000, 640);
         view.show();
@@ -957,21 +957,21 @@ int main(int argc, char* argv[]) {
     // Measuring: points along a curve, LIST on the command line and the area of a shape being pointed out.
     bool okMeasure = true;
     {
-        namespace geo = microcad::core::geometry;
-        using microcad::tools::ToolKind;
+        namespace geo = pongocad::core::geometry;
+        using pongocad::tools::ToolKind;
         model::Document drawing;
         drawing.addEntity(geo::Ellipse{.center = {30, 30}, .majorAxis = {30, 0}, .ratio = 0.6});
         const auto wave = geo::Spline::throughPoints(
             std::vector<geo::Vec2>{{70, 10}, {90, 45}, {115, 15}, {140, 50}}, false
         );
         drawing.addEntity(*wave);
-        const QString file = out.filePath(QStringLiteral("measure.mcad"));
-        okMeasure = microcad::ui::saveDrawing(drawing, microcad::ui::toPath(file)).has_value();
-        microcad::ui::MainWindow window;
+        const QString file = out.filePath(QStringLiteral("measure.pongo"));
+        okMeasure = pongocad::ui::saveDrawing(drawing, pongocad::ui::toPath(file)).has_value();
+        pongocad::ui::MainWindow window;
         window.resize(1280, 800);
         window.show();
         okMeasure = window.openDrawingFile(file) && okMeasure;
-        auto* canvas = window.findChild<microcad::ui::CanvasWidget*>();
+        auto* canvas = window.findChild<pongocad::ui::CanvasWidget*>();
         settle();
         canvas->zoomExtents();
         const auto move = [&](geo::Vec2 world, bool press) {
@@ -1029,10 +1029,10 @@ int main(int argc, char* argv[]) {
     // BOUNDARY: the area under the cursor, one taken as polylines before.
     bool okBoundary = true;
     {
-        namespace geo = microcad::core::geometry;
+        namespace geo = pongocad::core::geometry;
         model::Document doc;
-        microcad::core::commands::UndoStack undo;
-        microcad::ui::CanvasWidget view;
+        pongocad::core::commands::UndoStack undo;
+        pongocad::ui::CanvasWidget view;
         view.setDocumentAndUndoStack(&doc, &undo);
         view.resize(1000, 640);
         view.show();
@@ -1044,7 +1044,7 @@ int main(int argc, char* argv[]) {
         view.syncWithDocument();
         view.zoomExtents();
         settle();
-        view.startDrawTool(microcad::tools::ToolKind::Boundary);
+        view.startDrawTool(pongocad::tools::ToolKind::Boundary);
         const auto move = [&](geo::Vec2 world, bool press) {
             const QPointF at = view.worldToScreen(world);
             QMouseEvent hover{QEvent::MouseMove, at, at, Qt::NoButton, Qt::NoButton, Qt::NoModifier};
@@ -1068,24 +1068,24 @@ int main(int argc, char* argv[]) {
     // thick line are brought to the front.
     bool okOrder = true;
     {
-        namespace geo = microcad::core::geometry;
-        using microcad::tools::ToolKind;
-        microcad::core::model::Document doc;
-        microcad::core::commands::UndoStack undo;
-        microcad::ui::CanvasWidget view;
+        namespace geo = pongocad::core::geometry;
+        using pongocad::tools::ToolKind;
+        pongocad::core::model::Document doc;
+        pongocad::core::commands::UndoStack undo;
+        pongocad::ui::CanvasWidget view;
         view.resize(1000, 480);
         view.setDocumentAndUndoStack(&doc, &undo);
         view.show();
-        const auto blue = microcad::core::model::ColorRgb{0x35, 0x74, 0xf0};
-        const microcad::core::model::LayerId layer{1};
-        std::vector<microcad::core::model::EntityId> last;
+        const auto blue = pongocad::core::model::ColorRgb{0x35, 0x74, 0xf0};
+        const pongocad::core::model::LayerId layer{1};
+        std::vector<pongocad::core::model::EntityId> last;
         for (const double x : {0.0, 60.0}) {
             last.clear();
             geo::Hatch fill;
             fill.loops.push_back(geo::Polyline::makeRectangle({x + 10, 10}, {x + 40, 30}));
-            const microcad::core::model::Lineweight thick{211};
-            last.push_back(doc.addEntity(geo::LineSegment{{x, 20}, {x + 50, 20}}, layer, microcad::core::model::ColorRgb{0xf0, 0xa0, 0x30}, {}, thick));
-            last.push_back(doc.addEntity(geo::Circle{{x + 25, 20}, 14}, layer, microcad::core::model::ColorRgb{0xff, 0xff, 0xff}, {}, thick));
+            const pongocad::core::model::Lineweight thick{211};
+            last.push_back(doc.addEntity(geo::LineSegment{{x, 20}, {x + 50, 20}}, layer, pongocad::core::model::ColorRgb{0xf0, 0xa0, 0x30}, {}, thick));
+            last.push_back(doc.addEntity(geo::Circle{{x + 25, 20}, 14}, layer, pongocad::core::model::ColorRgb{0xff, 0xff, 0xff}, {}, thick));
             last.push_back(doc.addEntity(fill, layer, blue));
         }
         view.syncWithDocument();
@@ -1104,18 +1104,18 @@ int main(int argc, char* argv[]) {
     // isolated.
     bool okLayers = true;
     {
-        namespace geo = microcad::core::geometry;
-        using microcad::tools::ToolKind;
-        microcad::core::model::Document doc;
-        microcad::core::commands::UndoStack undo;
-        microcad::ui::CanvasWidget view;
+        namespace geo = pongocad::core::geometry;
+        using pongocad::tools::ToolKind;
+        pongocad::core::model::Document doc;
+        pongocad::core::commands::UndoStack undo;
+        pongocad::ui::CanvasWidget view;
         view.resize(900, 480);
         view.setDocumentAndUndoStack(&doc, &undo);
         view.show();
         const auto walls = doc.addLayer("Ściany", {0x35, 0x74, 0xf0});
         const auto doors = doc.addLayer("Drzwi", {0xf0, 0xa0, 0x30});
         const auto axes = doc.addLayer("Osie", {0xe0, 0x50, 0x50});
-        std::vector<microcad::core::model::EntityId> picked;
+        std::vector<pongocad::core::model::EntityId> picked;
         picked.push_back(doc.addEntity(geo::Polyline::makeRectangle({0, 0}, {80, 40}), walls));
         doc.addEntity(geo::Polyline::makeRectangle({3, 3}, {77, 37}), walls);
         picked.push_back(doc.addEntity(geo::LineSegment{{30, 3}, {30, 13}}, doors));
@@ -1140,7 +1140,7 @@ int main(int argc, char* argv[]) {
         }
         okLayers = both.save(out.filePath(QStringLiteral("layer_isolate.png"))) && okLayers;
         view.clearSelection();
-        microcad::ui::LayerWalkDialog walk{doc, [&](const auto& layers) { view.walkLayers(layers); }};
+        pongocad::ui::LayerWalkDialog walk{doc, [&](const auto& layers) { view.walkLayers(layers); }};
         walk.show();
         settle();
         okLayers = walk.grab().save(out.filePath(QStringLiteral("layer_walk.png"))) && okLayers;
@@ -1153,17 +1153,17 @@ int main(int argc, char* argv[]) {
         view.syncWithDocument();
         settle();
         okLayers = view.grab().save(out.filePath(QStringLiteral("layer_locked.png"))) && okLayers;
-        auto plain = microcad::core::model::captureLayerState(doc, "Tylko ściany", "Bez osi i drzwi");
+        auto plain = pongocad::core::model::captureLayerState(doc, "Tylko ściany", "Bez osi i drzwi");
         for (auto& layer : plain.layers) {
             layer.visible = layer.id == walls;
         }
-        doc.setLayerStates({microcad::core::model::captureLayerState(doc, "Do wydruku", "Wszystkie warstwy"), plain});
-        microcad::ui::LayerStateDialog states{doc};
+        doc.setLayerStates({pongocad::core::model::captureLayerState(doc, "Do wydruku", "Wszystkie warstwy"), plain});
+        pongocad::ui::LayerStateDialog states{doc};
         states.show();
         settle();
         okLayers = states.grab().save(out.filePath(QStringLiteral("layer_states.png"))) && okLayers;
 
-        microcad::ui::MainWindow window;
+        pongocad::ui::MainWindow window;
         QMenu* menu = nullptr;
         for (auto* candidate : window.findChildren<QMenu*>()) {
             if (candidate->title().contains(QStringLiteral("obróbki warstwy"))) {
@@ -1172,7 +1172,7 @@ int main(int argc, char* argv[]) {
         }
         okLayers = menu != nullptr && menu->grab().save(out.filePath(QStringLiteral("layer_menu.png"))) && okLayers;
         // The open list of layers in the toolbar.
-        microcad::core::model::Document many;
+        pongocad::core::model::Document many;
         int number = 0;
         for (const char* name : {"Drzewo", "Latarnia", "Maszt oświetleniowy", "Plac zabaw", "Profil terenu",
                                  "Punkty wysokościowe", "Siatka triangulacyjna", "Warstwica ciągła"}) {
@@ -1184,7 +1184,7 @@ int main(int argc, char* argv[]) {
             many.updateLayer(layer);
             ++number;
         }
-        microcad::ui::LayerCombo combo;
+        pongocad::ui::LayerCombo combo;
         combo.setFixedWidth(250);
         combo.setLayers(many.layers(), many.activeLayerId());
         combo.show();
@@ -1212,10 +1212,10 @@ int main(int argc, char* argv[]) {
     // hatch and the palette.
     bool okRegions = true;
     {
-        using microcad::tools::ToolKind;
+        using pongocad::tools::ToolKind;
         model::Document doc;
-        microcad::core::commands::UndoStack undo;
-        microcad::ui::CanvasWidget view;
+        pongocad::core::commands::UndoStack undo;
+        pongocad::ui::CanvasWidget view;
         view.setDocumentAndUndoStack(&doc, &undo);
         view.resize(1000, 640);
         view.show();
@@ -1253,7 +1253,7 @@ int main(int argc, char* argv[]) {
         click({-50.0, 5.0});
         settle();
         okRegions = view.grab().save(out.filePath(QStringLiteral("regions.png"))) && okRegions;
-        panel.showSheet(doc, microcad::tools::describeSelection(doc, std::array{plate}));
+        panel.showSheet(doc, pongocad::tools::describeSelection(doc, std::array{plate}));
         settle();
         okRegions = panel.grab().save(out.filePath(QStringLiteral("properties_region.png"))) && okRegions;
     }
@@ -1264,12 +1264,12 @@ int main(int argc, char* argv[]) {
     bool okLinked = true;
     {
         model::Document doc;
-        microcad::core::commands::UndoStack undo;
+        pongocad::core::commands::UndoStack undo;
         doc.addEntity(geo::Polyline::makeRectangle({0.0, 0.0}, {100.0, 60.0}));
         doc.addEntity(geo::LineSegment{{40.0, 0.0}, {40.0, 60.0}});
         doc.addEntity(geo::Ellipse{{20.0, 30.0}, {12.0, 0.0}, 0.6});
         doc.addEntity(geo::Circle{{75.0, 30.0}, 12.0});
-        microcad::ui::CanvasWidget view;
+        pongocad::ui::CanvasWidget view;
         view.setDocumentAndUndoStack(&doc, &undo);
         view.resize(900, 600);
         view.show();
@@ -1279,7 +1279,7 @@ int main(int argc, char* argv[]) {
                 view.submitToolInput(QString::fromUtf8(line));
             }
         };
-        using microcad::tools::ToolKind;
+        using pongocad::tools::ToolKind;
         view.startDrawTool(ToolKind::Hatch);
         type({"5,5"});
         view.cancelActiveTool();
@@ -1314,15 +1314,15 @@ int main(int argc, char* argv[]) {
     bool okCloud = true;
     {
         model::Document doc;
-        microcad::core::commands::UndoStack undo;
+        pongocad::core::commands::UndoStack undo;
         doc.addEntity(geo::Polyline::makeRectangle({20.0, 20.0}, {70.0, 45.0}));
         doc.addEntity(geo::Circle{{120.0, 32.0}, 16.0});
         doc.addEntity(geo::Ellipse{{120.0, 90.0}, {28.0, 0.0}, 0.55});
         doc.addEntity(geo::LineSegment{{10.0, 75.0}, {40.0, 75.0}});
-        doc.addEntity(geo::Arc{{40.0, 95.0}, 20.0, microcad::core::geometry::Angle::fromDegrees(-90.0),
-                               microcad::core::geometry::Angle::fromDegrees(90.0)});
+        doc.addEntity(geo::Arc{{40.0, 95.0}, 20.0, pongocad::core::geometry::Angle::fromDegrees(-90.0),
+                               pongocad::core::geometry::Angle::fromDegrees(90.0)});
         doc.addEntity(geo::LineSegment{{10.0, 115.0}, {66.0, 115.0}});
-        microcad::ui::CanvasWidget view;
+        pongocad::ui::CanvasWidget view;
         view.setDocumentAndUndoStack(&doc, &undo);
         view.resize(1000, 700);
         view.show();
@@ -1334,7 +1334,7 @@ int main(int argc, char* argv[]) {
                 view.submitToolInput(QString::fromUtf8(line));
             }
         };
-        using microcad::tools::ToolKind;
+        using pongocad::tools::ToolKind;
         view.startDrawTool(ToolKind::RevisionCloud);
         type({"10,10", "80,55"});
         view.startDrawTool(ToolKind::RevisionCloud);
@@ -1354,22 +1354,22 @@ int main(int argc, char* argv[]) {
     // The block manager and a block opened in the main window.
     bool okEditor = true;
     {
-        microcad::ui::BlockManagerDialog manager{
+        pongocad::ui::BlockManagerDialog manager{
             blockDoc,
             [&](const model::BlockPtr& block, const QSize& size) { return plan.blockPreview(block, size, 1.0); },
-            [](std::unique_ptr<microcad::core::commands::Command>) {}
+            [](std::unique_ptr<pongocad::core::commands::Command>) {}
         };
         manager.show();
         settle();
         okEditor = manager.grab().save(out.filePath(QStringLiteral("block_manager.png")));
 
-        const QString file = out.filePath(QStringLiteral("block_editor.mcad"));
-        okEditor = microcad::ui::saveDrawing(blockDoc, microcad::ui::toPath(file)).has_value() && okEditor;
-        microcad::ui::MainWindow window;
+        const QString file = out.filePath(QStringLiteral("block_editor.pongo"));
+        okEditor = pongocad::ui::saveDrawing(blockDoc, pongocad::ui::toPath(file)).has_value() && okEditor;
+        pongocad::ui::MainWindow window;
         window.resize(1280, 800);
         window.show();
         okEditor = window.openDrawingFile(file) && okEditor;
-        auto* canvas = window.findChild<microcad::ui::CanvasWidget*>();
+        auto* canvas = window.findChild<pongocad::ui::CanvasWidget*>();
         emit canvas->blockEditRequested(QString::fromStdString(blockDoc.blocks().front()->name));
         settle();
         okEditor = window.grab().save(out.filePath(QStringLiteral("block_editor.png"))) && okEditor;

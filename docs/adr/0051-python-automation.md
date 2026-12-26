@@ -5,7 +5,7 @@
 
 ## Context
 
-AutoCAD has AutoLISP. MicroCAD should get own commands and scripts: drawing from data, changing many objects at once, lists and
+AutoCAD has AutoLISP. PongoCAD should get own commands and scripts: drawing from data, changing many objects at once, lists and
 processing many files.
 
 | Language | For | Against |
@@ -19,7 +19,7 @@ processing many files.
 
 1. **Language: Python 3.11 or newer**, the one installed by the user. Including it in the program will be considered together with the
    installer.
-2. **A script runs in a separate process** and talks to MicroCAD with JSON messages. A looping script can be stopped, and its crash does
+2. **A script runs in a separate process** and talks to PongoCAD with JSON messages. A looping script can be stopped, and its crash does
    not take the drawing with it. There is also no need to link the Python library with the MinGW compiler or to watch over matching
    versions. The new API of KiCad works in a similar way. Measured between two processes of Python 3.14: start 51 ms, one call about
    0.04 ms, 100,000 lines in one batch about 0.1 s. This is only the time of exchanging messages.
@@ -27,7 +27,7 @@ processing many files.
    change.
 4. **A new module `automation`** above `core`, `io` and `tools`, without windows, so it can be tested without running the program. The
    window only provides it with questions about a point, a number and a selection of objects.
-5. **The Python module `microcad`** is thin, has type hints and English names, as in the code. The protocol has a version number.
+5. **The Python module `pongocad`** is thin, has type hints and English names, as in the code. The protocol has a version number.
 6. **Security.** A script can do as much as any program of the user. Therefore:
    - nothing starts by itself from the folder of a drawing or from inside a drawing file;
    - only the user's folder of scripts is loaded without asking;
@@ -45,14 +45,14 @@ processing many files.
 ## Example
 
 ```python
-import microcad as mc
+import pongocad as pc
 
-@mc.command("HOLES", title="Row of holes")
+@pc.command("HOLES", title="Row of holes")
 def holes(count: int = 5, spacing: float = 20.0, diameter: float = 8.0):
-    start = mc.ask_point("First hole")
-    layer = mc.layers.ensure("Holes", color="red")
+    start = pc.ask_point("First hole")
+    layer = pc.layers.ensure("Holes", color="red")
     for i in range(count):
-        mc.add_circle(start + (i * spacing, 0), diameter / 2, layer=layer)
+        pc.add_circle(start + (i * spacing, 0), diameter / 2, layer=layer)
     print(f"Inserted {count} holes")
 ```
 
@@ -76,13 +76,13 @@ Ready files to try (their texts are in Polish): [otwory.py](../skrypty/otwory.py
 ## Sheets and files
 
 - **One place of work at a time.** All functions work on the current drawing and its space. A `with` block changes it:
-  `with mc.open_drawing(path):`, `with layout:`, `with mc.model:`. An object of one drawing used in another is an error, because the same
+  `with pc.open_drawing(path):`, `with layout:`, `with pc.model:`. An object of one drawing used in another is an error, because the same
   number means another object there.
 - **The window opens, saves and plots files**, and the `automation` module gets ready functions from it (`ScriptFiles`). It still knows
   neither windows nor file formats itself.
 - **Drawings opened by a script are invisible** and do not get tabs. Changes stay in the file only after `save()`.
 - **UNDO does not cover files.** After an error or Esc the saved files stay, and the program tells how many there are.
-- **Protection against loss.** A script can neither save a file open in MicroCAD nor overwrite a DXF file some objects of which could not be read.
+- **Protection against loss.** A script can neither save a file open in PongoCAD nor overwrite a DXF file some objects of which could not be read.
 - Relative paths are counted from the folder of the open drawing.
 
 ## Effects
@@ -92,6 +92,6 @@ Ready files to try (their texts are in Polish): [otwory.py](../skrypty/otwory.py
 - Simple objects (lines, circles, arcs, polylines, points, ellipses, texts) are collected by the library and sent by 1000, or earlier when the
   script asks about something. 20,000 lines in a loop take about 0.45 s in a Debug build (2.4 s one by one). Python checks their values at once,
   so that an error points to the right line of the script.
-- Dimensions, blocks, tables and hatches go one by one, because only MicroCAD can check them.
+- Dimensions, blocks, tables and hatches go one by one, because only PongoCAD can check them.
 - Dimensions and hatches keep to objects like those added by hand, also when the script changes these objects later.
 - A script cannot add leaders, splines, regions and construction lines; it can read, transform and delete them.

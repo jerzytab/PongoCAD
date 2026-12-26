@@ -1,8 +1,8 @@
-#include <microcad/core/model/SelectionSet.hpp>
+#include <pongocad/core/model/SelectionSet.hpp>
 
 #include <algorithm>
 
-namespace microcad::core::model {
+namespace pongocad::core::model {
 
 bool SelectionSet::contains(EntityId id) const noexcept {
     return members_.contains(id.value);
@@ -81,4 +81,4 @@ void SelectionSet::rebuildMembers() {
     }
 }
 
-} // namespace microcad::core::model
+} // namespace pongocad::core::model

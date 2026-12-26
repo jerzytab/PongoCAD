@@ -1,4 +1,4 @@
-#include <microcad/ui/TransmitDialog.hpp>
+#include <pongocad/ui/TransmitDialog.hpp>
 
 #include "FontFiles.hpp"
 #include "Translated.hpp"
@@ -17,7 +17,7 @@
 #include <algorithm>
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 TransmitDialog::TransmitDialog(const TransmitDrawing& drawing, std::vector<TransmitFile> files, QWidget* parent)
     : QDialog{parent}, files_{std::move(files)} {
@@ -40,7 +40,7 @@ TransmitDialog::TransmitDialog(const TransmitDrawing& drawing, std::vector<Trans
     layout->addWidget(missing_);
     addFonts(drawing.document);
     const bool hasLayouts = !drawing.document.layouts().empty();
-    dxf_ = new QCheckBox{tl("Add a DXF copy, for people without MicroCAD"), this};
+    dxf_ = new QCheckBox{tl("Add a DXF copy, for people without PongoCAD"), this};
     dxf_->setObjectName(QStringLiteral("transmitDxf"));
     layout->addWidget(dxf_);
     pdf_ = new QCheckBox{hasLayouts ? tl("Add a PDF with all layouts") : tl("Add a PDF with all layouts (this drawing has none)"), this};
@@ -87,7 +87,7 @@ void TransmitDialog::addRows(const QString& drawingName) {
         }
         return tl("Linked file");
     };
-    new QTreeWidgetItem{list_, {drawingName + QStringLiteral(".mcad"), tl("This drawing")}};
+    new QTreeWidgetItem{list_, {drawingName + QStringLiteral(".pongo"), tl("This drawing")}};
     for (const auto& file : files_) {
         auto* row = new QTreeWidgetItem{list_, {
             file.name, kindOf(file.kind),
@@ -143,4 +143,4 @@ TransmitExtras TransmitDialog::extras() const {
     return {.dxf = dxf_->isChecked(), .pdf = pdf_->isChecked(), .fonts = fonts_->isChecked()};
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

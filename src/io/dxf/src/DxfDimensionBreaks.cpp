@@ -3,13 +3,13 @@
 #include "DxfObjects.hpp"
 #include "DxfRecords.hpp"
 
-#include <microcad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
 
 #include <algorithm>
 #include <map>
 #include <ranges>
 
-namespace microcad::io::dxf {
+namespace pongocad::io::dxf {
 
 namespace geo = core::geometry;
 
@@ -141,4 +141,4 @@ std::string withDimensionBreaks(std::string dxf) {
     return out.insert(seedAt, group(5, hex(next)));
 }
 
-} // namespace microcad::io::dxf
+} // namespace pongocad::io::dxf

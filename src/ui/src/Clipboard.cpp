@@ -1,7 +1,7 @@
 #include "Clipboard.hpp"
 
-#include <microcad/io/native/NativeSerializer.hpp>
-#include <microcad/ui/DocumentFile.hpp>
+#include <pongocad/io/native/NativeSerializer.hpp>
+#include <pongocad/ui/DocumentFile.hpp>
 
 #include <QByteArray>
 #include <QClipboard>
@@ -16,12 +16,12 @@
 #include <string_view>
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
-const QString kObjectsType = QStringLiteral("application/x-microcad-objects");
-const QString kBaseType = QStringLiteral("application/x-microcad-base");
+const QString kObjectsType = QStringLiteral("application/x-pongocad-objects");
+const QString kBaseType = QStringLiteral("application/x-pongocad-base");
 
 } // namespace
 
@@ -58,4 +58,4 @@ std::optional<ClipboardObjects> readClipboard() {
     return result;
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

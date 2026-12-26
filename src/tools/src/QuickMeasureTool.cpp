@@ -4,11 +4,11 @@
 
 #include "BuiltinTools.hpp"
 
-#include <microcad/core/geometry/Region.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/Block.hpp>
-#include <microcad/core/model/EditGeometry.hpp>
-#include <microcad/core/model/HatchBoundary.hpp>
+#include <pongocad/core/geometry/Region.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/Block.hpp>
+#include <pongocad/core/model/EditGeometry.hpp>
+#include <pongocad/core/model/HatchBoundary.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -22,7 +22,7 @@
 #include <variant>
 #include <vector>
 
-namespace microcad::tools::detail {
+namespace pongocad::tools::detail {
 
 namespace {
 
@@ -364,4 +364,4 @@ std::unique_ptr<Tool> makeQuickMeasureTool() {
     return std::make_unique<QuickMeasureTool>();
 }
 
-} // namespace microcad::tools::detail
+} // namespace pongocad::tools::detail

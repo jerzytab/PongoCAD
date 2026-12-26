@@ -29,7 +29,7 @@ to `Document`.
 7. A block cannot contain itself, and a definition that draws over a million objects or is
    nested deeper than 64 times is refused. This protects against files in which a few lines
    expand into billions of objects.
-8. `.mcad` has `schema_version` 8 (`blocks`, the object `insert`, the colour `byblock`).
+8. `.pongo` has `schema_version` 8 (`blocks`, the object `insert`, the colour `byblock`).
 9. **DXF:** we read and write BLOCK/INSERT. An array in an INSERT becomes separate inserts.
    Blocks `*D…` (pictures of dimensions) and sheets are skipped.
 

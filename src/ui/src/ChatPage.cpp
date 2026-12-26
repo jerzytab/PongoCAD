@@ -1,4 +1,4 @@
-#include <microcad/ui/Theme.hpp>
+#include <pongocad/ui/Theme.hpp>
 #include "ChatPage.hpp"
 
 #include "Translated.hpp"
@@ -19,7 +19,7 @@
 
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -293,4 +293,4 @@ void ChatPage::removeKey() {
     emit keyChanged();
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

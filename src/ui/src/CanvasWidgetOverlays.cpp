@@ -1,11 +1,11 @@
 // CanvasWidget overlays: viewport header, UCS icon, ViewCube, paper space,
 // crosshair and dynamic input.
 
-#include <microcad/ui/CadIcons.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/CadIcons.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
 
-#include <microcad/core/text/Language.hpp>
-#include <microcad/ui/Theme.hpp>
+#include <pongocad/core/text/Language.hpp>
+#include <pongocad/ui/Theme.hpp>
 
 #include "Translated.hpp"
 
@@ -29,7 +29,7 @@
 #include <string>
 #include <string_view>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -529,4 +529,4 @@ void CanvasWidget::drawDynamicInput(QPainter& painter) {
     painter.restore();
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

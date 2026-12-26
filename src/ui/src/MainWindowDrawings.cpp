@@ -3,14 +3,14 @@
 // The shown drawing lives in document_, undoStack_ and their neighbours, so
 // every tool and panel works on it. The others wait in drawings_.
 
-#include <microcad/ui/MainWindow.hpp>
-#include <microcad/ui/Theme.hpp>
+#include <pongocad/ui/MainWindow.hpp>
+#include <pongocad/ui/Theme.hpp>
 
-#include <microcad/tools/CommandCatalog.hpp>
-#include <microcad/ui/CadIcons.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
+#include <pongocad/tools/CommandCatalog.hpp>
+#include <pongocad/ui/CadIcons.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
 
-#include <microcad/ui/DrawingDraft.hpp>
+#include <pongocad/ui/DrawingDraft.hpp>
 #include "MainWindowShared.hpp"
 #include "ModelPanes.hpp"
 #include "Translated.hpp"
@@ -39,7 +39,7 @@
 #include <system_error>
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -497,7 +497,7 @@ bool MainWindow::closeDrawingsExcept(int docIndex) {
 
 void MainWindow::refreshCommandsNeedingDrawing() {
     const auto refresh = [this](auto* control) {
-        const auto command = control->property("mcadCommand");
+        const auto command = control->property("pongoCommand");
         if (command.isValid() && isCommandAvailable(command.toString())) {
             control->setEnabled(isCommandUsable(command.toString()));
         }
@@ -521,4 +521,4 @@ bool MainWindow::isCommandUsable(const QString& commandName) const {
                                || info->name == "QUIT");
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

@@ -1,4 +1,4 @@
-#include <microcad/ui/ProjectDialog.hpp>
+#include <pongocad/ui/ProjectDialog.hpp>
 
 #include "ColorCombo.hpp"
 #include "Translated.hpp"
@@ -14,7 +14,7 @@
 #include <QTabWidget>
 #include <QVBoxLayout>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -114,4 +114,4 @@ std::optional<DefaultCanvasColors> ProjectDialog::newDefaults() const {
     return DefaultCanvasColors{background_->color(), grid_->color(), defaults_.blockEditor};
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

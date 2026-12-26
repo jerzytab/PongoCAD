@@ -1,11 +1,11 @@
-#include <microcad/ui/CalculatorPanel.hpp>
-#include <microcad/ui/Theme.hpp>
+#include <pongocad/ui/CalculatorPanel.hpp>
+#include <pongocad/ui/Theme.hpp>
 
 #include "DockTitle.hpp"
 #include "DockPlace.hpp"
 #include "Translated.hpp"
 
-#include <microcad/ui/CadIcons.hpp>
+#include <pongocad/ui/CadIcons.hpp>
 
 #include <QComboBox>
 #include <QFormLayout>
@@ -24,7 +24,7 @@
 #include <array>
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace model = core::model;
 
@@ -450,4 +450,4 @@ bool CalculatorPanel::eventFilter(QObject* watched, QEvent* event) {
     return QDockWidget::eventFilter(watched, event);
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

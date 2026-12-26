@@ -1,4 +1,4 @@
-#include <microcad/ui/ImageStore.hpp>
+#include <pongocad/ui/ImageStore.hpp>
 
 #include "Translated.hpp"
 
@@ -11,7 +11,7 @@
 #include <iterator>
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 QString imageFilter() {
     return tl("Images (*.png *.jpg *.jpeg *.tif *.tiff *.bmp *.gif)");
@@ -193,4 +193,4 @@ void ImageStore::dropOld() {
     }
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

@@ -2,9 +2,9 @@
 
 #include "fake_host.hpp"
 
-#include <microcad/core/model/DrawOrder.hpp>
+#include <pongocad/core/model/DrawOrder.hpp>
 
-using namespace microcad::test;
+using namespace pongocad::test;
 using Ids = std::vector<model::EntityId>;
 
 namespace {

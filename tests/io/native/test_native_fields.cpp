@@ -1,9 +1,9 @@
-// Fields of texts and tables in .mcad and .dxf files.
+// Fields of texts and tables in .pongo and .dxf files.
 
-#include <microcad/core/geometry/Primitives.hpp>
-#include <microcad/core/model/Fields.hpp>
-#include <microcad/io/dxf/DxfFactory.hpp>
-#include <microcad/io/native/NativeSerializer.hpp>
+#include <pongocad/core/geometry/Primitives.hpp>
+#include <pongocad/core/model/Fields.hpp>
+#include <pongocad/io/dxf/DxfFactory.hpp>
+#include <pongocad/io/native/NativeSerializer.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -12,8 +12,8 @@
 
 namespace {
 
-namespace geo = microcad::core::geometry;
-namespace model = microcad::core::model;
+namespace geo = pongocad::core::geometry;
+namespace model = pongocad::core::model;
 using Kind = geo::TextFieldKind;
 
 geo::Text about(const geo::TextField& field) {
@@ -29,7 +29,7 @@ geo::Text about(const geo::TextField& field) {
 } // namespace
 
 TEST_CASE("Fields are kept in the file", "[field][native]") {
-    namespace native = microcad::io::native;
+    namespace native = pongocad::io::native;
     model::Document doc;
     const auto circle = doc.addEntity(geo::Circle{{}, 2500.0});
     const auto plain = native::serialize(doc);
@@ -63,14 +63,14 @@ TEST_CASE("Fields are kept in the file", "[field][native]") {
 }
 
 TEST_CASE("DXF gets the letters of fields", "[field][dxf]") {
-    namespace dxf = microcad::io::dxf;
+    namespace dxf = pongocad::io::dxf;
     model::Document doc;
     doc.addEntity(about(geo::TextField{Kind::Title}));
     auto table = geo::Table::make(2, 2, 30.0, 8.0);
     table.cell(0, 0) = "House";
     table.setField(0, 0, geo::TextField{Kind::Title});
     doc.addEntity(table);
-    const auto path = std::filesystem::temp_directory_path() / "microcad_test_fields.dxf";
+    const auto path = std::filesystem::temp_directory_path() / "pongocad_test_fields.dxf";
     REQUIRE(dxf::makeDxfWriter()->writeFile(doc, path).has_value());
     const auto back = dxf::makeDxfReader()->readFile(path);
     std::filesystem::remove(path);

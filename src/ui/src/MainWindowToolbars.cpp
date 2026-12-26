@@ -1,13 +1,13 @@
 // MainWindow: ribbon-style toolbars.
 
-#include <microcad/ui/MainWindow.hpp>
+#include <pongocad/ui/MainWindow.hpp>
 
-#include <microcad/ui/CadIcons.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/LayerCombo.hpp>
-#include <microcad/ui/CommandLineDock.hpp>
-#include <microcad/ui/Theme.hpp>
-#include <microcad/tools/CommandCatalog.hpp>
+#include <pongocad/ui/CadIcons.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/LayerCombo.hpp>
+#include <pongocad/ui/CommandLineDock.hpp>
+#include <pongocad/ui/Theme.hpp>
+#include <pongocad/tools/CommandCatalog.hpp>
 
 #include <QAction>
 #include <QActionGroup>
@@ -47,7 +47,7 @@
 #include "MainWindowShared.hpp"
 #include "Translated.hpp"
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 void MainWindow::setupTopToolbarsRow1() {
     // 1. Pasek "Standard"
@@ -201,7 +201,7 @@ void MainWindow::setupTopToolbarsRow1() {
     registerToolAction(
         standardToolbar_, static_cast<int>(CadIconId::HelpQuestion),
         tl("Help"),
-        tl("Shows MicroCAD help"),
+        tl("Shows PongoCAD help"),
         tl("Opens the user manual with a description of the tools and the command line."),
         QStringLiteral("HELP")
     );
@@ -727,4 +727,4 @@ void MainWindow::setupRightModifyToolbar() {
 }
 
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

@@ -9,7 +9,7 @@
 #include <string>
 #include <string_view>
 
-namespace microcad::io::dxf {
+namespace pongocad::io::dxf {
 
 struct PackedAttribute {
     enum class Kind {
@@ -34,4 +34,4 @@ struct PackedAttribute {
 /// The other way, for a file written by libdxfrw.
 [[nodiscard]] std::string textsAsAttributes(const std::string& dxf);
 
-} // namespace microcad::io::dxf
+} // namespace pongocad::io::dxf

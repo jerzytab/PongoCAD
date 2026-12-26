@@ -2,12 +2,12 @@
 
 #include "BuiltinTools.hpp"
 
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/core/geometry/RevisionCloud.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/EditGeometry.hpp>
-#include <microcad/core/model/HatchBoundary.hpp>
-#include <microcad/core/model/Measure.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/geometry/RevisionCloud.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/EditGeometry.hpp>
+#include <pongocad/core/model/HatchBoundary.hpp>
+#include <pongocad/core/model/Measure.hpp>
 
 #include <algorithm>
 #include <array>
@@ -16,7 +16,7 @@
 #include <utility>
 #include <vector>
 
-namespace microcad::tools::detail {
+namespace pongocad::tools::detail {
 
 namespace {
 
@@ -456,4 +456,4 @@ std::unique_ptr<Tool> makeRevisionCloudTool() {
     return std::make_unique<RevisionCloudTool>();
 }
 
-} // namespace microcad::tools::detail
+} // namespace pongocad::tools::detail

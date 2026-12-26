@@ -1,11 +1,11 @@
 // ZOOM, PAN, VIEW and the View menu.
 
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/io/native/NativeSerializer.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/DocumentFile.hpp>
-#include <microcad/ui/MainWindow.hpp>
-#include <microcad/ui/NamedViewsDialog.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/io/native/NativeSerializer.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/DocumentFile.hpp>
+#include <pongocad/ui/MainWindow.hpp>
+#include <pongocad/ui/NamedViewsDialog.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -24,9 +24,9 @@
 
 #include <cmath>
 
-namespace geo = microcad::core::geometry;
-namespace model = microcad::core::model;
-namespace ui = microcad::ui;
+namespace geo = pongocad::core::geometry;
+namespace model = pongocad::core::model;
+namespace ui = pongocad::ui;
 
 namespace {
 
@@ -40,8 +40,8 @@ struct Desk {
         document.addEntity(geo::LineSegment{{0, 0}, {1000, 0}});
         document.addEntity(geo::LineSegment{{500, 500}, {504, 502}});
         document.setLayouts({document.makeLayout()});
-        const auto path = folder.filePath(QStringLiteral("views.mcad"));
-        REQUIRE(microcad::io::native::saveFile(document, ui::toPath(path)));
+        const auto path = folder.filePath(QStringLiteral("views.pongo"));
+        REQUIRE(pongocad::io::native::saveFile(document, ui::toPath(path)));
         window.resize(1200, 800);
         window.show();
         REQUIRE(window.openDrawingFile(path));

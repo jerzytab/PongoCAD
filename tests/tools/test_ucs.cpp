@@ -2,18 +2,18 @@
 
 #include "fake_host.hpp"
 
-#include <microcad/core/commands/BlockCommands.hpp>
-#include <microcad/tools/EntityProperties.hpp>
-#include <microcad/core/geometry/Dimension.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/Ucs.hpp>
-#include <microcad/core/snap/SnapEngine.hpp>
-#include <microcad/core/snap/Tracking.hpp>
-#include <microcad/tools/ToolInput.hpp>
+#include <pongocad/core/commands/BlockCommands.hpp>
+#include <pongocad/tools/EntityProperties.hpp>
+#include <pongocad/core/geometry/Dimension.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/Ucs.hpp>
+#include <pongocad/core/snap/SnapEngine.hpp>
+#include <pongocad/core/snap/Tracking.hpp>
+#include <pongocad/tools/ToolInput.hpp>
 
 #include <cmath>
 
-using namespace microcad::test;
+using namespace pongocad::test;
 using geo::Vec2;
 
 namespace {
@@ -209,7 +209,7 @@ TEST_CASE("Sheets have only the world system", "[tools][ucs]") {
 }
 
 TEST_CASE("Tracking and the grid follow the UCS", "[tools][ucs][snap]") {
-    namespace snap = microcad::core::snap;
+    namespace snap = pongocad::core::snap;
     const std::vector<snap::TrackedPoint> points{{{0, 0}, {}}};
     snap::TrackingOptions options;
     options.axisDegrees = 45.0;
@@ -296,11 +296,11 @@ TEST_CASE("Texts, tables, leaders, hatches and blocks are upright in the UCS", "
     SECTION("a block made and inserted in one system looks the same") {
         const geo::LineSegment line{{10, 20}, geo::Vec2{10, 20} + geo::Vec2{100, 0}.rotated(geo::Angle::fromDegrees(30))};
         const auto id = host.doc.addEntity(line);
-        microcad::core::commands::BlockRequest request;
+        pongocad::core::commands::BlockRequest request;
         request.name = "Dom";
         request.base = {10, 20};
         request.objects = {id};
-        auto change = microcad::core::commands::makeBlockCommand(host.doc, request);
+        auto change = pongocad::core::commands::makeBlockCommand(host.doc, request);
         REQUIRE(change);
         host.execute(std::move(*change));
         const auto& inside = geometryOf<geo::LineSegment>(host.doc.findBlock("Dom")->entities[0]);

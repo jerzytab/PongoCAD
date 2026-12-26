@@ -1,12 +1,12 @@
-#include <microcad/core/commands/Signs.hpp>
+#include <pongocad/core/commands/Signs.hpp>
 
 #include "SignObjects.hpp"
 
-#include <microcad/core/geometry/Hatch.hpp>
-#include <microcad/core/geometry/PolylineOffset.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/Associations.hpp>
-#include <microcad/core/model/EditGeometry.hpp>
+#include <pongocad/core/geometry/Hatch.hpp>
+#include <pongocad/core/geometry/PolylineOffset.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/Associations.hpp>
+#include <pongocad/core/model/EditGeometry.hpp>
 
 #include <algorithm>
 #include <array>
@@ -15,7 +15,7 @@
 #include <utility>
 #include <vector>
 
-namespace microcad::core::commands {
+namespace pongocad::core::commands {
 
 namespace {
 
@@ -205,4 +205,4 @@ std::expected<model::Document, std::string> signAlong(
     return std::move(out);
 }
 
-} // namespace microcad::core::commands
+} // namespace pongocad::core::commands

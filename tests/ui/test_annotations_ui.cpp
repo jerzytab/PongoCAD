@@ -1,11 +1,11 @@
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/Annotations.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/DimensionStyleDialog.hpp>
-#include <microcad/ui/MainWindow.hpp>
-#include <microcad/ui/ObjectScaleDialog.hpp>
-#include <microcad/ui/Plot.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/Annotations.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/DimensionStyleDialog.hpp>
+#include <pongocad/ui/MainWindow.hpp>
+#include <pongocad/ui/ObjectScaleDialog.hpp>
+#include <pongocad/ui/Plot.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -17,10 +17,10 @@
 #include <QPainter>
 #include <QToolButton>
 
-namespace geo = microcad::core::geometry;
-namespace model = microcad::core::model;
-namespace commands = microcad::core::commands;
-using namespace microcad::ui;
+namespace geo = pongocad::core::geometry;
+namespace model = pongocad::core::model;
+namespace commands = pongocad::core::commands;
+using namespace pongocad::ui;
 
 namespace {
 

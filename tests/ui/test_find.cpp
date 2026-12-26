@@ -1,10 +1,10 @@
 // FIND: the window beside the drawing.
 
-#include <microcad/io/native/NativeSerializer.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/DocumentFile.hpp>
-#include <microcad/ui/FindDialog.hpp>
-#include <microcad/ui/MainWindow.hpp>
+#include <pongocad/io/native/NativeSerializer.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/DocumentFile.hpp>
+#include <pongocad/ui/FindDialog.hpp>
+#include <pongocad/ui/MainWindow.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -17,9 +17,9 @@
 
 #include <vector>
 
-namespace geo = microcad::core::geometry;
-namespace model = microcad::core::model;
-namespace ui = microcad::ui;
+namespace geo = pongocad::core::geometry;
+namespace model = pongocad::core::model;
+namespace ui = pongocad::ui;
 
 TEST_CASE("FIND shows places and replaces them", "[ui][find]") {
     QTemporaryDir folder;
@@ -34,8 +34,8 @@ TEST_CASE("FIND shows places and replaces them", "[ui][find]") {
     document.setCurrentSpace(sheet.id);
     document.addEntity(text);
     document.setCurrentSpace({});
-    const auto path = folder.filePath(QStringLiteral("find.mcad"));
-    REQUIRE(microcad::io::native::saveFile(document, ui::toPath(path)));
+    const auto path = folder.filePath(QStringLiteral("find.pongo"));
+    REQUIRE(pongocad::io::native::saveFile(document, ui::toPath(path)));
 
     ui::MainWindow window;
     window.resize(1200, 800);
@@ -92,8 +92,8 @@ TEST_CASE("FIND replaces only in the selected objects", "[ui][find]") {
         text.position = {1000.0 * i, 0};
         ids.push_back(document.addEntity(text));
     }
-    const auto path = folder.filePath(QStringLiteral("find.mcad"));
-    REQUIRE(microcad::io::native::saveFile(document, ui::toPath(path)));
+    const auto path = folder.filePath(QStringLiteral("find.pongo"));
+    REQUIRE(pongocad::io::native::saveFile(document, ui::toPath(path)));
     ui::MainWindow window;
     window.resize(1200, 800);
     window.show();
@@ -149,8 +149,8 @@ TEST_CASE("FIND replaces only in the selected objects", "[ui][find]") {
     CHECK(only->isEnabled());
     only->click();
     REQUIRE(window.openDrawingFile([&] {
-        const auto other = folder.filePath(QStringLiteral("other.mcad"));
-        REQUIRE(microcad::io::native::saveFile(document, ui::toPath(other)));
+        const auto other = folder.filePath(QStringLiteral("other.pongo"));
+        REQUIRE(pongocad::io::native::saveFile(document, ui::toPath(other)));
         return other;
     }()));
     canvas->grab();

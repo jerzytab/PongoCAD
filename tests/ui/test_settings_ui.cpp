@@ -1,10 +1,10 @@
 // OPTIONS: the tab with the settings, what it changes and what is remembered.
 
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/CommandLineDock.hpp>
-#include <microcad/ui/MainWindow.hpp>
-#include <microcad/ui/ObjectSnapDialog.hpp>
-#include <microcad/ui/SettingsPage.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/CommandLineDock.hpp>
+#include <pongocad/ui/MainWindow.hpp>
+#include <pongocad/ui/ObjectSnapDialog.hpp>
+#include <pongocad/ui/SettingsPage.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -33,7 +33,7 @@
 #include <QWheelEvent>
 #include <QMouseEvent>
 
-using namespace microcad;
+using namespace pongocad;
 
 namespace {
 
@@ -247,7 +247,7 @@ TEST_CASE("The language is chosen in the settings and used by the console", "[ui
         CHECK(desk.canvas->activeDrawTool() == ui::ActiveDrawTool::None);
         CHECK(dock->history().contains(QStringLiteral("Type TRIM.")));
         const auto actions = desk.window.findChildren<QAction*>(); // these know the names in the code
-        const auto line = std::ranges::find_if(actions, [](const auto* a) { return a->property("mcadCommand") == QStringLiteral("LINE"); });
+        const auto line = std::ranges::find_if(actions, [](const auto* a) { return a->property("pongoCommand") == QStringLiteral("LINE"); });
         REQUIRE((line != actions.end()));
         (*line)->trigger();
         CHECK(desk.canvas->activeDrawTool() == ui::ActiveDrawTool::Line);

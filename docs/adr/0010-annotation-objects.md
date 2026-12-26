@@ -23,7 +23,7 @@ fonts. Yet without the width of a text neither selection, zoom nor alignment wor
 5. **DXF**: one line → TEXT, many → MTEXT. On import the formatting of MTEXT is removed
    and the text is wrapped to the width of the column. The "Embedded Object" of
    AutoCAD 2018+ is cut out, because libdxfrw would overwrite the position with it.
-6. The `.mcad` format has `schema_version` 2. Version 1 still opens.
+6. The `.pongo` format has `schema_version` 2. Version 1 still opens.
 7. OSNAP: "Node" and "Insertion". A centre caught through the circumference now gives
    way to quadrants, intersections and ends on that circumference.
 

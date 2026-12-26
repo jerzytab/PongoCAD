@@ -1,18 +1,18 @@
 // MainWindow: fields in texts and tables.
 
-#include <microcad/ui/MainWindow.hpp>
+#include <pongocad/ui/MainWindow.hpp>
 
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/DocumentFile.hpp>
-#include <microcad/ui/FieldDialog.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/DocumentFile.hpp>
+#include <pongocad/ui/FieldDialog.hpp>
 
 #include <QDateTime>
 #include <QDir>
 
 #include "Translated.hpp"
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace geo = core::geometry;
 namespace model = core::model;
@@ -94,4 +94,4 @@ void MainWindow::fieldPickEnded(tools::ToolKind kind) {
     }, Qt::QueuedConnection);
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

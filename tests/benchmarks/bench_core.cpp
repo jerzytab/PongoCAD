@@ -1,17 +1,17 @@
 // Core performance benchmarks (PLAN.md target: 50k entities).
 // Not registered with CTest; run manually:
-//   microcad_benchmarks --benchmark-samples 20
+//   pongocad_benchmarks --benchmark-samples 20
 
 #include <catch2/benchmark/catch_benchmark.hpp>
 #include <catch2/catch_test_macros.hpp>
 
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/core/commands/Paste.hpp>
-#include <microcad/core/geometry/Angle.hpp>
-#include <microcad/core/geometry/Primitives.hpp>
-#include <microcad/core/geometry/Vec2.hpp>
-#include <microcad/core/model/Document.hpp>
-#include <microcad/core/snap/SnapEngine.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/commands/Paste.hpp>
+#include <pongocad/core/geometry/Angle.hpp>
+#include <pongocad/core/geometry/Primitives.hpp>
+#include <pongocad/core/geometry/Vec2.hpp>
+#include <pongocad/core/model/Document.hpp>
+#include <pongocad/core/snap/SnapEngine.hpp>
 
 #include <cstddef>
 #include <memory>
@@ -20,7 +20,7 @@
 
 namespace {
 
-using namespace microcad::core;
+using namespace pongocad::core;
 
 constexpr std::size_t kEntityCount = 50'000;
 constexpr double kWorldSize = 5'000.0;

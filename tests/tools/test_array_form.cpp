@@ -2,17 +2,17 @@
 
 #include "fake_host.hpp"
 
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/tools/ArrayForm.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/tools/ArrayForm.hpp>
 
 #include <catch2/catch_approx.hpp>
 
 #include <array>
 
-using namespace microcad::test;
+using namespace pongocad::test;
 using Catch::Approx;
-using microcad::tools::ArrayForm;
-using microcad::tools::ArrayPick;
+using pongocad::tools::ArrayForm;
+using pongocad::tools::ArrayPick;
 using enum ArrayForm::Method;
 
 TEST_CASE("Rows and columns of an array form", "[tools][array]") {
@@ -74,7 +74,7 @@ TEST_CASE("Values of an array form from the drawing", "[tools][array]") {
     ArrayForm form{.centre = {10.0, 10.0}};
     const auto take = [&](ArrayPick pick, geo::Vec2 a, geo::Vec2 b) {
         const std::array points{a, b};
-        takePoints(form, pick, std::span{points}.first(microcad::tools::pointsFor(pick)), {});
+        takePoints(form, pick, std::span{points}.first(pongocad::tools::pointsFor(pick)), {});
     };
     take(ArrayPick::Spacings, {0.0, 0.0}, {30.0, -20.0});
     CHECK(form.columnSpacing == Approx(30.0));

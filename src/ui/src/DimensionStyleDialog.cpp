@@ -1,4 +1,4 @@
-#include <microcad/ui/DimensionStyleDialog.hpp>
+#include <pongocad/ui/DimensionStyleDialog.hpp>
 
 #include "StyleBar.hpp"
 #include "Translated.hpp"
@@ -14,7 +14,7 @@
 #include <QSpinBox>
 #include <QVBoxLayout>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 using core::geometry::DimensionArrow;
 using core::geometry::DimensionStyle;
@@ -205,4 +205,4 @@ void DimensionStyleDialog::refreshBar() {
     bar_->setStyles(edit_.names(), static_cast<int>(edit_.table().current));
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

@@ -1,10 +1,10 @@
-#include <microcad/core/commands/Audit.hpp>
+#include <pongocad/core/commands/Audit.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
-namespace commands = microcad::core::commands;
-namespace geo = microcad::core::geometry;
-namespace model = microcad::core::model;
+namespace commands = pongocad::core::commands;
+namespace geo = pongocad::core::geometry;
+namespace model = pongocad::core::model;
 
 using Ids = std::vector<model::EntityId>;
 

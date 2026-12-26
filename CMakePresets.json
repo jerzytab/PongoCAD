@@ -11,8 +11,8 @@
       "hidden": true,
       "binaryDir": "${sourceDir}/build/${presetName}",
       "cacheVariables": {
-        "MICROCAD_BUILD_TESTS": "ON",
-        "MICROCAD_WARNINGS_AS_ERRORS": "ON"
+        "PONGOCAD_BUILD_TESTS": "ON",
+        "PONGOCAD_WARNINGS_AS_ERRORS": "ON"
       }
     },
     {
@@ -40,7 +40,7 @@
       "inherits": "release",
       "generator": "Ninja",
       "cacheVariables": {
-        "MICROCAD_BUILD_TESTS": "OFF"
+        "PONGOCAD_BUILD_TESTS": "OFF"
       }
     },
     {
@@ -49,7 +49,7 @@
       "description": "Debug build with AddressSanitizer and UndefinedBehaviorSanitizer",
       "inherits": "debug",
       "cacheVariables": {
-        "MICROCAD_ENABLE_SANITIZERS": "ON"
+        "PONGOCAD_ENABLE_SANITIZERS": "ON"
       }
     },
     {

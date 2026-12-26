@@ -1,4 +1,4 @@
-add_library(microcad_tools STATIC
+add_library(pongocad_tools STATIC
     src/CommandCatalog.cpp
     src/CommandHelp.cpp
     src/BuiltinTools.hpp
@@ -61,22 +61,22 @@ add_library(microcad_tools STATIC
     src/ToolInput.cpp
     src/UcsTool.cpp
 )
-add_library(MicroCAD::tools ALIAS microcad_tools)
+add_library(PongoCAD::tools ALIAS pongocad_tools)
 
-target_include_directories(microcad_tools
+target_include_directories(pongocad_tools
     PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
         $<INSTALL_INTERFACE:include>
 )
 
-target_link_libraries(microcad_tools
+target_link_libraries(pongocad_tools
     PUBLIC
-        MicroCAD::core_geometry
-        MicroCAD::core_model
-        MicroCAD::core_commands
-        MicroCAD::core_snap
-        MicroCAD::core_text
+        PongoCAD::core_geometry
+        PongoCAD::core_model
+        PongoCAD::core_commands
+        PongoCAD::core_snap
+        PongoCAD::core_text
     PRIVATE
-        microcad_warnings
-        microcad_sanitizers
+        pongocad_warnings
+        pongocad_sanitizers
 )

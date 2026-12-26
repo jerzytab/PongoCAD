@@ -1,11 +1,11 @@
-#include <microcad/core/geometry/Primitives.hpp>
-#include <microcad/core/geometry/WidePolyline.hpp>
+#include <pongocad/core/geometry/Primitives.hpp>
+#include <pongocad/core/geometry/WidePolyline.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <limits>
 
-namespace microcad::core::geometry {
+namespace pongocad::core::geometry {
 
 double LineSegment::length() const noexcept {
     return start.distanceTo(end);
@@ -328,4 +328,4 @@ Polyline Polyline::makeRegularPolygon(
     return poly;
 }
 
-} // namespace microcad::core::geometry
+} // namespace pongocad::core::geometry

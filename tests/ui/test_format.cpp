@@ -1,15 +1,15 @@
 // The windows of the Format menu.
 
-#include <microcad/core/geometry/Annotation.hpp>
-#include <microcad/io/native/NativeSerializer.hpp>
-#include <microcad/ui/CurrentColorDialog.hpp>
-#include <microcad/ui/DocumentFile.hpp>
-#include <microcad/ui/EntityPainter.hpp>
-#include <microcad/ui/LeaderStyleDialog.hpp>
-#include <microcad/ui/MainWindow.hpp>
-#include <microcad/ui/PointStyleDialog.hpp>
-#include <microcad/ui/RenameDialog.hpp>
-#include <microcad/ui/ScaleListDialog.hpp>
+#include <pongocad/core/geometry/Annotation.hpp>
+#include <pongocad/io/native/NativeSerializer.hpp>
+#include <pongocad/ui/CurrentColorDialog.hpp>
+#include <pongocad/ui/DocumentFile.hpp>
+#include <pongocad/ui/EntityPainter.hpp>
+#include <pongocad/ui/LeaderStyleDialog.hpp>
+#include <pongocad/ui/MainWindow.hpp>
+#include <pongocad/ui/PointStyleDialog.hpp>
+#include <pongocad/ui/RenameDialog.hpp>
+#include <pongocad/ui/ScaleListDialog.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -30,10 +30,10 @@
 #include <algorithm>
 #include <array>
 
-namespace geo = microcad::core::geometry;
-namespace model = microcad::core::model;
-namespace commands = microcad::core::commands;
-using namespace microcad::ui;
+namespace geo = pongocad::core::geometry;
+namespace model = pongocad::core::model;
+namespace commands = pongocad::core::commands;
+using namespace pongocad::ui;
 
 namespace {
 
@@ -69,8 +69,8 @@ bool isInk(const QImage& picture, int x, int y) {
 
 TEST_CASE("Nothing in the Format menu is greyed out", "[ui][format][menu]") {
     const QTemporaryDir folder;
-    const auto path = folder.filePath(QStringLiteral("format.mcad"));
-    REQUIRE(microcad::io::native::saveFile({}, toPath(path)));
+    const auto path = folder.filePath(QStringLiteral("format.pongo"));
+    REQUIRE(pongocad::io::native::saveFile({}, toPath(path)));
     MainWindow window;
     REQUIRE(window.openDrawingFile(path));
     const auto check = [](const QMenu* menu, const auto& self) -> void {

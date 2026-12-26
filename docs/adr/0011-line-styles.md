@@ -26,7 +26,7 @@ when saving.
 5. **The width on the screen** does not depend on the zoom: up to 0.25 mm one pixel, then
    4 pixels per millimetre. LWEIGHT toggles it; it is on by default
    (unlike in AutoCAD), so that a choice is visible at once.
-6. `.mcad` has `schema_version` 3. Older files are read with continuous lines.
+6. `.pongo` has `schema_version` 3. Older files are read with continuous lines.
 7. libdxfrw does not write the pattern scale of an object (group 48), so the adapter adds
    it to the finished file.
 

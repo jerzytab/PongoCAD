@@ -1,12 +1,12 @@
-#include <microcad/core/geometry/Leader.hpp>
+#include <pongocad/core/geometry/Leader.hpp>
 
-#include <microcad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
 
 #include <algorithm>
 #include <ranges>
 #include <utility>
 
-namespace microcad::core::geometry {
+namespace pongocad::core::geometry {
 
 namespace {
 
@@ -147,4 +147,4 @@ double Leader::distanceToPoint(const Vec2& point) const {
     return closestPoint(point).distanceTo(point);
 }
 
-} // namespace microcad::core::geometry
+} // namespace pongocad::core::geometry

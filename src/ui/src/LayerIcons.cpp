@@ -1,13 +1,13 @@
 #include "LayerIcons.hpp"
 
-#include <microcad/ui/Theme.hpp>
+#include <pongocad/ui/Theme.hpp>
 
 #include <QPainter>
 #include <QPainterPath>
 #include <QPixmap>
 #include <cmath>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -135,4 +135,4 @@ QIcon viewFreezeIcon(std::optional<bool> frozen) {
     return QIcon{Theme::icon(pix)};
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

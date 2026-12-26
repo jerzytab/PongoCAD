@@ -3,17 +3,17 @@
 
 #include "BuiltinTools.hpp"
 
-#include <microcad/core/snap/TouchingCircle.hpp>
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/core/commands/LineText.hpp>
-#include <microcad/core/commands/Paste.hpp>
-#include <microcad/core/commands/Signs.hpp>
-#include <microcad/core/commands/WidePipes.hpp>
-#include <microcad/core/geometry/Primitives.hpp>
-#include <microcad/core/geometry/Spline.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/geometry/WidePolyline.hpp>
-#include <microcad/core/model/EditGeometry.hpp>
+#include <pongocad/core/snap/TouchingCircle.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/commands/LineText.hpp>
+#include <pongocad/core/commands/Paste.hpp>
+#include <pongocad/core/commands/Signs.hpp>
+#include <pongocad/core/commands/WidePipes.hpp>
+#include <pongocad/core/geometry/Primitives.hpp>
+#include <pongocad/core/geometry/Spline.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/geometry/WidePolyline.hpp>
+#include <pongocad/core/model/EditGeometry.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -25,7 +25,7 @@
 #include <string>
 #include <utility>
 
-namespace microcad::tools::detail {
+namespace pongocad::tools::detail {
 
 namespace geo = core::geometry;
 
@@ -2036,4 +2036,4 @@ std::unique_ptr<Tool> makeDrawTool(ToolKind kind) {
     }
 }
 
-} // namespace microcad::tools::detail
+} // namespace pongocad::tools::detail

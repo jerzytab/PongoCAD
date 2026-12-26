@@ -1,8 +1,8 @@
 // Splines and ellipses in the editing commands.
 
-#include <microcad/core/geometry/Spline.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/EditGeometry.hpp>
+#include <pongocad/core/geometry/Spline.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/EditGeometry.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -11,8 +11,8 @@
 #include <variant>
 #include <vector>
 
-using namespace microcad::core::geometry;
-using namespace microcad::core::model;
+using namespace pongocad::core::geometry;
+using namespace pongocad::core::model;
 
 namespace {
 

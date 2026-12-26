@@ -1,11 +1,11 @@
 #include "fake_host.hpp"
 
-#include <microcad/core/geometry/Spline.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/tools/EntityProperties.hpp>
-#include <microcad/tools/ToolInput.hpp>
+#include <pongocad/core/geometry/Spline.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/tools/EntityProperties.hpp>
+#include <pongocad/tools/ToolInput.hpp>
 
-using namespace microcad::test;
+using namespace pongocad::test;
 
 namespace {
 
@@ -73,7 +73,7 @@ TEST_CASE("PRZETNIJ and properties of splines", "[tools][spline]") {
     FakeHost host;
     host.doc.addEntity(*geo::Spline::throughPoints(std::vector<geo::Vec2>{{0, 0}, {10, 10}, {20, -10}, {30, 0}}, false));
     host.doc.addEntity(geo::LineSegment{{12, -20}, {12, 20}});
-    const auto sheet = microcad::tools::describeSelection(host.doc, std::array{host.doc.entities()[0].id});
+    const auto sheet = pongocad::tools::describeSelection(host.doc, std::array{host.doc.entities()[0].id});
     CHECK(sheet.title == "Splajn");
     const double whole = geometryOf<geo::Spline>(host.doc.entities()[0]).length();
     auto tool = started(ToolKind::Trim, host);

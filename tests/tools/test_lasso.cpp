@@ -1,15 +1,15 @@
 // Selecting objects with a freely drawn outline.
 
-#include <microcad/core/model/Block.hpp>
-#include <microcad/core/model/Document.hpp>
-#include <microcad/core/model/Lasso.hpp>
+#include <pongocad/core/model/Block.hpp>
+#include <pongocad/core/model/Document.hpp>
+#include <pongocad/core/model/Lasso.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <vector>
 
-using namespace microcad::core;
-namespace geo = microcad::core::geometry;
+using namespace pongocad::core;
+namespace geo = pongocad::core::geometry;
 
 namespace {
 

@@ -2,7 +2,7 @@
 
 #include "RecentList.hpp"
 
-#include <microcad/ui/CadIcons.hpp>
+#include <pongocad/ui/CadIcons.hpp>
 
 #include <QDialog>
 #include <QString>
@@ -15,7 +15,7 @@ class QLineEdit;
 class QScrollArea;
 class QTimer;
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 /// The menu under the logo, as in AutoCAD: what can be done with files on the
 /// left, and beside it the options of the row under the cursor.
@@ -75,4 +75,4 @@ private:
     int pointedAt_{-1};
 };
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

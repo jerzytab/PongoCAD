@@ -1,5 +1,5 @@
-#include <microcad/core/geometry/Dashes.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/geometry/Dashes.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -7,7 +7,7 @@
 #include <array>
 #include <cstddef>
 
-using namespace microcad::core::geometry;
+using namespace pongocad::core::geometry;
 
 namespace {
 constexpr std::array kHidden{2.0, -1.0};

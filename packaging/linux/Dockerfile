@@ -1,4 +1,4 @@
-# Fedora with what MicroCAD is built from; used by make-release-fedora.cmd.
+# Fedora with what PongoCAD is built from; used by make-release-fedora.cmd.
 ARG FEDORA=latest
 FROM registry.fedoraproject.org/fedora:${FEDORA}
 COPY packaging/linux/fedora-packages.txt /tmp/

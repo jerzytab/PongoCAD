@@ -28,10 +28,10 @@ The program should work in Polish and in English. In AutoCAD the language is cho
 7. **Texts of windows** go through `tl()` and not `tr()` of Qt, because the same dictionary serves the console and the tools without Qt. They must not be kept in global constants,
    because these are made before the language is known. A test opens the windows in both languages and looks for texts of the other one.
 8. **Errors of files, packages and scripts** are translated where they arise (`core::text::shown()`, in modules with Qt `said()`), because later they already have names and numbers
-   put in. The Python library `microcad` gets the dictionary together with the task and asks it with `say()`.
+   put in. The Python library `pongocad` gets the dictionary together with the task and asks it with `say()`.
 9. **Documents and tests are in English.** Most tests run the Polish program, so the Polish commands and texts in them are data and stay.
 
 ## Consequences
 
-- Questions of scripts and descriptions of packages stay in the language of their author. Only the default questions of the `microcad` library and Yes and No are translated.
+- Questions of scripts and descriptions of packages stay in the language of their author. Only the default questions of the `pongocad` library and Yes and No are translated.
 - Words from the system and from Python (e.g. the reason of a failed save) are in their own language.

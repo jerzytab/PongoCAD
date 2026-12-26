@@ -1,10 +1,10 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/core/geometry/Primitives.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/geometry/Vec2.hpp>
-#include <microcad/core/model/Document.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/geometry/Primitives.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/geometry/Vec2.hpp>
+#include <pongocad/core/model/Document.hpp>
 
 #include <algorithm>
 #include <memory>
@@ -12,25 +12,25 @@
 
 namespace {
 
-using microcad::core::commands::AddEntitiesCommand;
-using microcad::core::commands::AddEntityCommand;
-using microcad::core::commands::CompositeCommand;
-using microcad::core::commands::ModifyEntitiesCommand;
-using microcad::core::commands::SetActiveColorCommand;
-using microcad::core::commands::SetActiveLayerCommand;
-using microcad::core::commands::RemoveEntitiesCommand;
-using microcad::core::commands::ReplaceEntitiesCommand;
-using microcad::core::commands::SetLayersCommand;
-using microcad::core::commands::UndoStack;
-using microcad::core::geometry::Circle;
-using microcad::core::geometry::isClose;
-using microcad::core::geometry::LineSegment;
-using microcad::core::geometry::Vec2;
-using microcad::core::model::ColorRgb;
-using microcad::core::model::Document;
-using microcad::core::model::EntityId;
-using microcad::core::model::Layer;
-using microcad::core::model::LayerId;
+using pongocad::core::commands::AddEntitiesCommand;
+using pongocad::core::commands::AddEntityCommand;
+using pongocad::core::commands::CompositeCommand;
+using pongocad::core::commands::ModifyEntitiesCommand;
+using pongocad::core::commands::SetActiveColorCommand;
+using pongocad::core::commands::SetActiveLayerCommand;
+using pongocad::core::commands::RemoveEntitiesCommand;
+using pongocad::core::commands::ReplaceEntitiesCommand;
+using pongocad::core::commands::SetLayersCommand;
+using pongocad::core::commands::UndoStack;
+using pongocad::core::geometry::Circle;
+using pongocad::core::geometry::isClose;
+using pongocad::core::geometry::LineSegment;
+using pongocad::core::geometry::Vec2;
+using pongocad::core::model::ColorRgb;
+using pongocad::core::model::Document;
+using pongocad::core::model::EntityId;
+using pongocad::core::model::Layer;
+using pongocad::core::model::LayerId;
 
 LineSegment lineAtY(double y) {
     return LineSegment{Vec2{0.0, y}, Vec2{10.0, y}};

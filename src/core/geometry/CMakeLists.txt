@@ -1,4 +1,4 @@
-add_library(microcad_core_geometry STATIC
+add_library(pongocad_core_geometry STATIC
     src/Annotation.cpp
     src/Vec2.cpp
     src/Primitives.cpp
@@ -24,17 +24,17 @@ add_library(microcad_core_geometry STATIC
     src/SplineOffset.cpp
     src/WidePolyline.cpp
 )
-add_library(MicroCAD::core_geometry ALIAS microcad_core_geometry)
+add_library(PongoCAD::core_geometry ALIAS pongocad_core_geometry)
 
-target_include_directories(microcad_core_geometry
+target_include_directories(pongocad_core_geometry
     PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
         $<INSTALL_INTERFACE:include>
 )
 
-target_link_libraries(microcad_core_geometry
+target_link_libraries(pongocad_core_geometry
     PRIVATE
-        MicroCAD::core_text
-        microcad_warnings
-        microcad_sanitizers
+        PongoCAD::core_text
+        pongocad_warnings
+        pongocad_sanitizers
 )

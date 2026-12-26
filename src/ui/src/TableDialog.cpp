@@ -1,11 +1,11 @@
-#include <microcad/ui/TableDialog.hpp>
+#include <pongocad/ui/TableDialog.hpp>
 
-#include <microcad/ui/FieldDialog.hpp>
-#include <microcad/ui/GlyphPainter.hpp>
+#include <pongocad/ui/FieldDialog.hpp>
+#include <pongocad/ui/GlyphPainter.hpp>
 
 #include "Translated.hpp"
 
-#include <microcad/core/geometry/TableFormula.hpp>
+#include <pongocad/core/geometry/TableFormula.hpp>
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -25,7 +25,7 @@
 #include <optional>
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -314,4 +314,4 @@ void TableDialog::reshape(
     fillGrid(row + rowStep, column + columnStep);
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

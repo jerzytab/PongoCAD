@@ -1,8 +1,8 @@
-#include <microcad/core/text/Language.hpp>
+#include <pongocad/core/text/Language.hpp>
 
 #include <array>
 
-namespace microcad::core::text {
+namespace pongocad::core::text {
 
 namespace {
 
@@ -110,7 +110,7 @@ constexpr auto kTranslations = std::to_array<Translation>({
     {"Viewports cannot be copied to the clipboard.", "Rzutni nie można skopiować do schowka."},
     {"The objects could not be put on the clipboard.", "Nie udało się zapisać obiektów w schowku."},
     {"Objects on the clipboard: {}", "Obiektów w schowku: {}"},
-    {"There are no MicroCAD objects on the clipboard.", "W schowku nie ma obiektów MicroCAD-a."},
+    {"There are no PongoCAD objects on the clipboard.", "W schowku nie ma obiektów PongoCAD-a."},
     {"Units converted: {} to {} (× {:.6g})", "Przeliczono jednostki: {} na {} (× {:.6g})"},
     {"Specify the insertion point:", "Określ punkt wstawienia:"},
     {"Objects pasted: {}", "Wklejono obiektów: {}"},
@@ -664,7 +664,7 @@ constexpr auto kTranslations = std::to_array<Translation>({
     {"** GRIP STRETCH ** Specify the new location [or Esc to cancel]:", "** ROZCIĄGNIJ UCHWYT ** Określ nowy punkt docelowy [lub Esc aby anulować]:"},
     {"Command: %1", "Polecenie: %1"},
     {"Type a command", "Wpisz polecenie"},
-    {"Objects not supported by MicroCAD yet were left out (%1): %2", "Pominięto obiekty nieobsługiwane jeszcze przez MicroCAD (%1): %2"},
+    {"Objects not supported by PongoCAD yet were left out (%1): %2", "Pominięto obiekty nieobsługiwane jeszcze przez PongoCAD (%1): %2"},
     {"There is no previous layer state.", "Nie ma wcześniejszego stanu warstw."},
     {"The previous layer state was restored.", "Przywrócono poprzedni stan warstw."},
     {"The current layer “%1” is off: new objects will not be visible.", "Bieżąca warstwa „%1” jest wyłączona: nowych obiektów nie będzie widać."},
@@ -726,8 +726,8 @@ constexpr auto kTranslations = std::to_array<Translation>({
     {"This drawing is already open: %1", "Ten rysunek jest już otwarty: %1"},
     {"Opened: %1 (%2 objects)", "Otwarto: %1 (%2 obiektów)"},
     {"Saved: %1", "Zapisano: %1"},
-    {"In a DXF file .mcad and .dxf underlays are saved as plain blocks, without a link to the files.", "W pliku DXF podkłady .mcad i .dxf są zapisane na stałe jako bloki, bez powiązania z plikami."},
-    {"A DXF file does not keep project properties such as the background color. An .mcad file does.", "Plik DXF nie zachowuje właściwości projektu, np. koloru tła. Zachowuje je plik .mcad."},
+    {"In a DXF file .pongo and .dxf underlays are saved as plain blocks, without a link to the files.", "W pliku DXF podkłady .pongo i .dxf są zapisane na stałe jako bloki, bez powiązania z plikami."},
+    {"A DXF file does not keep project properties such as the background color. A .pongo file does.", "Plik DXF nie zachowuje właściwości projektu, np. koloru tła. Zachowuje je plik .pongo."},
     {"Automatic copy saved.", "Automatyczna kopia zapisana."},
     {"Drawing restored from the automatic copy. Save it to keep it.", "Przywrócono rysunek z automatycznej kopii. Zapisz go, aby go zachować."},
     {"Canceled, nothing was attached.", "Przerwano, nic nie dołączono."},
@@ -820,7 +820,7 @@ constexpr auto kTranslations = std::to_array<Translation>({
     {"Language", "Język"},
     {"Menus, windows, commands and the console in the chosen language.", "Menu, okna, komendy i konsola w wybranym języku."},
     {"Command names and options are in the language of the program. The English ones always work after an underscore, e.g. the command _TRIM and the option _C.", "Nazwy i opcje komend są w języku programu. Angielskie działają zawsze po podkreślniku, np. komenda _TRIM i opcja _C."},
-    {"Close and start MicroCAD again to change the language.", "Zamknij i uruchom MicroCAD ponownie, aby zmienić język."},
+    {"Close and start PongoCAD again to change the language.", "Zamknij i uruchom PongoCAD ponownie, aby zmienić język."},
     {"“%1” is the English name of a command. Type %2 or _%1.", "„%1” to angielska nazwa polecenia. Wpisz %2 albo _%1."},
     {"“%1” is the Polish name of a command. Type %2.", "„%1” to polska nazwa polecenia. Wpisz %2."},
     {"Works while a block is edited: open one with BEDIT.", "Działa w trakcie edycji bloku: otwórz go poleceniem EDYTORBLOKU."},
@@ -1094,4 +1094,4 @@ std::span<const Translation> consoleTranslations() noexcept {
     return kTranslations;
 }
 
-} // namespace microcad::core::text
+} // namespace pongocad::core::text

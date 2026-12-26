@@ -3,11 +3,11 @@
 
 #include "BuiltinTools.hpp"
 
-#include <microcad/core/commands/Openings.hpp>
-#include <microcad/core/commands/Paste.hpp>
-#include <microcad/core/commands/Signs.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/Measure.hpp>
+#include <pongocad/core/commands/Openings.hpp>
+#include <pongocad/core/commands/Paste.hpp>
+#include <pongocad/core/commands/Signs.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/Measure.hpp>
 
 #include <format>
 #include <optional>
@@ -15,7 +15,7 @@
 #include <utility>
 #include <vector>
 
-namespace microcad::tools::detail {
+namespace pongocad::tools::detail {
 
 namespace {
 
@@ -155,4 +155,4 @@ std::unique_ptr<Tool> makeOpeningTool() {
     return std::make_unique<OpeningTool>();
 }
 
-} // namespace microcad::tools::detail
+} // namespace pongocad::tools::detail

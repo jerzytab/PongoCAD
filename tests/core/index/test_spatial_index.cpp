@@ -1,8 +1,8 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include <microcad/core/geometry/BoundingBox.hpp>
-#include <microcad/core/geometry/Vec2.hpp>
-#include <microcad/core/index/SpatialIndex.hpp>
+#include <pongocad/core/geometry/BoundingBox.hpp>
+#include <pongocad/core/geometry/Vec2.hpp>
+#include <pongocad/core/index/SpatialIndex.hpp>
 
 #include <algorithm>
 #include <limits>
@@ -13,9 +13,9 @@
 
 namespace {
 
-using microcad::core::geometry::BoundingBox;
-using microcad::core::geometry::Vec2;
-using microcad::core::index::SpatialIndex;
+using pongocad::core::geometry::BoundingBox;
+using pongocad::core::geometry::Vec2;
+using pongocad::core::index::SpatialIndex;
 using Keys = std::vector<SpatialIndex::Key>;
 
 BoundingBox box(double x0, double y0, double x1, double y1) {

@@ -2,15 +2,15 @@
 
 #include "fake_host.hpp"
 
-#include <microcad/core/commands/Images.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/Block.hpp>
-#include <microcad/core/model/DrawOrder.hpp>
-#include <microcad/tools/EntityProperties.hpp>
+#include <pongocad/core/commands/Images.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/Block.hpp>
+#include <pongocad/core/model/DrawOrder.hpp>
+#include <pongocad/tools/EntityProperties.hpp>
 
 #include <algorithm>
 
-using namespace microcad::test;
+using namespace pongocad::test;
 
 namespace {
 
@@ -33,7 +33,7 @@ const model::RasterImage& shown(const FakeHost& host) {
 }
 
 void attach(FakeHost& host, bool locked = false) {
-    host.execute(microcad::core::commands::attachImage(host.doc, scan(), locked));
+    host.execute(pongocad::core::commands::attachImage(host.doc, scan(), locked));
 }
 
 } // namespace
@@ -148,7 +148,7 @@ TEST_CASE("Another file keeps the width of the picture", "[images]") {
     part.geometry = scan();
     REQUIRE(host.doc.defineBlock(model::makeBlock("SKAN", {}, {part})));
     host.doc.addEntity(model::Insert{host.doc.findBlock("SKAN"), {}, 1.0, 1.0, {}});
-    namespace commands = microcad::core::commands;
+    namespace commands = pongocad::core::commands;
     const auto files = commands::imageFiles(host.doc);
     REQUIRE(files.size() == 1);
     CHECK(files.front().images == 1);

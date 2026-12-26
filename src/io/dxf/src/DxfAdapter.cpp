@@ -1,5 +1,5 @@
 // libdxfrw adapter. This is the only file that includes libdxfrw; the rest of
-// MicroCAD sees IDxfReader / IDxfWriter (see DxfFactory.hpp).
+// PongoCAD sees IDxfReader / IDxfWriter (see DxfFactory.hpp).
 
 #include "DxfAnnotations.hpp"
 #include "DxfDynamicBlocks.hpp"
@@ -22,31 +22,31 @@
 #include "DxfTables.hpp"
 #include "DxfUcs.hpp"
 
-#include <microcad/io/dxf/AciColors.hpp>
-#include <microcad/io/dxf/DxfFactory.hpp>
-#include <microcad/io/dxf/DxfText.hpp>
-#include <microcad/io/dxf/ReferencePath.hpp>
+#include <pongocad/io/dxf/AciColors.hpp>
+#include <pongocad/io/dxf/DxfFactory.hpp>
+#include <pongocad/io/dxf/DxfText.hpp>
+#include <pongocad/io/dxf/ReferencePath.hpp>
 
-#include <microcad/core/geometry/Dimension.hpp>
-#include <microcad/core/geometry/Ellipse.hpp>
-#include <microcad/core/geometry/Hatch.hpp>
-#include <microcad/core/geometry/Outline.hpp>
-#include <microcad/core/geometry/Leader.hpp>
-#include <microcad/core/geometry/Table.hpp>
-#include <microcad/core/geometry/Primitives.hpp>
-#include <microcad/core/geometry/Spline.hpp>
-#include <microcad/core/model/Associations.hpp>
-#include <microcad/core/model/DimensionBreaks.hpp>
-#include <microcad/core/model/Fields.hpp>
-#include <microcad/core/model/SlopeStrokes.hpp>
-#include <microcad/core/model/HatchBoundary.hpp>
-#include <microcad/core/model/ObjectOutline.hpp>
-#include <microcad/core/model/References.hpp>
-#include <microcad/core/geometry/Text.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/geometry/WidePolyline.hpp>
+#include <pongocad/core/geometry/Dimension.hpp>
+#include <pongocad/core/geometry/Ellipse.hpp>
+#include <pongocad/core/geometry/Hatch.hpp>
+#include <pongocad/core/geometry/Outline.hpp>
+#include <pongocad/core/geometry/Leader.hpp>
+#include <pongocad/core/geometry/Table.hpp>
+#include <pongocad/core/geometry/Primitives.hpp>
+#include <pongocad/core/geometry/Spline.hpp>
+#include <pongocad/core/model/Associations.hpp>
+#include <pongocad/core/model/DimensionBreaks.hpp>
+#include <pongocad/core/model/Fields.hpp>
+#include <pongocad/core/model/SlopeStrokes.hpp>
+#include <pongocad/core/model/HatchBoundary.hpp>
+#include <pongocad/core/model/ObjectOutline.hpp>
+#include <pongocad/core/model/References.hpp>
+#include <pongocad/core/geometry/Text.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/geometry/WidePolyline.hpp>
 
-#include <microcad/core/text/Language.hpp>
+#include <pongocad/core/text/Language.hpp>
 
 #include <drw_interface.h>
 #include <intern/drw_textcodec.h>
@@ -79,7 +79,7 @@
 #include <variant>
 #include <vector>
 
-namespace microcad::io::dxf {
+namespace pongocad::io::dxf {
 
 namespace {
 
@@ -96,7 +96,7 @@ std::filesystem::path scratchPath() {
     static std::atomic<unsigned> counter{0};
     const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
     return std::filesystem::temp_directory_path()
-        / ("microcad-dxf-" + std::to_string(stamp) + "-" + std::to_string(counter++) + ".dxf");
+        / ("pongocad-dxf-" + std::to_string(stamp) + "-" + std::to_string(counter++) + ".dxf");
 }
 
 /// Deletes the scratch file however the function using it returns.
@@ -268,7 +268,7 @@ bool isMarked(const DRW_Entity& e, std::string_view mark) {
     bool ours = false;
     for (const auto& item : e.extData) {
         if (item->type() == DRW_Variant::STRING) {
-            ours = item->code() == 1001 ? *item->content.s == kTableApplication : ours;
+            ours = item->code() == 1001 ? isOurApplication(*item->content.s) : ours;
             if (ours && item->code() == 1000 && *item->content.s == mark) {
                 return true;
             }
@@ -1171,7 +1171,7 @@ public:
         addDimension(*data, std::move(d));
     }
 
-    // Tables and objects MicroCAD has no use for yet.
+    // Tables and objects PongoCAD has no use for yet.
     void addViewport(const DRW_Viewport& data) override {
         const auto raw = viewportsSeen_ < raw_.viewports.size() ? raw_.viewports[viewportsSeen_] : RawViewport{};
         ++viewportsSeen_;
@@ -1596,7 +1596,7 @@ private:
             layers_[it->second] = std::move(layer);
             return layers_[it->second].id;
         }
-        // "0" always gets id 1, like in a new MicroCAD drawing.
+        // "0" always gets id 1, like in a new PongoCAD drawing.
         layer.id = model::LayerId{layer.name == "0" ? 1 : nextLayerId_++};
         layerIndex_.emplace(layer.name, layers_.size());
         layers_.push_back(std::move(layer));
@@ -4639,4 +4639,4 @@ std::unique_ptr<IDxfWriter> makeDxfWriter() {
     return std::make_unique<LibDxfrwWriter>();
 }
 
-} // namespace microcad::io::dxf
+} // namespace pongocad::io::dxf

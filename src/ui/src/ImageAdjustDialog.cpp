@@ -1,6 +1,6 @@
-#include <microcad/ui/ImageAdjustDialog.hpp>
+#include <pongocad/ui/ImageAdjustDialog.hpp>
 
-#include <microcad/ui/ImageStore.hpp>
+#include <pongocad/ui/ImageStore.hpp>
 
 #include "PictureLook.hpp"
 #include "Translated.hpp"
@@ -15,7 +15,7 @@
 #include <QSpinBox>
 #include <QVBoxLayout>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -106,4 +106,4 @@ Image ImageAdjustDialog::adjusted(Image image) const {
     return image;
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

@@ -1,6 +1,6 @@
-#include <microcad/core/geometry/RevisionCloud.hpp>
+#include <pongocad/core/geometry/RevisionCloud.hpp>
 
-#include <microcad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -8,7 +8,7 @@
 #include <numeric>
 #include <vector>
 
-namespace microcad::core::geometry {
+namespace pongocad::core::geometry {
 
 namespace {
 
@@ -129,4 +129,4 @@ Polyline makeRevisionCloud(const Polyline& outline, double arcLength, bool inwar
     return cloud;
 }
 
-} // namespace microcad::core::geometry
+} // namespace pongocad::core::geometry

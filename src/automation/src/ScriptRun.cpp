@@ -1,4 +1,4 @@
-#include <microcad/automation/ScriptRun.hpp>
+#include <pongocad/automation/ScriptRun.hpp>
 
 #include "Said.hpp"
 
@@ -13,7 +13,7 @@
 
 #include <utility>
 
-namespace microcad::automation {
+namespace pongocad::automation {
 
 namespace {
 
@@ -28,7 +28,7 @@ QByteArray contentOf(const QString& path) {
 std::optional<QString> engineFolder() {
     const QDir folder{QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + QStringLiteral("/python")};
     for (const QString& name :
-         {QStringLiteral("run_script.py"), QStringLiteral("microcad/__init__.py"), QStringLiteral("microcad/_engine.py")}) {
+         {QStringLiteral("run_script.py"), QStringLiteral("pongocad/__init__.py"), QStringLiteral("pongocad/_engine.py")}) {
         const auto content = contentOf(QStringLiteral(":/automation/") + name);
         const QString path = folder.filePath(name);
         if (contentOf(path) == content) {
@@ -57,7 +57,7 @@ QJsonObject engineTexts() {
     for (const auto& [english, polish] : core::text::messageTranslations()) {
         add(english, polish);
     }
-    for (const char* text : {"Yes", "No", "Save As", "Drawings (*.mcad *.dxf)"}) { // windows have them too
+    for (const char* text : {"Yes", "No", "Save As", "Drawings (*.pongo *.mcad *.dxf)"}) { // windows have them too
         add(text, core::text::polish(text).value_or(text));
     }
     return out;
@@ -146,7 +146,7 @@ void ScriptRun::start(
         }},
     };
     if (!startEngine(process_, python, job) && !std::exchange(ended_, true)) {
-        emit failed(said("The microcad library for Python could not be prepared."));
+        emit failed(said("The pongocad library for Python could not be prepared."));
     }
 }
 
@@ -246,7 +246,7 @@ ScriptDocument::Answer ScriptRun::saveDrawing(const QString& path) {
         return std::unexpected{said("Files cannot be saved here")};
     }
     if (!others_.empty() && others_.back().skipped > 0 && QFileInfo{path} == QFileInfo{others_.back().path}) {
-        return std::unexpected{said("%1: saving would remove from the file objects that MicroCAD did not read. Give another name.")
+        return std::unexpected{said("%1: saving would remove from the file objects that PongoCAD did not read. Give another name.")
                                    .arg(QFileInfo{path}.fileName())};
     }
     auto& target = others_.empty() ? document_ : *others_.back().document;
@@ -275,4 +275,4 @@ ScriptDocument::Answer ScriptRun::exportPdf(const QJsonObject& params) {
     return QJsonValue{};
 }
 
-} // namespace microcad::automation
+} // namespace pongocad::automation

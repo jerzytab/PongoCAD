@@ -1,11 +1,11 @@
 // UCS through DXF: the current one, the named ones and what dimensions keep of it.
 
-#include <microcad/core/geometry/Dimension.hpp>
-#include <microcad/core/geometry/Primitives.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/Document.hpp>
-#include <microcad/core/model/Ucs.hpp>
-#include <microcad/io/dxf/DxfFactory.hpp>
+#include <pongocad/core/geometry/Dimension.hpp>
+#include <pongocad/core/geometry/Primitives.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/Document.hpp>
+#include <pongocad/core/model/Ucs.hpp>
+#include <pongocad/io/dxf/DxfFactory.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -20,11 +20,11 @@
 
 namespace {
 
-namespace dxf = microcad::io::dxf;
-namespace geo = microcad::core::geometry;
-namespace model = microcad::core::model;
+namespace dxf = pongocad::io::dxf;
+namespace geo = pongocad::core::geometry;
+namespace model = pongocad::core::model;
 
-const std::filesystem::path kPath = std::filesystem::temp_directory_path() / "microcad_test_ucs.dxf";
+const std::filesystem::path kPath = std::filesystem::temp_directory_path() / "pongocad_test_ucs.dxf";
 
 bool same(const model::Ucs& a, const model::Ucs& b) {
     return geo::areClose(a.origin, b.origin, 1e-9) && geo::isClose(a.angle.degrees(), b.angle.degrees(), 1e-9);
@@ -251,7 +251,7 @@ TEST_CASE("Hyperlinks go through DXF", "[io][dxf][hyperlink]") {
     part.hyperlink = link("czesc.pdf", "", "");
     const auto block = model::makeBlock("ŚRUBA", {0, 0}, {part});
     add(geo::LineSegment{{0, 0}, {10, 0}}, link("https://example.com/%20a?b=1&c=%C5%82", "", ""));
-    add(geo::Polyline{{{{0, 0}, 0}, {{5, 5}, 0}}, false}, link("rysunki/Łazienka.mcad", "Widok 1", ""));
+    add(geo::Polyline{{{{0, 0}, 0}, {{5, 5}, 0}}, false}, link("rysunki/Łazienka.pongo", "Widok 1", ""));
     add(geo::Circle{{0, 0}, 3.0}, nullptr);
     geo::Text label;
     label.setContent("abc");

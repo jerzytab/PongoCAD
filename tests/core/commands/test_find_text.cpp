@@ -1,14 +1,14 @@
-#include <microcad/core/commands/BlockCommands.hpp>
-#include <microcad/core/commands/FindText.hpp>
+#include <pongocad/core/commands/BlockCommands.hpp>
+#include <pongocad/core/commands/FindText.hpp>
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
 
-namespace commands = microcad::core::commands;
-namespace geo = microcad::core::geometry;
-namespace model = microcad::core::model;
+namespace commands = pongocad::core::commands;
+namespace geo = pongocad::core::geometry;
+namespace model = pongocad::core::model;
 using commands::TextPlace;
 
 namespace {

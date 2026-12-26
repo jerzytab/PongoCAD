@@ -1,12 +1,12 @@
-#include <microcad/ui/CanvasColors.hpp>
+#include <pongocad/ui/CanvasColors.hpp>
 
-#include <microcad/ui/Theme.hpp>
+#include <pongocad/ui/Theme.hpp>
 
 #include <QPainter>
 #include <QPolygonF>
 #include <QSettings>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -118,4 +118,4 @@ QPixmap canvasSample(const CanvasColors& colors, const QSize& size, qreal device
     return pixmap;
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

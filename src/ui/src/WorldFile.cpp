@@ -1,4 +1,4 @@
-#include <microcad/ui/WorldFile.hpp>
+#include <pongocad/ui/WorldFile.hpp>
 
 #include "Translated.hpp"
 
@@ -14,7 +14,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -173,4 +173,4 @@ std::optional<PicturePlace> placeOfPicture(const QString& file, const QSize& pix
     return QFileInfo{file}.suffix().startsWith(QStringLiteral("tif"), Qt::CaseInsensitive) ? fromGeoTiff(file, pixels) : std::nullopt;
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

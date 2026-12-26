@@ -2,7 +2,7 @@
 
 #include "Translated.hpp"
 
-#include <microcad/ui/Theme.hpp>
+#include <pongocad/ui/Theme.hpp>
 
 #include <QAbstractButton>
 #include <QEvent>
@@ -21,7 +21,7 @@
 #include <array>
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -344,4 +344,4 @@ bool ApplicationMenu::eventFilter(QObject* watched, QEvent* event) {
     return QDialog::eventFilter(watched, event);
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

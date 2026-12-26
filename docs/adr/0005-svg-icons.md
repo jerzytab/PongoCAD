@@ -22,4 +22,4 @@ Icons extracted from the resources of AutoCAD are out of the question: they belo
 
 - The program depends on the Qt Svg module (CMake copies `Qt6Svg.dll`).
 - **Done:** the Draw and Modify toolbars and the OSNAP menu (51 icons). The other icons can move to SVG one by one, with no change in the code besides adding the name to `svgIconName()`.
-- **Tool:** `microcad_ui_snapshot <directory>` saves a sheet of icons, also magnified 4×, for review.
+- **Tool:** `pongocad_ui_snapshot <directory>` saves a sheet of icons, also magnified 4×, for review.

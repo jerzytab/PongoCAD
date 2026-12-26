@@ -3,7 +3,7 @@
 #include <QByteArray>
 #include <QString>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 struct FontFile {
     bool installed{false};
@@ -14,4 +14,4 @@ struct FontFile {
 /// Of the font that Windows shows for the family. Elsewhere only `installed` is known.
 [[nodiscard]] FontFile fontFile(const QString& family, bool bold, bool italic);
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

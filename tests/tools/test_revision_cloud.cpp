@@ -2,10 +2,10 @@
 
 #include "fake_host.hpp"
 
-#include <microcad/core/geometry/Ellipse.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/geometry/Ellipse.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
 
-using namespace microcad::test;
+using namespace pongocad::test;
 
 TEST_CASE("CHMURKA draws a rectangle of arcs", "[tools][cloud]") {
     FakeHost host;

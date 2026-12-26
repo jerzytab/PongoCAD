@@ -1,7 +1,7 @@
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/core/geometry/Text.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/Document.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/geometry/Text.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/Document.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -10,13 +10,13 @@
 #include <string>
 #include <variant>
 
-namespace geo = microcad::core::geometry;
-namespace commands = microcad::core::commands;
+namespace geo = pongocad::core::geometry;
+namespace commands = pongocad::core::commands;
 using geo::Angle;
 using geo::isClose;
 using geo::Text;
 using geo::TextStyle;
-using microcad::core::model::Document;
+using pongocad::core::model::Document;
 
 namespace {
 

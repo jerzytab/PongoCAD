@@ -1,7 +1,7 @@
 // CanvasWidget painting: constraints and the dimensions that set the shape.
 
-#include <microcad/core/model/BlockTies.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
+#include <pongocad/core/model/BlockTies.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
 
 #include "Translated.hpp"
 
@@ -18,7 +18,7 @@
 #include <utility>
 #include <vector>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -277,4 +277,4 @@ void CanvasWidget::drawMeasure(QPainter& painter, const model::BlockParameter& p
     );
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

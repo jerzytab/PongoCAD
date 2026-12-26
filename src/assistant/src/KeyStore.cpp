@@ -1,4 +1,4 @@
-#include <microcad/assistant/KeyStore.hpp>
+#include <pongocad/assistant/KeyStore.hpp>
 
 #include <QCoreApplication>
 
@@ -13,7 +13,7 @@
 
 #include <string>
 
-namespace microcad::assistant {
+namespace pongocad::assistant {
 
 bool MemoryKeyStore::write(const QString& provider, const QString& key) {
     keys_.insert(provider, key);
@@ -84,4 +84,4 @@ std::shared_ptr<KeyStore> systemKeyStore() { return std::make_shared<MemoryKeySt
 
 #endif
 
-} // namespace microcad::assistant
+} // namespace pongocad::assistant

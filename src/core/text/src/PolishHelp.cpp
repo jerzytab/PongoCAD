@@ -1,10 +1,10 @@
 // Polish texts of the help (CommandHelp.cpp).
 
-#include <microcad/core/text/Language.hpp>
+#include <pongocad/core/text/Language.hpp>
 
 #include <array>
 
-namespace microcad::core::text {
+namespace pongocad::core::text {
 
 namespace {
 
@@ -391,8 +391,8 @@ constexpr auto kTranslations = std::to_array<Translation>({
     {"Turns on or off the selection of whole groups.", "Włącza lub wyłącza zaznaczanie całych grup."},
     {"While it is off, a click selects one object of a group.", "Gdy jest wyłączone, kliknięcie zaznacza jeden obiekt grupy."},
     {"Writes a block or chosen objects to a drawing file of their own.", "Zapisuje blok albo wybrane obiekty jako osobny plik rysunku."},
-    {"Choose the block, or point at the objects.|For objects specify the base point, which becomes 0,0 of the file.|Choose the name and the kind of the file: .mcad or .dxf.",
-     "Wybierz blok albo wskaż obiekty.|Dla obiektów określ punkt bazowy, który w pliku będzie punktem 0,0.|Wybierz nazwę i rodzaj pliku: .mcad lub .dxf."},
+    {"Choose the block, or point at the objects.|For objects specify the base point, which becomes 0,0 of the file.|Choose the name and the kind of the file: .pongo or .dxf.",
+     "Wybierz blok albo wskaż obiekty.|Dla obiektów określ punkt bazowy, który w pliku będzie punktem 0,0.|Wybierz nazwę i rodzaj pliku: .pongo lub .dxf."},
     {"Select the block and start the command, or simply double-click the block.|Change the content.|{BSAVE} saves it, {BCLOSE} goes back to the drawing.",
      "Zaznacz blok i uruchom polecenie albo po prostu kliknij blok dwukrotnie.|Zmień zawartość.|{BSAVE} zapisuje, {BCLOSE} wraca do rysunku."},
     {"Saves the edited block. All its insertions change.",
@@ -405,7 +405,7 @@ constexpr auto kTranslations = std::to_array<Translation>({
      "Ustaw skalę mapy i jednostkę rysunku.|Wybierz symbol i wskaż jego miejsce na rysunku.|{MARKETPLACE} dodaje kolejne paczki."},
     {"Makes a package of the blocks of the open drawing, to share them or use them elsewhere.",
      "Tworzy paczkę z bloków otwartego rysunku, żeby je udostępnić albo użyć gdzie indziej."},
-    {"Fill in the name and the description.|Save the .mcpack file.", "Wypełnij nazwę i opis.|Zapisz plik .mcpack."},
+    {"Fill in the name and the description.|Save the .pongopack file.", "Wypełnij nazwę i opis.|Zapisz plik .pongopack."},
     {"Opens the window with packages of symbols and scripts to install.",
      "Otwiera okno z paczkami symboli i skryptów do zainstalowania."},
     {"Find a package and install it. A package from the disk can be added too.|Its symbols are in the panel {LIBRARY}.",
@@ -557,8 +557,8 @@ constexpr auto kTranslations = std::to_array<Translation>({
      "Uruchom polecenie albo kliknij + obok zakładek na dole.|Ustaw papier poleceniem {PAGESETUP} i dodaj widoki poleceniem {MVIEW}."},
     {"Adds a ready sheet from another drawing: its paper, frame, title block and viewports.",
      "Dodaje gotowy arkusz z innego rysunku: papier, ramkę, tabelkę i rzutnie."},
-    {"Select a .mcad or .dxf file.|If it has several layouts, select those to add.|The viewports show this drawing at the same scale. Layers, styles and blocks that are missing here come with the sheet.",
-     "Wybierz plik .mcad albo .dxf.|Jeśli ma kilka układów, zaznacz te, które chcesz dodać.|Rzutnie pokazują ten rysunek w tej samej skali. Warstwy, style i bloki, których tu nie ma, przychodzą razem z arkuszem."},
+    {"Select a .pongo or .dxf file.|If it has several layouts, select those to add.|The viewports show this drawing at the same scale. Layers, styles and blocks that are missing here come with the sheet.",
+     "Wybierz plik .pongo albo .dxf.|Jeśli ma kilka układów, zaznacz te, które chcesz dodać.|Rzutnie pokazują ten rysunek w tej samej skali. Warstwy, style i bloki, których tu nie ma, przychodzą razem z arkuszem."},
     {"Makes an object open a web page, a file or a place in a drawing.",
      "Sprawia, że obiekt otwiera stronę, plik albo miejsce w rysunku."},
     {"Select objects and start the command, or click one after starting it.|Type an address or choose a file. Leave it empty to go to a named view or a layout of this drawing.|Hold Ctrl and click the object to open the link; rest the mouse on it to see where it leads.",
@@ -696,14 +696,14 @@ constexpr auto kTranslations = std::to_array<Translation>({
     {"File and program", "Plik i program"},
     {"Starts a new drawing in another tab.", "Tworzy nowy rysunek w osobnej zakładce."},
     {"Start the command. The other drawings stay open.", "Uruchom polecenie. Pozostałe rysunki zostają otwarte."},
-    {"Opens a drawing: .mcad or .dxf.", "Otwiera rysunek: .mcad lub .dxf."},
+    {"Opens a drawing: .pongo or .dxf.", "Otwiera rysunek: .pongo lub .dxf."},
     {"Choose the file. It opens in another tab.", "Wybierz plik. Otworzy się w osobnej zakładce."},
     {"Saves the drawing.", "Zapisuje rysunek."},
     {"A new drawing asks for the name of the file.", "Nowy rysunek zapyta o nazwę pliku."},
     {"Saves the drawing under another name or as DXF, for other programs.",
      "Zapisuje rysunek pod inną nazwą albo jako DXF, dla innych programów."},
-    {"Choose the folder, the name and the format.|DXF does not keep everything. Keep your own copy in .mcad.",
-     "Wybierz folder, nazwę i format.|DXF nie przechowuje wszystkiego. Własną kopię trzymaj w .mcad."},
+    {"Choose the folder, the name and the format.|DXF does not keep everything. Keep your own copy in .pongo.",
+     "Wybierz folder, nazwę i format.|DXF nie przechowuje wszystkiego. Własną kopię trzymaj w .pongo."},
     {"Closes the drawing.", "Zamyka rysunek."},
     {"If there are changes, the program asks whether to save them.", "Gdy są zmiany, program zapyta, czy je zapisać."},
     {"Closes all drawings.", "Zamyka wszystkie rysunki."},
@@ -784,7 +784,7 @@ constexpr auto kTranslations = std::to_array<Translation>({
      "Lokalizacja chwyta końce, środki i przecięcia, dzięki czemu linie naprawdę się stykają. Włącza się ją na pasku stanu na dole."},
     {"The arrow beside the button, or {OSNAP} - chooses which points are caught|Tracking - hold the cursor on a point for a moment, then move away level or upright from it|END, MID, CEN... typed when a point is asked for - only such a point is taken, once; Shift and the right button show them all|{ORTHO} - lines go only along the axes",
      "Strzałka obok przycisku lub {OSNAP} - wybiera, które punkty chwytać|Śledzenie - przytrzymaj chwilę kursor na punkcie, a potem odsuń go poziomo lub pionowo|KON, SYM, CEN... wpisane, gdy polecenie pyta o punkt - jednorazowo łapany jest tylko taki punkt; wszystkie są pod Shift i prawym przyciskiem|{ORTHO} - linie idą tylko wzdłuż osi"},
-    {"Adds the objects of another drawing, .mcad or .dxf, to the current one.", "Dodaje obiekty z innego rysunku, .mcad albo .dxf, do bieżącego."},
+    {"Adds the objects of another drawing, .pongo or .dxf, to the current one.", "Dodaje obiekty z innego rysunku, .pongo albo .dxf, do bieżącego."},
     {"Choose the file. The objects come where they are in it, with their layers and blocks.", "Wybierz plik. Obiekty trafią w to samo miejsce co w nim, razem z warstwami i blokami."},
     {"Saves a copy of the drawing as DXF, for AutoCAD and other programs.", "Zapisuje kopię rysunku jako DXF, dla AutoCAD-a i innych programów."},
     {"Choose the folder and the name. You go on working in your own file.", "Wybierz folder i nazwę. Dalej pracujesz w swoim pliku."},
@@ -907,8 +907,8 @@ constexpr auto kTranslations = std::to_array<Translation>({
     {"Saves the drawing in another format: PDF or DXF.", "Zapisuje rysunek w innym formacie: PDF albo DXF."},
     {"Choose the format. {EXPORTPDF} and {EXPORTDXF} do it without asking.", "Wybierz format. {EXPORTPDF} i {EXPORTDXF} robią to bez pytania."},
     {"Restores drawings from the automatic copies left after a failure.", "Przywraca rysunki z automatycznych kopii, które zostały po awarii."},
-    {"MicroCAD offers it by itself at the next start. This command asks once more when the copies are still there.|Save a restored drawing to keep it.",
-     "MicroCAD sam to proponuje przy następnym uruchomieniu. To polecenie pyta jeszcze raz, gdy kopie nadal są.|Zapisz przywrócony rysunek, aby go zachować."},
+    {"PongoCAD offers it by itself at the next start. This command asks once more when the copies are still there.|Save a restored drawing to keep it.",
+     "PongoCAD sam to proponuje przy następnym uruchomieniu. To polecenie pyta jeszcze raz, gdy kopie nadal są.|Zapisz przywrócony rysunek, aby go zachować."},
     {"Joins crossing multilines, cuts gaps in them and changes their vertices.", "Łączy krzyżujące się multilinie, wycina w nich przerwy i zmienia ich wierzchołki."},
     {"Choose a picture in the window, then click the multilines.|In crosses and tees the first one gives way to the second. In a tee and a corner, click the part that is to stay.|A gap goes from the first click to the second, in one line or in all; Join Cut Lines closes it again.|Enter ends.", "Wybierz rysunek w oknie, a potem klikaj multilinie.|W skrzyżowaniach i połączeniach T pierwsza ustępuje drugiej. W połączeniu T i narożniku kliknij część, która ma zostać.|Przerwa biegnie od pierwszego kliknięcia do drugiego, w jednej linii albo we wszystkich; Scal przecięte linie zamyka ją z powrotem.|Enter kończy."},
 });
@@ -919,4 +919,4 @@ std::span<const Translation> helpTranslations() noexcept {
     return kTranslations;
 }
 
-} // namespace microcad::core::text
+} // namespace pongocad::core::text

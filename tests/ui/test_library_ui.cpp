@@ -1,14 +1,14 @@
 // The library panel, inserting from it, dropped packages and the PACKAGE dialog.
 
-#include <microcad/automation/PythonFinder.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/Block.hpp>
-#include <microcad/io/native/NativeSerializer.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/DocumentFile.hpp>
-#include <microcad/ui/LibraryPanel.hpp>
-#include <microcad/ui/MainWindow.hpp>
-#include <microcad/ui/MakePackageDialog.hpp>
+#include <pongocad/automation/PythonFinder.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/Block.hpp>
+#include <pongocad/io/native/NativeSerializer.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/DocumentFile.hpp>
+#include <pongocad/ui/LibraryPanel.hpp>
+#include <pongocad/ui/MainWindow.hpp>
+#include <pongocad/ui/MakePackageDialog.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -31,8 +31,8 @@
 
 #include <array>
 
-using namespace microcad;
-using microcad::tools::ToolKind;
+using namespace pongocad;
+using pongocad::tools::ToolKind;
 namespace geo = core::geometry;
 namespace model = core::model;
 namespace package = io::package;
@@ -83,7 +83,7 @@ struct Desk {
         QMetaObject::invokeMethod(&window, "onCommandSubmitted", Qt::DirectConnection, Q_ARG(QString, QString::fromUtf8(command)));
     }
     void add(const package::Package& added) {
-        const QString path = folder.filePath(QStringLiteral("paczka.mcpack"));
+        const QString path = folder.filePath(QStringLiteral("paczka.pongopack"));
         REQUIRE(package::saveFile(added, ui::toPath(path)));
         window.addPackages({path});
     }
@@ -95,7 +95,7 @@ struct Desk {
         }
         return count;
     }
-    [[nodiscard]] std::filesystem::path file() const { return ui::toPath(folder.filePath(QStringLiteral("rysunek.mcad"))); }
+    [[nodiscard]] std::filesystem::path file() const { return ui::toPath(folder.filePath(QStringLiteral("rysunek.pongo"))); }
     /// What the drawing holds, as saved.
     [[nodiscard]] model::Document saved() {
         run("ZAPISZ");
@@ -113,7 +113,7 @@ TEST_CASE("BIBLIOTEKA shows and hides the panel", "[ui][library]") {
     desk.run("BIB");
     CHECK_FALSE(desk.panel->isHidden());
     CHECK(desk.symbols->count() == 0);
-    CHECK(desk.panel->findChild<QLabel*>(QStringLiteral("libraryDetails"))->text().contains(QStringLiteral(".mcpack")));
+    CHECK(desk.panel->findChild<QLabel*>(QStringLiteral("libraryDetails"))->text().contains(QStringLiteral(".pongopack")));
 }
 
 TEST_CASE("Added package shows its symbols and the search narrows them", "[ui][library]") {
@@ -234,8 +234,8 @@ TEST_CASE("Dropped package asks about its script before anything runs", "[ui][li
     }
     Desk desk;
     auto made = sample();
-    made.scripts = {{"paczkowy.py", "import microcad as mc\n@mc.command('PACZKOWY')\ndef run():\n    mc.add_circle((0, 0), 5)\n"}};
-    const QString path = desk.folder.filePath(QStringLiteral("znaki.mcpack"));
+    made.scripts = {{"paczkowy.py", "import pongocad as pc\n@pc.command('PACZKOWY')\ndef run():\n    pc.add_circle((0, 0), 5)\n"}};
+    const QString path = desk.folder.filePath(QStringLiteral("znaki.pongopack"));
     REQUIRE(package::saveFile(made, ui::toPath(path)));
 
     QString reason;
@@ -275,7 +275,7 @@ TEST_CASE("Library goes away with the last drawing and comes back with the next"
 }
 
 TEST_CASE("Package of all point map signs can be read", "[ui][library]") {
-    const auto read = package::loadFile(ui::toPath(QStringLiteral(MICROCAD_PACKAGES "/bdot500-znaki-punktowe.mcpack")));
+    const auto read = package::loadFile(ui::toPath(QStringLiteral(PONGOCAD_PACKAGES "/bdot500-znaki-punktowe.pongopack")));
     REQUIRE(read);
     CHECK(read->mapSigns == package::MapSigns{});
     const auto symbols = package::symbolsOf(*read);

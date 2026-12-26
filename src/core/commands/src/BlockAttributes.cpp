@@ -1,14 +1,14 @@
-#include <microcad/core/commands/BlockAttributes.hpp>
+#include <pongocad/core/commands/BlockAttributes.hpp>
 
-#include <microcad/core/commands/BlockCommands.hpp>
-#include <microcad/core/model/Names.hpp>
-#include <microcad/core/text/Language.hpp>
+#include <pongocad/core/commands/BlockCommands.hpp>
+#include <pongocad/core/model/Names.hpp>
+#include <pongocad/core/text/Language.hpp>
 
 #include <algorithm>
 #include <ranges>
 #include <utility>
 
-namespace microcad::core::commands {
+namespace pongocad::core::commands {
 
 namespace {
 
@@ -213,4 +213,4 @@ ReplacedAttributes replaceAttributes(const model::Document& document, const Attr
     return out;
 }
 
-} // namespace microcad::core::commands
+} // namespace pongocad::core::commands

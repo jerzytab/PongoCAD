@@ -1,8 +1,8 @@
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/MainWindow.hpp>
-#include <microcad/ui/TextEditor.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/MainWindow.hpp>
+#include <pongocad/ui/TextEditor.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -19,17 +19,17 @@
 
 #include <utility>
 
-namespace geo = microcad::core::geometry;
+namespace geo = pongocad::core::geometry;
 using geo::isClose;
 using geo::Text;
-using microcad::core::model::Document;
-using microcad::ui::CanvasWidget;
+using pongocad::core::model::Document;
+using pongocad::ui::CanvasWidget;
 
 namespace {
 
 struct Desk {
     Document doc;
-    microcad::core::commands::UndoStack undo;
+    pongocad::core::commands::UndoStack undo;
     CanvasWidget canvas;
 
     Desk() {
@@ -76,10 +76,10 @@ struct Desk {
 
 TEST_CASE("WTEKST is typed on the drawing", "[ui][text][texteditor]") {
     Desk desk;
-    desk.canvas.startDrawTool(microcad::tools::ToolKind::TextMultiline);
+    desk.canvas.startDrawTool(pongocad::tools::ToolKind::TextMultiline);
     REQUIRE(desk.canvas.submitToolInput(QStringLiteral("0,0")));
     REQUIRE(desk.canvas.submitToolInput(QStringLiteral("80,-20")));
-    CHECK(desk.canvas.activeDrawTool() == microcad::tools::ToolKind::None);
+    CHECK(desk.canvas.activeDrawTool() == pongocad::tools::ToolKind::None);
 
     desk.edit().textCursor().insertText(QStringLiteral("Zażółć"), desk.edit().currentCharFormat());
     desk.press(Qt::Key_Return);
@@ -219,7 +219,7 @@ TEST_CASE("Emptied texts go away, attributes and locked ones do not open", "[ui]
     REQUIRE(desk.canvas.editText(id));
     desk.edit().selectAll();
     desk.press(Qt::Key_Delete);
-    desk.canvas.startDrawTool(microcad::tools::ToolKind::Line); // another command keeps the change
+    desk.canvas.startDrawTool(pongocad::tools::ToolKind::Line); // another command keeps the change
     CHECK(desk.canvas.textEditor() == nullptr);
     CHECK(desk.doc.entityCount() == 0);
     desk.canvas.cancelActiveTool();
@@ -247,7 +247,7 @@ TEST_CASE("Lines are broken only at spaces, as on the drawing", "[ui][text][text
 }
 
 TEST_CASE("In the window the keys go to the text, a command ends it", "[ui][text][texteditor]") {
-    microcad::ui::MainWindow window;
+    pongocad::ui::MainWindow window;
     QMetaObject::invokeMethod(&window, "onCommandSubmitted", Q_ARG(QString, QStringLiteral("NOWY")));
     auto* canvas = window.findChild<CanvasWidget*>();
     REQUIRE(canvas != nullptr);
@@ -262,7 +262,7 @@ TEST_CASE("In the window the keys go to the text, a command ends it", "[ui][text
     CHECK(canvas->textEditor()->text().content == "l e");
     emit canvas->dynamicCommandSubmitted(QStringLiteral("LINIA"));
     CHECK(canvas->textEditor() == nullptr);
-    CHECK(canvas->activeDrawTool() == microcad::tools::ToolKind::Line);
+    CHECK(canvas->activeDrawTool() == pongocad::tools::ToolKind::Line);
     canvas->cancelActiveTool();
     canvas->selectAll();
     REQUIRE(canvas->selectedEntityIds().size() == 1);

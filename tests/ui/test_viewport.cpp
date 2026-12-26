@@ -1,9 +1,9 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include <microcad/core/geometry/BoundingBox.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/geometry/Vec2.hpp>
-#include <microcad/ui/Viewport.hpp>
+#include <pongocad/core/geometry/BoundingBox.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/geometry/Vec2.hpp>
+#include <pongocad/ui/Viewport.hpp>
 
 #include <QRectF>
 
@@ -11,11 +11,11 @@
 
 namespace {
 
-using microcad::core::geometry::areClose;
-using microcad::core::geometry::BoundingBox;
-using microcad::core::geometry::isClose;
-using microcad::core::geometry::Vec2;
-using microcad::ui::Viewport;
+using pongocad::core::geometry::areClose;
+using pongocad::core::geometry::BoundingBox;
+using pongocad::core::geometry::isClose;
+using pongocad::core::geometry::Vec2;
+using pongocad::ui::Viewport;
 
 bool samePoint(const QPointF& a, const QPointF& b) {
     return isClose(a.x(), b.x(), 1e-6) && isClose(a.y(), b.y(), 1e-6);
@@ -146,7 +146,7 @@ TEST_CASE("Viewport revision changes with every view change", "[ui][viewport]") 
 
 TEST_CASE("Viewport turns by any angle and fits a box as it then lies", "[ui][viewport]") {
     auto vp = makeViewport();
-    const auto level = microcad::core::geometry::Angle::fromDegrees(30.0);
+    const auto level = pongocad::core::geometry::Angle::fromDegrees(30.0);
     const QPointF centre{400.0, 300.0};
     const auto before = vp.screenToWorld(centre);
     vp.turnTo(level);
@@ -161,6 +161,6 @@ TEST_CASE("Viewport turns by any angle and fits a box as it then lies", "[ui][vi
     for (const auto& corner : {Vec2{0.0, 0.0}, Vec2{1000.0, 0.0}, Vec2{0.0, 100.0}, Vec2{1000.0, 100.0}}) {
         CHECK(QRectF{0.0, 0.0, 800.0, 600.0}.contains(vp.worldToScreen(corner)));
     }
-    vp.turnTo(microcad::core::geometry::Angle::fromDegrees(90.0));
+    vp.turnTo(pongocad::core::geometry::Angle::fromDegrees(90.0));
     CHECK(areClose(vp.levelDirection(), Vec2{0.0, 1.0}, 0.0));
 }

@@ -20,7 +20,7 @@ which have one of their own.
 - Its frame is seen on the screen and never printed.
 - A click in it does not select what it hides.
 - In DXF it is a real `WIPEOUT`. libdxfrw knows none, so `DxfWipeouts` changes the records before reading and after
-  writing. Schema 55 of .mcad files adds `cover`, only when there is one.
+  writing. Schema 55 of .pongo files adds `cover`, only when there is one.
 
 ## Consequences
 

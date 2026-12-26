@@ -1,4 +1,4 @@
-# Architecture of MicroCAD
+# Architecture of PongoCAD
 
 ## Layers and the direction of dependencies
 
@@ -6,7 +6,7 @@
 app
  └─► ui (Qt 6 Widgets)
       ├─► tools (C++23)
-      ├─► io_package (.mcpack packages) ─► io_native (Qt 6 Core JSON, the .mcad format)
+      ├─► io_package (.pongopack packages) ─► io_native (Qt 6 Core JSON, the .pongo format)
       ├─► io_patterns (.lin, .pat and .shx files, no Qt)
       └─► io_dxf (libdxfrw adapter, ADR 0006)
            └─► core_snap / core_commands
@@ -23,7 +23,7 @@ None of the `core_*` modules nor `tools` depends on Qt, which keeps unit tests f
 
 1. **World units and screen pixels**:
    - The model keeps coordinates in world units (`double`, the `Y` axis points up).
-   - They are converted to screen coordinates (pixels, the `Y` axis points down) only in `ui::Viewport` (tests: `microcad_ui_tests`).
+   - They are converted to screen coordinates (pixels, the `Y` axis points down) only in `ui::Viewport` (tests: `pongocad_ui_tests`).
 2. **Changes of state through the `Command` pattern**:
    - A `Document` is modified only by objects that implement the `Command` interface (`execute()` / `undo()`), managed by `UndoStack`.
 3. **Comparing floating point numbers**:
@@ -31,7 +31,7 @@ None of the `core_*` modules nor `tools` depends on Qt, which keeps unit tests f
 4. **Spatial queries through `Document::queryEntities`**:
    - Snapping, hit tests and window selection take candidates from the index and only then test them exactly. A loop over `entities()` is reserved for operations on the whole drawing (e.g. Select All, drawing).
 5. **Performance**:
-   - `microcad_benchmarks` (built together with the tests, run by hand: `microcad_benchmarks "[!benchmark]"`) measures operations of the core on 50 thousand objects. Measure in a Release build.
+   - `pongocad_benchmarks` (built together with the tests, run by hand: `pongocad_benchmarks "[!benchmark]"`) measures operations of the core on 50 thousand objects. Measure in a Release build.
 6. **Drawing and editing tools in the `tools` module** (ADR 0003):
    - Every interactive command (LINE, MOVE, OFFSET, …) is a `tools::Tool` class. A tool is given points, numbers and keywords, and reaches the outside world through the `tools::ToolHost` interface (the document, the selection, `execute(Command)`, messages of the command line).
    - A tool returns its preview (rubber band, "ghosts" of objects, dimension labels) as data (`ToolPreview`), and `CanvasWidget` only draws it.
@@ -41,9 +41,9 @@ None of the `core_*` modules nor `tools` depends on Qt, which keeps unit tests f
    - The background, the grid, the objects and ordinary grips come from a cached pixmap. It is drawn again only when the revision of the document, of the selection or of the view changes, or the size. Everything that depends on the cursor is drawn every frame as an overlay.
    - Only objects from `Viewport::visibleWorldBounds()` are drawn. Objects use a cosmetic 1 px pen (the fast path of QPainter).
    - After panning the picture is moved and only its new edges are drawn. After a change of objects or of the selection only the part where they are is drawn (`Document::changedArea`, ADR 0123).
-   - `microcad_ui_benchmarks "[!benchmark]"` (a Release build with the GUI) measures the time of a frame with 50 thousand objects, and `"[window]"` the everyday work: opening, saving, drawing, selecting, moving, undo.
+   - `pongocad_ui_benchmarks "[!benchmark]"` (a Release build with the GUI) measures the time of a frame with 50 thousand objects, and `"[window]"` the everyday work: opening, saving, drawing, selecting, moving, undo.
 8. **Files** (ADR 0006):
-   - `.mcad` (compressed JSON, [ADR 0089](adr/0089-compressed-drawings.md)) saves a drawing without losses. DXF is for exchange with AutoCAD.
+   - `.pongo` (compressed JSON, [ADR 0089](adr/0089-compressed-drawings.md)) saves a drawing without losses. DXF is for exchange with AutoCAD.
    - The interface chooses the format by the extension with `ui::loadDrawing` / `ui::saveDrawing` (`DocumentFile.hpp`). The main window knows neither libdxfrw nor JSON.
    - A loaded document replaces the current one in `MainWindow::replaceDocument`: this clears the undo history, and the canvas forgets the selection and the active tool.
    - "Modified" means that the revision of the document differs from the one of the last save.

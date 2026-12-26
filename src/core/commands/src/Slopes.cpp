@@ -1,9 +1,9 @@
-#include <microcad/core/commands/Slopes.hpp>
+#include <pongocad/core/commands/Slopes.hpp>
 
 #include "SignObjects.hpp"
 
-#include <microcad/core/commands/Signs.hpp>
-#include <microcad/core/model/SlopeStrokes.hpp>
+#include <pongocad/core/commands/Signs.hpp>
+#include <pongocad/core/model/SlopeStrokes.hpp>
 
 #include <algorithm>
 #include <format>
@@ -12,7 +12,7 @@
 #include <variant>
 #include <vector>
 
-namespace microcad::core::commands {
+namespace pongocad::core::commands {
 
 namespace {
 
@@ -104,4 +104,4 @@ std::expected<model::Document, std::string> slopeBetween(
     return std::move(out.objects);
 }
 
-} // namespace microcad::core::commands
+} // namespace pongocad::core::commands

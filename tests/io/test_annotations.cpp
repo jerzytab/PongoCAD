@@ -1,11 +1,11 @@
 // Annotative objects in both formats.
 
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/Annotations.hpp>
-#include <microcad/core/model/Block.hpp>
-#include <microcad/core/model/Document.hpp>
-#include <microcad/io/dxf/DxfFactory.hpp>
-#include <microcad/io/native/NativeSerializer.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/Annotations.hpp>
+#include <pongocad/core/model/Block.hpp>
+#include <pongocad/core/model/Document.hpp>
+#include <pongocad/io/dxf/DxfFactory.hpp>
+#include <pongocad/io/native/NativeSerializer.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -13,9 +13,9 @@
 #include <fstream>
 #include <iterator>
 
-namespace geo = microcad::core::geometry;
-namespace model = microcad::core::model;
-namespace dxf = microcad::io::dxf;
+namespace geo = pongocad::core::geometry;
+namespace model = pongocad::core::model;
+namespace dxf = pongocad::io::dxf;
 
 namespace {
 
@@ -129,7 +129,7 @@ std::size_t countOf(const std::string& text, std::string_view part) {
 
 TEST_CASE("A drawing file keeps annotative objects", "[io][native][annotation]") {
     const auto doc = annotated();
-    const auto back = microcad::io::native::deserialize(microcad::io::native::serialize(doc));
+    const auto back = pongocad::io::native::deserialize(pongocad::io::native::serialize(doc));
     REQUIRE(back.has_value());
     requireSame(doc, *back);
     CHECK(back->annotation() == doc.annotation());
@@ -137,7 +137,7 @@ TEST_CASE("A drawing file keeps annotative objects", "[io][native][annotation]")
 
 TEST_CASE("DXF keeps annotative objects", "[io][dxf][annotation]") {
     const auto doc = annotated();
-    const auto path = std::filesystem::temp_directory_path() / "microcad_annotations.dxf";
+    const auto path = std::filesystem::temp_directory_path() / "pongocad_annotations.dxf";
     REQUIRE(dxf::makeDxfWriter()->writeFile(doc, path).has_value());
     const auto text = contentOf(path);
     const auto back = dxf::makeDxfReader()->readFile(path);
@@ -160,7 +160,7 @@ TEST_CASE("Ordinary inserts of an annotative block are not hidden by AutoCAD", "
     auto insert = std::get<model::Insert>(doc.entities().back().geometry);
     insert.annotation = {};
     doc.addEntity(insert);
-    const auto path = std::filesystem::temp_directory_path() / "microcad_mixed.dxf";
+    const auto path = std::filesystem::temp_directory_path() / "pongocad_mixed.dxf";
     REQUIRE(dxf::makeDxfWriter()->writeFile(doc, path).has_value());
     const auto back = dxf::makeDxfReader()->readFile(path);
     std::filesystem::remove(path);
@@ -171,7 +171,7 @@ TEST_CASE("Ordinary inserts of an annotative block are not hidden by AutoCAD", "
 TEST_CASE("A drawing without annotations has no scales in DXF", "[io][dxf][annotation]") {
     model::Document doc;
     doc.addEntity(geo::Circle{{0.0, 0.0}, 5.0});
-    const auto path = std::filesystem::temp_directory_path() / "microcad_plain.dxf";
+    const auto path = std::filesystem::temp_directory_path() / "pongocad_plain.dxf";
     REQUIRE(dxf::makeDxfWriter()->writeFile(doc, path).has_value());
     const auto text = contentOf(path);
     std::filesystem::remove(path);

@@ -5,9 +5,9 @@
 // and becomes the first after a click; the panes then change places, so that
 // both drawings stay where they were on the screen.
 
-#include <microcad/ui/MainWindow.hpp>
+#include <pongocad/ui/MainWindow.hpp>
 
-#include <microcad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
 
 #include "DrawingPane.hpp"
 #include "ModelPanes.hpp"
@@ -21,7 +21,7 @@
 #include <functional>
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -185,4 +185,4 @@ void MainWindow::showPaneTitles() {
     sideCanvas_->update();
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

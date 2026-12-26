@@ -1,11 +1,11 @@
-#include <microcad/core/model/Calculator.hpp>
+#include <pongocad/core/model/Calculator.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include <string>
 
-namespace model = microcad::core::model;
+namespace model = pongocad::core::model;
 
 namespace {
 

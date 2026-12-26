@@ -1,13 +1,13 @@
 // UNITS: the dialogs, and what the window shows afterwards.
 
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/tools/EntityProperties.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/HatchDialog.hpp>
-#include <microcad/ui/MainWindow.hpp>
-#include <microcad/ui/PropertiesPanel.hpp>
-#include <microcad/ui/UnitsDialog.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/tools/EntityProperties.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/HatchDialog.hpp>
+#include <pongocad/ui/MainWindow.hpp>
+#include <pongocad/ui/PropertiesPanel.hpp>
+#include <pongocad/ui/UnitsDialog.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -25,10 +25,10 @@
 
 namespace {
 
-namespace geo = microcad::core::geometry;
-namespace model = microcad::core::model;
-using microcad::ui::UnitsDialog;
-using microcad::ui::ZeroDirectionDialog;
+namespace geo = pongocad::core::geometry;
+namespace model = pongocad::core::model;
+using pongocad::ui::UnitsDialog;
+using pongocad::ui::ZeroDirectionDialog;
 
 const model::DrawingUnits kGeodetic{
     .angle = model::AngleFormat::Grads, .anglePrecision = 0, .clockwise = true, .zeroDirection = 90.0, .insertUnit = 6
@@ -111,15 +111,15 @@ TEST_CASE("The direction dialog", "[ui][units]") {
 
     units.zeroDirection = 33.123456789;
     CHECK(ZeroDirectionDialog{units}.direction() == 33.123456789); // untouched
-    CHECK(microcad::ui::directionName(units).endsWith(QStringLiteral("od wschodu")));
+    CHECK(pongocad::ui::directionName(units).endsWith(QStringLiteral("od wschodu")));
 }
 
 TEST_CASE("The palette and the hatch dialog use the units", "[ui][units][properties]") {
     model::Document doc;
     doc.setUnits(kGeodetic);
     const std::vector ids{doc.addEntity(geo::Text{{0, 0}, 2.5, {}, "A"})};
-    microcad::ui::PropertiesPanel panel;
-    panel.showSheet(doc, microcad::tools::describeSelection(doc, ids));
+    pongocad::ui::PropertiesPanel panel;
+    panel.showSheet(doc, pongocad::tools::describeSelection(doc, ids));
     double typed = -1.0;
     panel.setEditCallback([&](const std::string&, const auto& value) { typed = std::get<double>(value); });
     auto* angle = qobject_cast<QLineEdit*>(panel.editorFor("rotation"));
@@ -130,9 +130,9 @@ TEST_CASE("The palette and the hatch dialog use the units", "[ui][units][propert
     emit angle->editingFinished();
     CHECK(geo::isClose(typed, 45.0, 1e-9));
 
-    microcad::tools::ToolSettings settings;
+    pongocad::tools::ToolSettings settings;
     settings.hatchRotation = 0.0;
-    microcad::ui::HatchDialog dialog{settings, nullptr, doc.units()};
+    pongocad::ui::HatchDialog dialog{settings, nullptr, doc.units()};
     auto* rotation = dialog.findChild<QDoubleSpinBox*>(QStringLiteral("hatchRotation"));
     REQUIRE(rotation != nullptr);
     CHECK(rotation->text() == QStringLiteral("100g"));
@@ -143,7 +143,7 @@ TEST_CASE("The palette and the hatch dialog use the units", "[ui][units][propert
 }
 
 TEST_CASE("JEDN is a command of the window", "[ui][units]") {
-    const microcad::ui::MainWindow window;
+    const pongocad::ui::MainWindow window;
     for (const char* name : {"JEDN", "JED", "UNITS", "JEDNOSTKI"}) {
         CHECK(window.isCommandAvailable(QString::fromLatin1(name)));
     }
@@ -151,27 +151,27 @@ TEST_CASE("JEDN is a command of the window", "[ui][units]") {
 
 TEST_CASE("The canvas tells when a direction was picked or given up", "[ui][units]") {
     model::Document doc;
-    microcad::core::commands::UndoStack undo;
-    microcad::ui::CanvasWidget canvas;
+    pongocad::core::commands::UndoStack undo;
+    pongocad::ui::CanvasWidget canvas;
     canvas.setDocumentAndUndoStack(&doc, &undo);
     canvas.resize(400, 300);
     int ended = 0;
-    QObject::connect(&canvas, &microcad::ui::CanvasWidget::toolEnded, &canvas, [&](microcad::tools::ToolKind kind) {
-        ended += kind == microcad::tools::ToolKind::PickDirection ? 1 : 0;
+    QObject::connect(&canvas, &pongocad::ui::CanvasWidget::toolEnded, &canvas, [&](pongocad::tools::ToolKind kind) {
+        ended += kind == pongocad::tools::ToolKind::PickDirection ? 1 : 0;
     });
-    canvas.startDrawTool(microcad::tools::ToolKind::PickDirection);
+    canvas.startDrawTool(pongocad::tools::ToolKind::PickDirection);
     REQUIRE(canvas.submitToolInput(QStringLiteral("0,0")));
     REQUIRE(canvas.submitToolInput(QStringLiteral("0,5")));
     CHECK(ended == 1);
     CHECK(geo::isClose(canvas.toolSettings().pickedDirection.value(), 0.5 * geo::kPi, 1e-12));
-    canvas.startDrawTool(microcad::tools::ToolKind::PickDirection);
+    canvas.startDrawTool(pongocad::tools::ToolKind::PickDirection);
     canvas.cancelActiveTool();
     CHECK(ended == 2);
     CHECK_FALSE(canvas.toolSettings().pickedDirection.has_value());
 }
 
 TEST_CASE("Measuring commands and their menu items", "[ui][inquiry]") {
-    const microcad::ui::MainWindow window;
+    const pongocad::ui::MainWindow window;
     for (const char* name : {"ZMIERZGEOM", "ZMG", "MEA", "ODLEG", "ODLEGŁOŚĆ", "DI", "POLE", "AREA", "ZMIERZPROMIEŃ", "ZMIERZKĄT", "ID", "LISTA", "LI",
                              "PODZIEL", "DIV", "ZMIERZ", "ME", "WSTAWPOLE"}) {
         INFO(name);
@@ -181,22 +181,22 @@ TEST_CASE("Measuring commands and their menu items", "[ui][inquiry]") {
 
 TEST_CASE("Measuring with typed answers on the canvas", "[ui][inquiry]") {
     model::Document doc;
-    microcad::core::commands::UndoStack undo;
-    microcad::ui::CanvasWidget canvas;
+    pongocad::core::commands::UndoStack undo;
+    pongocad::ui::CanvasWidget canvas;
     canvas.setDocumentAndUndoStack(&doc, &undo);
     canvas.resize(400, 300);
     QStringList lines;
-    QObject::connect(&canvas, &microcad::ui::CanvasWidget::consoleMessageRequested, &canvas, [&](const QString& line) {
+    QObject::connect(&canvas, &pongocad::ui::CanvasWidget::consoleMessageRequested, &canvas, [&](const QString& line) {
         lines << line;
     });
-    canvas.startDrawTool(microcad::tools::ToolKind::Distance);
+    canvas.startDrawTool(pongocad::tools::ToolKind::Distance);
     REQUIRE(canvas.submitToolInput(QStringLiteral("0,0")));
     REQUIRE(canvas.submitToolInput(QStringLiteral("w")));
     REQUIRE(canvas.submitToolInput(QStringLiteral("@10,0")));
     REQUIRE(canvas.submitToolInput(QStringLiteral("@0,5")));
     canvas.finishActiveTool();
     CHECK(lines.contains(QStringLiteral("Odległość = 15.0000")));
-    canvas.startDrawTool(microcad::tools::ToolKind::Area);
+    canvas.startDrawTool(pongocad::tools::ToolKind::Area);
     for (const char* corner : {"0,0", "4,0", "4,4"}) {
         REQUIRE(canvas.submitToolInput(QString::fromLatin1(corner)));
     }
@@ -206,15 +206,15 @@ TEST_CASE("Measuring with typed answers on the canvas", "[ui][inquiry]") {
 }
 
 TEST_CASE("LISTA opens a window with what it found", "[ui][inquiry]") {
-    microcad::ui::MainWindow window;
+    pongocad::ui::MainWindow window;
     QMetaObject::invokeMethod(&window, "onCommandSubmitted", Q_ARG(QString, QStringLiteral("NOWY")));
-    auto* canvas = window.findChild<microcad::ui::CanvasWidget*>();
+    auto* canvas = window.findChild<pongocad::ui::CanvasWidget*>();
     REQUIRE(canvas != nullptr);
-    canvas->startDrawTool(microcad::tools::ToolKind::Circle);
+    canvas->startDrawTool(pongocad::tools::ToolKind::Circle);
     REQUIRE(canvas->submitToolInput(QStringLiteral("0,0")));
     REQUIRE(canvas->submitToolInput(QStringLiteral("10")));
     canvas->selectAll();
-    canvas->startDrawTool(microcad::tools::ToolKind::List);
+    canvas->startDrawTool(pongocad::tools::ToolKind::List);
     const auto* listing = window.findChild<QDialog*>(QStringLiteral("listing"));
     REQUIRE(listing != nullptr);
     const auto text = listing->findChild<QPlainTextEdit*>()->toPlainText();

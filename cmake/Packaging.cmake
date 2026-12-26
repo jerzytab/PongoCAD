@@ -1,24 +1,24 @@
 # Packages: an installer, a .zip to unpack and run, and the source code that
 # the GPL asks for. All of them are made by make-release.cmd. See ADR 0018 and 0128.
 
-set(_component MicroCAD)
+set(_component PongoCAD)
 
 if(UNIX AND NOT APPLE)
     # Where Linux looks for programs, their icons and the files they open.
-    set_target_properties(microcad_app PROPERTIES OUTPUT_NAME microcad)
-    install(TARGETS microcad_app RUNTIME DESTINATION bin COMPONENT ${_component})
-    install(FILES LICENSE DESTINATION share/licenses/microcad COMPONENT ${_component})
-    install(DIRECTORY licenses/ DESTINATION share/licenses/microcad COMPONENT ${_component})
-    install(FILES README.md DESTINATION share/doc/microcad COMPONENT ${_component})
-    install(FILES packaging/linux/microcad.desktop DESTINATION share/applications COMPONENT ${_component})
-    install(FILES packaging/linux/microcad.xml DESTINATION share/mime/packages COMPONENT ${_component})
+    set_target_properties(pongocad_app PROPERTIES OUTPUT_NAME pongocad)
+    install(TARGETS pongocad_app RUNTIME DESTINATION bin COMPONENT ${_component})
+    install(FILES LICENSE DESTINATION share/licenses/pongocad COMPONENT ${_component})
+    install(DIRECTORY licenses/ DESTINATION share/licenses/pongocad COMPONENT ${_component})
+    install(FILES README.md DESTINATION share/doc/pongocad COMPONENT ${_component})
+    install(FILES packaging/linux/pongocad.desktop DESTINATION share/applications COMPONENT ${_component})
+    install(FILES packaging/linux/pongocad.xml DESTINATION share/mime/packages COMPONENT ${_component})
     foreach(_side 16 24 48 256)
-        install(FILES src/ui/icons/logo/microcad_${_side}.png
-            DESTINATION share/icons/hicolor/${_side}x${_side}/apps RENAME microcad.png COMPONENT ${_component}
+        install(FILES src/ui/icons/logo/pongocad_${_side}.png
+            DESTINATION share/icons/hicolor/${_side}x${_side}/apps RENAME pongocad.png COMPONENT ${_component}
         )
     endforeach()
 else()
-    install(TARGETS microcad_app
+    install(TARGETS pongocad_app
         RUNTIME DESTINATION . COMPONENT ${_component}
         BUNDLE DESTINATION . COMPONENT ${_component}
     )
@@ -29,11 +29,11 @@ endif()
 if(WIN32)
     # Everything next to the program, so there is one obvious file to run.
     qt_generate_deploy_script(
-        TARGET microcad_app
+        TARGET pongocad_app
         OUTPUT_SCRIPT _deploy_script
         CONTENT "
 qt_deploy_runtime_dependencies(
-    EXECUTABLE MicroCAD.exe
+    EXECUTABLE PongoCAD.exe
     BIN_DIR .
     LIB_DIR .
     PLUGINS_DIR .
@@ -55,7 +55,7 @@ qt_deploy_runtime_dependencies(
         )
         # Data for debuggers, a third of the size of everything.
         install(CODE "
-            foreach(_file MicroCAD.exe libgcc_s_seh-1.dll libstdc++-6.dll libwinpthread-1.dll)
+            foreach(_file PongoCAD.exe libgcc_s_seh-1.dll libstdc++-6.dll libwinpthread-1.dll)
                 execute_process(
                     COMMAND \"${CMAKE_STRIP}\" --strip-unneeded \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/\${_file}\"
                     COMMAND_ERROR_IS_FATAL ANY
@@ -65,18 +65,18 @@ qt_deploy_runtime_dependencies(
     endif()
 endif()
 
-set(CPACK_PACKAGE_NAME MicroCAD)
-set(CPACK_PACKAGE_VENDOR MicroCAD)
+set(CPACK_PACKAGE_NAME PongoCAD)
+set(CPACK_PACKAGE_VENDOR PongoCAD)
 set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
 set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "A 2D CAD program")
-set(CPACK_PACKAGE_HOMEPAGE_URL "https://gitea.jerzytab.pl/jerzytab/MicroCAD")
+set(CPACK_PACKAGE_HOMEPAGE_URL "https://gitea.jerzytab.pl/jerzytab/PongoCAD")
 set(CPACK_PACKAGE_DIRECTORY "${PROJECT_BINARY_DIR}/packages")
 set(CPACK_PACKAGE_CHECKSUM SHA256)
 set(CPACK_VERBATIM_VARIABLES ON)
 # Only the program: not the libraries and headers of Catch2.
-set(CPACK_INSTALL_CMAKE_PROJECTS "${PROJECT_BINARY_DIR};MicroCAD;${_component};/")
+set(CPACK_INSTALL_CMAKE_PROJECTS "${PROJECT_BINARY_DIR};PongoCAD;${_component};/")
 if(WIN32)
-    set(CPACK_PACKAGE_FILE_NAME "MicroCAD-${PROJECT_VERSION}-win64")
+    set(CPACK_PACKAGE_FILE_NAME "PongoCAD-${PROJECT_VERSION}-win64")
 endif()
 
 set(CPACK_GENERATOR ZIP)
@@ -85,12 +85,12 @@ set(CPACK_GENERATOR ZIP)
 if(UNIX AND NOT APPLE)
     set(CPACK_PACKAGING_INSTALL_PREFIX /usr)
 endif()
-set(CPACK_RPM_PACKAGE_NAME microcad)
+set(CPACK_RPM_PACKAGE_NAME pongocad)
 set(CPACK_RPM_FILE_NAME RPM-DEFAULT)
 set(CPACK_RPM_PACKAGE_RELEASE_DIST ON)
 set(CPACK_RPM_PACKAGE_LICENSE "GPL-3.0-or-later")
 set(CPACK_RPM_PACKAGE_GROUP "Applications/Engineering")
-set(CPACK_RPM_PACKAGE_DESCRIPTION "MicroCAD draws and edits 2D drawings, and reads and writes DXF files.")
+set(CPACK_RPM_PACKAGE_DESCRIPTION "PongoCAD draws and edits 2D drawings, and reads and writes DXF files.")
 # Scripts, more kinds of pictures and windows without X11.
 set(CPACK_RPM_PACKAGE_RECOMMENDS "python3, qt6-qtimageformats, qt6-qtwayland")
 set(CPACK_RPM_EXCLUDE_FROM_AUTO_FILELIST_ADDITION
@@ -101,28 +101,28 @@ set(CPACK_RPM_EXCLUDE_FROM_AUTO_FILELIST_ADDITION
 )
 
 # The installer (cpack --preset installer) needs Inno Setup 6.
-set(CPACK_PACKAGE_INSTALL_DIRECTORY MicroCAD)
-set(CPACK_PACKAGE_EXECUTABLES MicroCAD MicroCAD)
-set(CPACK_CREATE_DESKTOP_LINKS MicroCAD)
+set(CPACK_PACKAGE_INSTALL_DIRECTORY PongoCAD)
+set(CPACK_PACKAGE_EXECUTABLES PongoCAD PongoCAD)
+set(CPACK_CREATE_DESKTOP_LINKS PongoCAD)
 set(CPACK_RESOURCE_FILE_LICENSE "${PROJECT_SOURCE_DIR}/LICENSE")
 set(CPACK_INNOSETUP_ARCHITECTURE x64)
 set(CPACK_INNOSETUP_LANGUAGES english polish)
 set(CPACK_INNOSETUP_PROGRAM_MENU_FOLDER .)
 set(CPACK_INNOSETUP_USE_MODERN_WIZARD ON)
-set(CPACK_INNOSETUP_ICON_FILE "${PROJECT_SOURCE_DIR}/src/app/icons/microcad.ico")
-set(CPACK_INNOSETUP_RUN_EXECUTABLES MicroCAD)
+set(CPACK_INNOSETUP_ICON_FILE "${PROJECT_SOURCE_DIR}/src/app/icons/pongocad.ico")
+set(CPACK_INNOSETUP_RUN_EXECUTABLES PongoCAD)
 set(CPACK_INNOSETUP_EXTRA_SCRIPTS "${PROJECT_SOURCE_DIR}/cmake/Installer.iss")
 set(CPACK_INNOSETUP_CODE_FILES "${PROJECT_SOURCE_DIR}/cmake/InstallerLanguages.pas")
 # Never to be changed: by it a newer version finds the installed one.
-set(CPACK_INNOSETUP_SETUP_AppId "{{8FE497F8-FD3A-4D0C-876A-8B2673B4B303}")
+set(CPACK_INNOSETUP_SETUP_AppId "{{95476255-ACF8-479D-A018-CA8A5E068BD9}")
 # For one user without the password of an administrator, or for everybody.
 set(CPACK_INNOSETUP_SETUP_PrivilegesRequired lowest)
 set(CPACK_INNOSETUP_SETUP_PrivilegesRequiredOverridesAllowed dialog)
 set(CPACK_INNOSETUP_SETUP_ChangesAssociations ON)
-set(CPACK_INNOSETUP_SETUP_UninstallDisplayIcon "{app}\\MicroCAD.exe")
+set(CPACK_INNOSETUP_SETUP_UninstallDisplayIcon "{app}\\PongoCAD.exe")
 
 set(CPACK_SOURCE_GENERATOR ZIP)
-set(CPACK_SOURCE_PACKAGE_FILE_NAME "MicroCAD-${PROJECT_VERSION}-source")
+set(CPACK_SOURCE_PACKAGE_FILE_NAME "PongoCAD-${PROJECT_VERSION}-source")
 set(CPACK_SOURCE_INSTALLED_DIRECTORIES
     "${PROJECT_SOURCE_DIR}" /
 )

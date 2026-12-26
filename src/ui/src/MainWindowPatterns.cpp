@@ -1,11 +1,11 @@
 // MainWindow: linetypes and hatch patterns from the files of AutoCAD.
 
-#include <microcad/ui/Theme.hpp>
+#include <pongocad/ui/Theme.hpp>
 
-#include <microcad/ui/MainWindow.hpp>
+#include <pongocad/ui/MainWindow.hpp>
 
-#include <microcad/io/patterns/PatternFile.hpp>
-#include <microcad/ui/HatchDialog.hpp>
+#include <pongocad/io/patterns/PatternFile.hpp>
+#include <pongocad/ui/HatchDialog.hpp>
 
 #include <QDir>
 #include <QFile>
@@ -27,7 +27,7 @@
 #include "PatternChooser.hpp"
 #include "Translated.hpp"
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -310,4 +310,4 @@ void MainWindow::readOwnHatchPatterns() {
     core::geometry::setOwnHatchPatterns(bytes ? patterns::readHatchPatterns(textOf(*bytes)).patterns : std::vector<core::geometry::HatchPattern>{});
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

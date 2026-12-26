@@ -24,7 +24,7 @@ A rail gets more balusters when it grows.
    BLOCKPARAMETERS (formerly BLOCKLENGTHS) opens the window with limits, BLOOKUPTABLE the one with the list.
 6. **Scripts** read and set `parameters` of an insert (formerly `lengths`).
 7. **The drawing file** needs schema 37 only when a block has more than lengths with stretches.
-8. **DXF** (`DxfDynamicBlocks.cpp`): AutoCAD lists the objects of an action, MicroCAD keeps a frame. When a file is read, the frame is made around the listed objects,
+8. **DXF** (`DxfDynamicBlocks.cpp`): AutoCAD lists the objects of an action, PongoCAD keeps a frame. When a file is read, the frame is made around the listed objects,
    and is accepted only if it takes just those. The values of an insert are found from the points AutoCAD keeps (`valuesShownAs()`), and are accepted only if the block then looks like its `*U` copy.
    Otherwise the block or the insert is read as an ordinary one that looks right.
 

@@ -5,7 +5,7 @@
 int main(int argc, char* argv[]) {
     QCoreApplication app{argc, argv};
     // Keys of the tests are kept apart from those of the user.
-    QCoreApplication::setOrganizationName(QStringLiteral("MicroCAD-tests"));
-    QCoreApplication::setApplicationName(QStringLiteral("microcad_assistant_tests"));
+    QCoreApplication::setOrganizationName(QStringLiteral("PongoCAD-tests"));
+    QCoreApplication::setApplicationName(QStringLiteral("pongocad_assistant_tests"));
     return Catch::Session().run(argc, argv);
 }

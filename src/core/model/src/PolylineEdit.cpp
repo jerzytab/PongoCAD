@@ -1,8 +1,8 @@
-#include <microcad/core/model/PolylineEdit.hpp>
+#include <pongocad/core/model/PolylineEdit.hpp>
 
-#include <microcad/core/geometry/Angle.hpp>
-#include <microcad/core/geometry/Intersections.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/geometry/Angle.hpp>
+#include <pongocad/core/geometry/Intersections.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
 
 #include <algorithm>
 #include <array>
@@ -15,7 +15,7 @@
 #include <variant>
 #include <vector>
 
-namespace microcad::core::model {
+namespace pongocad::core::model {
 
 namespace {
 
@@ -455,4 +455,4 @@ Polyline straightenedPolyline(Polyline line) {
     return line;
 }
 
-} // namespace microcad::core::model
+} // namespace pongocad::core::model

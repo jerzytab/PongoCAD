@@ -1,13 +1,13 @@
-#include <microcad/core/model/ObjectOutline.hpp>
+#include <pongocad/core/model/ObjectOutline.hpp>
 
-#include <microcad/core/geometry/Flatten.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/Document.hpp>
+#include <pongocad/core/geometry/Flatten.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/Document.hpp>
 
 #include <algorithm>
 #include <variant>
 
-namespace microcad::core::model {
+namespace pongocad::core::model {
 
 namespace geo = geometry;
 
@@ -36,4 +36,4 @@ std::vector<geo::Vec2> outlineOf(const EntityGeometry& geometry) {
     return out;
 }
 
-} // namespace microcad::core::model
+} // namespace pongocad::core::model

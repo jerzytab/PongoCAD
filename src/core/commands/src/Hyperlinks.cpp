@@ -1,12 +1,12 @@
-#include <microcad/core/commands/Hyperlinks.hpp>
+#include <pongocad/core/commands/Hyperlinks.hpp>
 
-#include <microcad/core/model/Hyperlink.hpp>
+#include <pongocad/core/model/Hyperlink.hpp>
 
 #include "ChangeEverywhere.hpp"
 
 #include <utility>
 
-namespace microcad::core::commands {
+namespace pongocad::core::commands {
 
 std::unique_ptr<Command> changeAddresses(
     const model::Document& document, const std::function<std::optional<std::string>(const std::string&)>& edit
@@ -27,4 +27,4 @@ std::unique_ptr<Command> changeAddresses(
     });
 }
 
-} // namespace microcad::core::commands
+} // namespace pongocad::core::commands

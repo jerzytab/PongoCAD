@@ -12,7 +12,7 @@
 #include <QTreeWidget>
 #include <QVBoxLayout>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 PatternChooser::PatternChooser(
     const QString& title, const std::vector<Item>& items, const QSize& iconSize, bool inches, QWidget* parent
@@ -107,4 +107,4 @@ void PatternChooser::refreshButton() {
     load_->setText(count > 0 ? tl("Load (%1)").arg(count) : tl("Load"));
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

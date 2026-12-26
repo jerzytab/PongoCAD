@@ -1,10 +1,10 @@
-#include <microcad/core/geometry/Ellipse.hpp>
+#include <pongocad/core/geometry/Ellipse.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <limits>
 
-namespace microcad::core::geometry {
+namespace pongocad::core::geometry {
 
 namespace {
 
@@ -296,4 +296,4 @@ std::vector<Vec2> intersectEllipseEllipse(const Ellipse& a, const Ellipse& b) {
     return hits;
 }
 
-} // namespace microcad::core::geometry
+} // namespace pongocad::core::geometry

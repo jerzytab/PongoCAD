@@ -2,13 +2,13 @@
 
 #include "fake_host.hpp"
 
-#include <microcad/core/commands/References.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/Block.hpp>
+#include <pongocad/core/commands/References.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/Block.hpp>
 
 #include <algorithm>
 
-using namespace microcad::test;
+using namespace pongocad::test;
 
 namespace {
 
@@ -18,9 +18,9 @@ void attach(FakeHost& host, const char* name = "mapa") {
     for (int i = 0; i < 10; ++i) {
         map.addEntity(geo::LineSegment{{0.0, 10.0 * i}, {100.0, 10.0 * i}});
     }
-    host.execute(std::make_unique<microcad::core::commands::AttachReferenceCommand>(
-        name, std::string{"C:/"} + name + ".mcad", std::make_shared<const model::Document>(map),
-        microcad::core::commands::ReferencePlace{{100.0, 0.0}, 2.0, {}, true}
+    host.execute(std::make_unique<pongocad::core::commands::AttachReferenceCommand>(
+        name, std::string{"C:/"} + name + ".pongo", std::make_shared<const model::Document>(map),
+        pongocad::core::commands::ReferencePlace{{100.0, 0.0}, 2.0, {}, true}
     ));
 }
 

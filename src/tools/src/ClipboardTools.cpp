@@ -3,13 +3,13 @@
 
 #include "BuiltinTools.hpp"
 
-#include <microcad/core/commands/Paste.hpp>
+#include <pongocad/core/commands/Paste.hpp>
 
 #include <format>
 #include <utility>
 #include <vector>
 
-namespace microcad::tools::detail {
+namespace pongocad::tools::detail {
 
 namespace {
 
@@ -75,7 +75,7 @@ public:
         objects_ = host.settings().pasted;
         base_ = host.settings().pastedBase;
         if (!objects_ || objects_->entityCount() == 0) {
-            host.prompt("PASTECLIP There are no MicroCAD objects on the clipboard.");
+            host.prompt("PASTECLIP There are no PongoCAD objects on the clipboard.");
             markFinished();
             return;
         }
@@ -130,4 +130,4 @@ std::unique_ptr<Tool> makeClipboardTool(ToolKind kind) {
     return std::make_unique<CopyClipTool>(kind);
 }
 
-} // namespace microcad::tools::detail
+} // namespace pongocad::tools::detail

@@ -6,8 +6,8 @@
 
 #include "DxfConstraints.hpp"
 
-#include <microcad/core/model/Block.hpp>
-#include <microcad/core/model/Document.hpp>
+#include <pongocad/core/model/Block.hpp>
+#include <pongocad/core/model/Document.hpp>
 
 #include <cstdint>
 #include <functional>
@@ -19,7 +19,7 @@
 #include <unordered_set>
 #include <vector>
 
-namespace microcad::io::dxf {
+namespace pongocad::io::dxf {
 
 inline constexpr std::string_view kConstraintLayer = "*ADSK_CONSTRAINTS";
 
@@ -57,4 +57,4 @@ struct TiedSpace {
     std::string_view style, bool onSheet
 );
 
-} // namespace microcad::io::dxf
+} // namespace pongocad::io::dxf

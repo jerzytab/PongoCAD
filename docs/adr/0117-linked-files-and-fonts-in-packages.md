@@ -21,7 +21,7 @@ Accepted
 - Links in the package lead to bare names, also those to files left out, so nothing tells where they were on the disk of
   the sender. Addresses on other computers and relative ones stay when the file is not packed.
 - Fonts go into the folder `Fonts`, when the user asks. Windows gives the file of the font it shows. Fonts whose makers
-  restrict them in the font itself are left out. MicroCAD does not load fonts from there: they have to be installed.
+  restrict them in the font itself are left out. PongoCAD does not load fonts from there: they have to be installed.
 - The window names the fonts of the drawing that this computer does not have.
 
 ## Consequences

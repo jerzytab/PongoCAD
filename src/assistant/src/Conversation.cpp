@@ -1,4 +1,4 @@
-#include <microcad/assistant/Conversation.hpp>
+#include <pongocad/assistant/Conversation.hpp>
 
 #include <QUuid>
 
@@ -8,7 +8,7 @@
 #include <ranges>
 #include <utility>
 
-namespace microcad::assistant {
+namespace pongocad::assistant {
 
 namespace {
 
@@ -277,4 +277,4 @@ std::optional<Conversation> conversationFromJson(const QJsonObject& json, const 
     return out;
 }
 
-} // namespace microcad::assistant
+} // namespace pongocad::assistant

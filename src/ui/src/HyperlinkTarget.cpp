@@ -1,15 +1,15 @@
-#include <microcad/ui/HyperlinkTarget.hpp>
+#include <pongocad/ui/HyperlinkTarget.hpp>
 
 #include <QDir>
 #include <QFileInfo>
 #include <QStringList>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
 HyperlinkTarget::Kind kindOf(const QString& file) {
-    static const QStringList drawings{QStringLiteral("mcad"), QStringLiteral("dxf")};
+    static const QStringList drawings{QStringLiteral("pongo"), QStringLiteral("mcad"), QStringLiteral("dxf")};
     static const QStringList documents{
         QStringLiteral("pdf"),  QStringLiteral("txt"),  QStringLiteral("csv"),  QStringLiteral("rtf"),  QStringLiteral("md"),
         QStringLiteral("doc"),  QStringLiteral("docx"), QStringLiteral("odt"),  QStringLiteral("xls"),  QStringLiteral("xlsx"),
@@ -59,4 +59,4 @@ std::optional<HyperlinkTarget> hyperlinkTarget(const QString& address, const QSt
     return HyperlinkTarget{kindOf(text), {}, text, network};
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

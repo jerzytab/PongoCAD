@@ -1,6 +1,6 @@
-#include <microcad/assistant/ClaudeClient.hpp>
+#include <pongocad/assistant/ClaudeClient.hpp>
 
-#include <microcad/assistant/ClaudeStream.hpp>
+#include <pongocad/assistant/ClaudeStream.hpp>
 
 #include "Calls.hpp"
 #include "Efforts.hpp"
@@ -12,7 +12,7 @@
 #include <array>
 #include <utility>
 
-namespace microcad::assistant {
+namespace pongocad::assistant {
 
 namespace {
 
@@ -172,4 +172,4 @@ QString ClaudeClient::checkPath() const { return QStringLiteral("v1/models?limit
 
 QString ClaudeClient::explainRefusal(int /*status*/, const QJsonObject& body) const { return explainClaudeError(body); }
 
-} // namespace microcad::assistant
+} // namespace pongocad::assistant

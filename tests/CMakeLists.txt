@@ -1,4 +1,4 @@
-add_executable(microcad_tests
+add_executable(pongocad_tests
     core/test_geometry_smoke.cpp
     core/geometry/test_ellipse_text.cpp
     core/geometry/test_dashes.cpp
@@ -116,31 +116,31 @@ add_executable(microcad_tests
     tools/test_inquiry_tools.cpp
 )
 
-target_link_libraries(microcad_tests
+target_link_libraries(pongocad_tests
     PRIVATE
-        MicroCAD::core_geometry
-        MicroCAD::core_model
-        MicroCAD::core_commands
-        MicroCAD::core_index
-        MicroCAD::core_snap
-        MicroCAD::tools
+        PongoCAD::core_geometry
+        PongoCAD::core_model
+        PongoCAD::core_commands
+        PongoCAD::core_index
+        PongoCAD::core_snap
+        PongoCAD::tools
         Catch2::Catch2WithMain
-        microcad_warnings
-        microcad_sanitizers
+        pongocad_warnings
+        pongocad_sanitizers
 )
 
-target_compile_definitions(microcad_tests PRIVATE
-    MICROCAD_SOURCE="${CMAKE_SOURCE_DIR}/src"
-    MICROCAD_TOOLS_SOURCE="${CMAKE_SOURCE_DIR}/src/tools/src"
-    MICROCAD_UI_HEADERS="${CMAKE_SOURCE_DIR}/src/ui/include/microcad/ui"
-    MICROCAD_UI_SOURCE="${CMAKE_SOURCE_DIR}/src/ui/src"
+target_compile_definitions(pongocad_tests PRIVATE
+    PONGOCAD_SOURCE="${CMAKE_SOURCE_DIR}/src"
+    PONGOCAD_TOOLS_SOURCE="${CMAKE_SOURCE_DIR}/src/tools/src"
+    PONGOCAD_UI_HEADERS="${CMAKE_SOURCE_DIR}/src/ui/include/pongocad/ui"
+    PONGOCAD_UI_SOURCE="${CMAKE_SOURCE_DIR}/src/ui/src"
 )
 
-catch_discover_tests(microcad_tests)
+catch_discover_tests(pongocad_tests)
 
 # UI tests: Qt Core only, no QApplication. Built when the GUI is built.
-if(TARGET MicroCAD::ui)
-    add_executable(microcad_ui_tests
+if(TARGET PongoCAD::ui)
+    add_executable(pongocad_ui_tests
         ui/main.cpp
         ui/test_annotations_ui.cpp
         ui/test_calculator_ui.cpp
@@ -204,98 +204,98 @@ if(TARGET MicroCAD::ui)
         ui/test_properties_panel.cpp
         ui/test_viewport.cpp
     )
-    target_link_libraries(microcad_ui_tests
+    target_link_libraries(pongocad_ui_tests
         PRIVATE
-            MicroCAD::ui
+            PongoCAD::ui
             Qt6::Network
             Catch2::Catch2
-            microcad_warnings
-            microcad_sanitizers
+            pongocad_warnings
+            pongocad_sanitizers
     )
-    target_compile_definitions(microcad_ui_tests PRIVATE MICROCAD_PACKAGES="${CMAKE_SOURCE_DIR}/docs/paczki")
+    target_compile_definitions(pongocad_ui_tests PRIVATE PONGOCAD_PACKAGES="${CMAKE_SOURCE_DIR}/docs/paczki")
     # Next to the app so the Qt DLLs it deploys are found on Windows.
-    set_target_properties(microcad_ui_tests PROPERTIES
+    set_target_properties(pongocad_ui_tests PROPERTIES
         AUTOMOC ON # a slot in test_insert.cpp
         RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
     )
-    if(TARGET microcad_app)
-        add_dependencies(microcad_ui_tests microcad_app)
+    if(TARGET pongocad_app)
+        add_dependencies(pongocad_ui_tests pongocad_app)
     endif()
     # There is one system clipboard for all of them.
-    catch_discover_tests(microcad_ui_tests DISCOVERY_MODE PRE_TEST TEST_SPEC "[clipboard]" PROPERTIES RESOURCE_LOCK clipboard)
-    catch_discover_tests(microcad_ui_tests DISCOVERY_MODE PRE_TEST TEST_SPEC "~[clipboard]~[popup]")
+    catch_discover_tests(pongocad_ui_tests DISCOVERY_MODE PRE_TEST TEST_SPEC "[clipboard]" PROPERTIES RESOURCE_LOCK clipboard)
+    catch_discover_tests(pongocad_ui_tests DISCOVERY_MODE PRE_TEST TEST_SPEC "~[clipboard]~[popup]")
     # An open list closes when a window of another test takes the focus, so these
     # stay off the desktop.
-    catch_discover_tests(microcad_ui_tests DISCOVERY_MODE PRE_TEST TEST_SPEC "[popup]" PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen)
+    catch_discover_tests(pongocad_ui_tests DISCOVERY_MODE PRE_TEST TEST_SPEC "[popup]" PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen)
 
     # Rendering benchmarks; run manually from a Release build.
-    add_executable(microcad_ui_benchmarks
+    add_executable(pongocad_ui_benchmarks
         benchmarks/bench_render.cpp
         benchmarks/bench_window.cpp
     )
-    target_link_libraries(microcad_ui_benchmarks
+    target_link_libraries(pongocad_ui_benchmarks
         PRIVATE
-            MicroCAD::ui
+            PongoCAD::ui
             Catch2::Catch2
-            microcad_warnings
+            pongocad_warnings
     )
-    set_target_properties(microcad_ui_benchmarks PROPERTIES
+    set_target_properties(pongocad_ui_benchmarks PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
     )
-    if(TARGET microcad_app)
-        add_dependencies(microcad_ui_benchmarks microcad_app)
+    if(TARGET pongocad_app)
+        add_dependencies(pongocad_ui_benchmarks pongocad_app)
     endif()
 endif()
 
 # Performance benchmarks: built with the tests, run manually (not part of CTest).
-add_executable(microcad_benchmarks
+add_executable(pongocad_benchmarks
     benchmarks/bench_core.cpp
 )
 
-target_link_libraries(microcad_benchmarks
+target_link_libraries(pongocad_benchmarks
     PRIVATE
-        MicroCAD::core_geometry
-        MicroCAD::core_model
-        MicroCAD::core_commands
-        MicroCAD::core_snap
+        PongoCAD::core_geometry
+        PongoCAD::core_model
+        PongoCAD::core_commands
+        PongoCAD::core_snap
         Catch2::Catch2WithMain
-        microcad_warnings
+        pongocad_warnings
 )
 
 # Developer tool: UI screenshots for visual review (not a test).
-if(TARGET MicroCAD::ui)
-    add_executable(microcad_ui_snapshot snapshot/ui_snapshot.cpp)
-    target_link_libraries(microcad_ui_snapshot PRIVATE MicroCAD::ui microcad_warnings)
-    set_target_properties(microcad_ui_snapshot PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
-    if(TARGET microcad_app)
-        add_dependencies(microcad_ui_snapshot microcad_app)
+if(TARGET PongoCAD::ui)
+    add_executable(pongocad_ui_snapshot snapshot/ui_snapshot.cpp)
+    target_link_libraries(pongocad_ui_snapshot PRIVATE PongoCAD::ui pongocad_warnings)
+    set_target_properties(pongocad_ui_snapshot PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
+    if(TARGET pongocad_app)
+        add_dependencies(pongocad_ui_snapshot pongocad_app)
     endif()
 endif()
 
 # File format tests (native JSON and DXF). Built with the GUI because the io
 # modules use Qt Core.
-if(TARGET MicroCAD::io_native)
-    add_executable(microcad_automation_tests
+if(TARGET PongoCAD::io_native)
+    add_executable(pongocad_automation_tests
         automation/main.cpp
         automation/test_scripts.cpp
     )
-    target_link_libraries(microcad_automation_tests
+    target_link_libraries(pongocad_automation_tests
         PRIVATE
-            MicroCAD::automation
-            MicroCAD::core_text
+            PongoCAD::automation
+            PongoCAD::core_text
             Catch2::Catch2
-            microcad_warnings
-            microcad_sanitizers
+            pongocad_warnings
+            pongocad_sanitizers
     )
-    set_target_properties(microcad_automation_tests PROPERTIES
+    set_target_properties(pongocad_automation_tests PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
     )
-    if(TARGET microcad_app)
-        add_dependencies(microcad_automation_tests microcad_app)
+    if(TARGET pongocad_app)
+        add_dependencies(pongocad_automation_tests pongocad_app)
     endif()
-    catch_discover_tests(microcad_automation_tests DISCOVERY_MODE PRE_TEST)
+    catch_discover_tests(pongocad_automation_tests DISCOVERY_MODE PRE_TEST)
 
-    add_executable(microcad_assistant_tests
+    add_executable(pongocad_assistant_tests
         assistant/main.cpp
         assistant/Service.hpp
         assistant/test_claude.cpp
@@ -303,24 +303,24 @@ if(TARGET MicroCAD::io_native)
         assistant/test_usage.cpp
         assistant/test_providers.cpp
     )
-    target_link_libraries(microcad_assistant_tests
+    target_link_libraries(pongocad_assistant_tests
         PRIVATE
-            MicroCAD::assistant
-            MicroCAD::core_text
+            PongoCAD::assistant
+            PongoCAD::core_text
             Qt6::Network
             Catch2::Catch2
-            microcad_warnings
-            microcad_sanitizers
+            pongocad_warnings
+            pongocad_sanitizers
     )
-    set_target_properties(microcad_assistant_tests PROPERTIES
+    set_target_properties(pongocad_assistant_tests PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
     )
-    if(TARGET microcad_app)
-        add_dependencies(microcad_assistant_tests microcad_app)
+    if(TARGET pongocad_app)
+        add_dependencies(pongocad_assistant_tests pongocad_app)
     endif()
-    catch_discover_tests(microcad_assistant_tests DISCOVERY_MODE PRE_TEST)
+    catch_discover_tests(pongocad_assistant_tests DISCOVERY_MODE PRE_TEST)
 
-    add_executable(microcad_io_tests
+    add_executable(pongocad_io_tests
         io/test_annotations.cpp
         io/test_block_lengths.cpp
         io/test_images.cpp
@@ -346,26 +346,26 @@ if(TARGET MicroCAD::io_native)
         io/package/test_marketplace.cpp
         io/patterns/test_pattern_files.cpp
     )
-    target_compile_definitions(microcad_io_tests PRIVATE
-        MICROCAD_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/io/dxf/data"
+    target_compile_definitions(pongocad_io_tests PRIVATE
+        PONGOCAD_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/io/dxf/data"
     )
-    target_link_libraries(microcad_io_tests
+    target_link_libraries(pongocad_io_tests
         PRIVATE
-            MicroCAD::io_native
-            MicroCAD::core_commands
-            MicroCAD::io_dxf
-            MicroCAD::io_package
-            MicroCAD::io_patterns
-            MicroCAD::core_text
+            PongoCAD::io_native
+            PongoCAD::core_commands
+            PongoCAD::io_dxf
+            PongoCAD::io_package
+            PongoCAD::io_patterns
+            PongoCAD::core_text
             Catch2::Catch2WithMain
-            microcad_warnings
-            microcad_sanitizers
+            pongocad_warnings
+            pongocad_sanitizers
     )
-    set_target_properties(microcad_io_tests PROPERTIES
+    set_target_properties(pongocad_io_tests PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
     )
-    if(TARGET microcad_app)
-        add_dependencies(microcad_io_tests microcad_app)
+    if(TARGET pongocad_app)
+        add_dependencies(pongocad_io_tests pongocad_app)
     endif()
-    catch_discover_tests(microcad_io_tests DISCOVERY_MODE PRE_TEST)
+    catch_discover_tests(pongocad_io_tests DISCOVERY_MODE PRE_TEST)
 endif()

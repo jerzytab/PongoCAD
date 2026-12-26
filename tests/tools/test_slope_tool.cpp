@@ -1,13 +1,13 @@
 #include "fake_host.hpp"
 
-#include <microcad/core/commands/Paste.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/commands/Paste.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <array>
 
-using namespace microcad::test;
+using namespace pongocad::test;
 
 namespace {
 
@@ -113,7 +113,7 @@ TEST_CASE("A slope sign gives its look to what is drawn", "[tools][slope][signs]
         model::makeBlock("OTRK", {}, {edge(8), edge(0), part(geo::LineSegment{{0, 8}, {0, 0}}, {})}, traits), {}, 1.0, 1.0, {}
     }, layer);
     host.toolSettings.insertSource = InsertSource{
-        std::make_shared<const model::Document>(microcad::core::commands::copyOfObjects(library, std::array{id})), 0.5
+        std::make_shared<const model::Document>(pongocad::core::commands::copyOfObjects(library, std::array{id})), 0.5
     };
     auto tool = makeTool(ToolKind::Slope);
     tool->start(host);

@@ -3,15 +3,15 @@
 
 #include "BuiltinTools.hpp"
 
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/core/model/Regions.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/model/Regions.hpp>
 
 #include <algorithm>
 #include <format>
 #include <utility>
 #include <vector>
 
-namespace microcad::tools::detail {
+namespace pongocad::tools::detail {
 
 namespace {
 
@@ -151,4 +151,4 @@ std::unique_ptr<Tool> makeRegionTool(ToolKind kind) {
     return std::make_unique<CombineRegionsTool>(kind);
 }
 
-} // namespace microcad::tools::detail
+} // namespace pongocad::tools::detail

@@ -1,4 +1,4 @@
-#include <microcad/ui/MultilineStyleDialog.hpp>
+#include <pongocad/ui/MultilineStyleDialog.hpp>
 
 #include "ColorCombo.hpp"
 #include "LineStyleWidgets.hpp"
@@ -27,7 +27,7 @@
 #include <span>
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 using core::model::ColorRgb;
 using core::model::MultilineCap;
@@ -310,4 +310,4 @@ bool MultilineStyleDialog::removeStyle() {
     return refreshed(edit_.remove());
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

@@ -2,21 +2,21 @@
 #include "OsnapModes.hpp"
 #include "Translated.hpp"
 
-#include <microcad/ui/CadIcons.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/CadIcons.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
 #include "MainWindowShared.hpp"
 
-#include <microcad/core/geometry/WidePolyline.hpp>
-#include <microcad/core/model/BlockAlignment.hpp>
-#include <microcad/core/model/Groups.hpp>
-#include <microcad/core/model/Lasso.hpp>
-#include <microcad/core/text/Language.hpp>
-#include <microcad/ui/ImageStore.hpp>
-#include <microcad/ui/TextEditor.hpp>
-#include <microcad/ui/Theme.hpp>
-#include <microcad/core/commands/Paste.hpp>
-#include <microcad/tools/CommandCatalog.hpp>
-#include <microcad/tools/ToolInput.hpp>
+#include <pongocad/core/geometry/WidePolyline.hpp>
+#include <pongocad/core/model/BlockAlignment.hpp>
+#include <pongocad/core/model/Groups.hpp>
+#include <pongocad/core/model/Lasso.hpp>
+#include <pongocad/core/text/Language.hpp>
+#include <pongocad/ui/ImageStore.hpp>
+#include <pongocad/ui/TextEditor.hpp>
+#include <pongocad/ui/Theme.hpp>
+#include <pongocad/core/commands/Paste.hpp>
+#include <pongocad/tools/CommandCatalog.hpp>
+#include <pongocad/tools/ToolInput.hpp>
 
 #include <QClipboard>
 #include <QContextMenuEvent>
@@ -48,7 +48,7 @@
 #include <string_view>
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -3096,9 +3096,9 @@ void CanvasWidget::leaveEvent(QEvent* event) {
     QWidget::leaveEvent(event);
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 bool CanvasWidget::selectToo(std::span<const core::model::EntityId> ids) {
     std::vector<core::model::EntityId> all{selection_.ids().begin(), selection_.ids().end()};
@@ -3128,11 +3128,11 @@ void CanvasWidget::setSelection(std::span<const core::model::EntityId> ids) {
     update();
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui
 
 // --- Object snap tracking and Extension (stage 6) ---------------------------
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 bool CanvasWidget::isObjectTrackingEnabled() const noexcept {
     return prefs_.tracking;
@@ -3224,4 +3224,4 @@ void CanvasWidget::updateTracking(const core::geometry::Vec2& rawWorld, double a
     trackingHit_ = core::snap::findTracking(trackingPoints_.points(), rawWorld, apertureWorld, options);
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

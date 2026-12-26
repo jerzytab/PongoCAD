@@ -1,9 +1,9 @@
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/ui/DimensionStyleDialog.hpp>
-#include <microcad/ui/GlyphPainter.hpp>
-#include <microcad/ui/MainWindow.hpp>
-#include <microcad/ui/TextStyleDialog.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/ui/DimensionStyleDialog.hpp>
+#include <pongocad/ui/GlyphPainter.hpp>
+#include <pongocad/ui/MainWindow.hpp>
+#include <pongocad/ui/TextStyleDialog.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -14,10 +14,10 @@
 #include <QPainter>
 #include <QString>
 
-namespace geo = microcad::core::geometry;
+namespace geo = pongocad::core::geometry;
 using geo::isClose;
-using microcad::core::model::Document;
-using microcad::ui::TextStyleDialog;
+using pongocad::core::model::Document;
+using pongocad::ui::TextStyleDialog;
 
 namespace {
 
@@ -28,7 +28,7 @@ QRect inkOf(const geo::Text& text) {
     {
         QPainter painter{&image};
         painter.setPen(Qt::black);
-        microcad::ui::GlyphPainter{}.draw(painter, text, 1.0, [](const geo::Vec2& p) {
+        pongocad::ui::GlyphPainter{}.draw(painter, text, 1.0, [](const geo::Vec2& p) {
             return QPointF{p.x + 50.0, 100.0 - p.y};
         });
     }
@@ -46,7 +46,7 @@ QRect inkOf(const geo::Text& text) {
 } // namespace
 
 TEST_CASE("Text style command is available and its list lives", "[ui][text]") {
-    const microcad::ui::MainWindow window;
+    const pongocad::ui::MainWindow window;
     for (const char* name : {"STYL", "ST", "STYLE"}) {
         INFO(name);
         CHECK(window.isCommandAvailable(QString::fromUtf8(name)));
@@ -80,7 +80,7 @@ TEST_CASE("Dimension style picks its text style", "[ui][text][dimension]") {
     auto table = doc.textStyles();
     table.styles.push_back({"Opis", "ISOCPEUR", 0.0, 1.0, {}});
     doc.setTextStyles(table);
-    microcad::ui::DimensionStyleDialog dialog{doc};
+    pongocad::ui::DimensionStyleDialog dialog{doc};
     CHECK(dialog.styles() == doc.dimensionStyles());
     dialog.findChild<QComboBox*>(QStringLiteral("textStyle"))->setCurrentIndex(1);
     CHECK(dialog.styles().styles[0].textStyle == table.styles[1]);

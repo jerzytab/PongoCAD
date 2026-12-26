@@ -1,9 +1,9 @@
 #include "TextFormatBar.hpp"
 #include "Translated.hpp"
 
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/ui/CadIcons.hpp>
-#include <microcad/ui/Theme.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/ui/CadIcons.hpp>
+#include <pongocad/ui/Theme.hpp>
 
 #include <QActionGroup>
 #include <QColorDialog>
@@ -24,7 +24,7 @@
 #include <algorithm>
 #include <array>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace geo = core::geometry;
 
@@ -562,4 +562,4 @@ void TextFormatBar::mouseMoveEvent(QMouseEvent* event) {
     }
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

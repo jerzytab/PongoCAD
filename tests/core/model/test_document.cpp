@@ -1,9 +1,9 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include <microcad/core/geometry/Primitives.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/geometry/Vec2.hpp>
-#include <microcad/core/model/Document.hpp>
+#include <pongocad/core/geometry/Primitives.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/geometry/Vec2.hpp>
+#include <pongocad/core/model/Document.hpp>
 
 #include <algorithm>
 #include <array>
@@ -12,16 +12,16 @@
 
 namespace {
 
-using microcad::core::geometry::Circle;
-using microcad::core::geometry::isClose;
-using microcad::core::geometry::LineSegment;
-using microcad::core::geometry::Vec2;
-using microcad::core::model::ColorRgb;
-using microcad::core::model::Document;
-using microcad::core::model::Entity;
-using microcad::core::model::EntityId;
-using microcad::core::model::Layer;
-using microcad::core::model::LayerId;
+using pongocad::core::geometry::Circle;
+using pongocad::core::geometry::isClose;
+using pongocad::core::geometry::LineSegment;
+using pongocad::core::geometry::Vec2;
+using pongocad::core::model::ColorRgb;
+using pongocad::core::model::Document;
+using pongocad::core::model::Entity;
+using pongocad::core::model::EntityId;
+using pongocad::core::model::Layer;
+using pongocad::core::model::LayerId;
 
 constexpr LayerId kLayerZero{1};
 constexpr LayerId kLayerOsie{3};
@@ -288,9 +288,9 @@ TEST_CASE("Document keeps draw order when removed entities are restored", "[core
 }
 
 TEST_CASE("Document::queryEntities finds arcs by their centre", "[core][model][index]") {
-    using microcad::core::geometry::Angle;
-    using microcad::core::geometry::Arc;
-    using microcad::core::geometry::BoundingBox;
+    using pongocad::core::geometry::Angle;
+    using pongocad::core::geometry::Arc;
+    using pongocad::core::geometry::BoundingBox;
 
     Document doc;
     // A 10..80 degree arc: its own bounding box does not contain its centre,
@@ -307,7 +307,7 @@ TEST_CASE("Document::queryEntities finds arcs by their centre", "[core][model][i
 }
 
 TEST_CASE("Document::queryEntities stays in sync with every mutation", "[core][model][index]") {
-    using microcad::core::geometry::BoundingBox;
+    using pongocad::core::geometry::BoundingBox;
 
     Document doc;
     const auto a = doc.addEntity(LineSegment{Vec2{0.0, 0.0}, Vec2{10.0, 0.0}});
@@ -336,10 +336,10 @@ TEST_CASE("Document::queryEntities stays in sync with every mutation", "[core][m
 }
 
 TEST_CASE("Document::queryEntities never misses an entity within pick distance", "[core][model][index]") {
-    using microcad::core::geometry::Angle;
-    using microcad::core::geometry::Arc;
-    using microcad::core::geometry::BoundingBox;
-    using microcad::core::geometry::Polyline;
+    using pongocad::core::geometry::Angle;
+    using pongocad::core::geometry::Arc;
+    using pongocad::core::geometry::BoundingBox;
+    using pongocad::core::geometry::Polyline;
 
     std::mt19937_64 rng{77};
     std::uniform_real_distribution<double> pos{0.0, 1000.0};
@@ -441,10 +441,10 @@ TEST_CASE("Document::revision changes with every entity or layer change", "[core
 }
 
 TEST_CASE("A document tells where its objects have changed", "[model][document]") {
-    using microcad::core::geometry::BoundingBox;
-    using microcad::core::geometry::LineSegment;
-    constexpr auto kModel = microcad::core::model::SpaceId::model();
-    microcad::core::model::Document doc;
+    using pongocad::core::geometry::BoundingBox;
+    using pongocad::core::geometry::LineSegment;
+    constexpr auto kModel = pongocad::core::model::SpaceId::model();
+    pongocad::core::model::Document doc;
     const auto id = doc.addEntity(LineSegment{{0.0, 0.0}, {10.0, 5.0}});
     const auto before = doc.revision();
     REQUIRE(doc.changedArea(before, kModel));

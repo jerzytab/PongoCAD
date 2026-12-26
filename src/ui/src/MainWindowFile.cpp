@@ -1,19 +1,19 @@
 // MainWindow: new / open / save, unsaved-changes prompt, recent files and
 // autosave. Reading and writing files is in DocumentFile.cpp.
 
-#include <microcad/ui/MainWindow.hpp>
+#include <pongocad/ui/MainWindow.hpp>
 
-#include <microcad/core/commands/Paste.hpp>
-#include <microcad/core/model/References.hpp>
-#include <microcad/core/model/Units.hpp>
+#include <pongocad/core/commands/Paste.hpp>
+#include <pongocad/core/model/References.hpp>
+#include <pongocad/core/model/Units.hpp>
 
-#include <microcad/io/dxf/ReferencePath.hpp>
-#include <microcad/io/native/NativeSerializer.hpp>
-#include <microcad/ui/CadIcons.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/DocumentFile.hpp>
+#include <pongocad/io/dxf/ReferencePath.hpp>
+#include <pongocad/io/native/NativeSerializer.hpp>
+#include <pongocad/ui/CadIcons.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/DocumentFile.hpp>
 
-#include <microcad/ui/DrawingDraft.hpp>
+#include <pongocad/ui/DrawingDraft.hpp>
 #include "MainWindowShared.hpp"
 #include "RecentList.hpp"
 #include "ModelPanes.hpp"
@@ -42,7 +42,7 @@
 #include <utility>
 #include <vector>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -53,7 +53,7 @@ const QString kLastFolderKey = QStringLiteral("files/lastFolder");
 } // namespace
 
 QString nativeFilter() {
-    return tl("MicroCAD drawing (*.mcad)");
+    return tl("PongoCAD drawing (*.pongo)");
 }
 
 QString dxfFilter() {
@@ -61,7 +61,7 @@ QString dxfFilter() {
 }
 
 QString openFilter() {
-    return tl("Drawings (*.mcad *.dxf);;MicroCAD drawing (*.mcad);;AutoCAD DXF (*.dxf)");
+    return tl("Drawings (*.pongo *.mcad *.dxf);;PongoCAD drawing (*.pongo);;AutoCAD DXF (*.dxf)");
 }
 
 QString startFolder() {
@@ -120,7 +120,7 @@ QString MainWindow::documentDisplayName() const {
 
 void MainWindow::updateDocumentTitle() {
     if (activeDocTabIndex_ < 0) {
-        setWindowTitle(QStringLiteral("MicroCAD"));
+        setWindowTitle(QStringLiteral("PongoCAD"));
         setWindowModified(false);
         refreshDrawingTabs();
         return;
@@ -130,7 +130,7 @@ void MainWindow::updateDocumentTitle() {
         name += tl(" · block %1").arg(QString::fromStdString(blockEdit_->name));
     }
     // "[*]" is where Qt shows the modified marker.
-    setWindowTitle(QStringLiteral("MicroCAD - %1[*]").arg(name));
+    setWindowTitle(QStringLiteral("PongoCAD - %1[*]").arg(name));
     setWindowModified(isDocumentModified());
     refreshDrawingTabs();
 }
@@ -204,7 +204,7 @@ bool MainWindow::openDrawingFile(const QString& path) {
     rememberRecentFile(path);
     const QStringList missing = loaded->missingReferences;
     const QString skipped = loaded->importReport ? describeSkipped(*loaded->importReport) : QString{};
-    // Saving over a DXF would drop what MicroCAD could not read, so such a
+    // Saving over a DXF would drop what PongoCAD could not read, so such a
     // drawing is not tied to its file: the next save asks for a new name.
     const bool keepPath = skipped.isEmpty();
     // Before it is shown: dates and names of files are not a change of the user.
@@ -274,7 +274,7 @@ bool MainWindow::saveDrawingAs(std::optional<FileFormat> only) {
         return false;
     }
     if (!formatForPath(toPath(path))) {
-        path += selectedFilter == dxfFilter() ? QStringLiteral(".dxf") : QStringLiteral(".mcad");
+        path += selectedFilter == dxfFilter() ? QStringLiteral(".dxf") : QStringLiteral(".pongo");
     }
     return saveDrawingTo(toPath(path));
 }
@@ -321,13 +321,13 @@ void MainWindow::tellWhatDxfLoses() {
     if (std::ranges::any_of(drawing().blocks(), [](const auto& block) {
             return core::model::isReference(*block) && !io::dxf::isDwg(toPath(QString::fromStdString(block->traits.file)));
         })) {
-        appendHistory(tl("In a DXF file .mcad and .dxf underlays are saved as plain blocks, without a link to the files."));
+        appendHistory(tl("In a DXF file .pongo and .dxf underlays are saved as plain blocks, without a link to the files."));
     }
     if (std::ranges::any_of(drawing().entities(), core::model::hasFields, &core::model::Entity::geometry)) {
-        appendHistory(tl("In a DXF file fields are saved as plain text. An .mcad file keeps them."));
+        appendHistory(tl("In a DXF file fields are saved as plain text. A .pongo file keeps them."));
     }
     if (drawing().project() != core::model::ProjectSettings{}) {
-        appendHistory(tl("A DXF file does not keep project properties such as the background color. An .mcad file does."));
+        appendHistory(tl("A DXF file does not keep project properties such as the background color. A .pongo file does."));
     }
 }
 
@@ -362,7 +362,7 @@ bool MainWindow::exportDxf(const QString& path) {
     updateFields(fieldFacts(filePath_));
     keepScreenParts();
     const auto saved = findOpenDrawing(toPath(path)) >= 0
-        ? std::unexpected{tl("This file is open in MicroCAD. Choose another name or use Save.")}
+        ? std::unexpected{tl("This file is open in PongoCAD. Choose another name or use Save.")}
         : ui::saveDrawing(drawing(), toPath(path));
     if (!saved) {
         QMessageBox::warning(this, tl("Export to DXF"), QStringLiteral("%1\n\n%2").arg(QDir::toNativeSeparators(path), saved.error()));
@@ -436,7 +436,7 @@ bool MainWindow::confirmDiscardChanges() {
     }
     QMessageBox box{this};
     box.setIcon(QMessageBox::Warning);
-    box.setWindowTitle(QStringLiteral("MicroCAD"));
+    box.setWindowTitle(QStringLiteral("PongoCAD"));
     box.setText(tl("Save changes to drawing %1?").arg(documentDisplayName()));
     auto* save = box.addButton(tl("Save"), QMessageBox::AcceptRole);
     auto* discard = box.addButton(tl("Don't Save"), QMessageBox::DestructiveRole);
@@ -545,7 +545,7 @@ void MainWindow::populateRecentFilesMenu(QMenu* menu) {
 // close, offered for recovery when it is still there at the next start.
 //
 // The name of a copy begins with the session of its window, which holds the
-// file <session>.lock as long as it lives. So copies of another MicroCAD that
+// file <session>.lock as long as it lives. So copies of another PongoCAD that
 // is running are told from those left after a failure.
 // ---------------------------------------------------------------------------
 
@@ -588,7 +588,7 @@ std::filesystem::path MainWindow::newCopyFile() {
         static_cast<void>(autosaveLock_->tryLock(0)); // copies are of use without it, too
     }
     const auto unique = QUuid::createUuid().toString(QUuid::WithoutBraces);
-    return autosaveFolder() / toPath(QStringLiteral("%1_%2.mcad").arg(autosaveSession_, unique));
+    return autosaveFolder() / toPath(QStringLiteral("%1_%2.pongo").arg(autosaveSession_, unique));
 }
 
 void MainWindow::autosave() {
@@ -634,7 +634,7 @@ std::vector<std::filesystem::path> MainWindow::forsakenCopies() const {
     for (const auto& entry : std::filesystem::directory_iterator{autosaveFolder(), ec}) {
         const auto& file = entry.path();
         const bool own = file == autosaveFile_ || std::ranges::contains(drawings_, file, &ParkedDrawing::autosaveFile);
-        if (file.extension() == ".mcad" && !own && !isInUse(file)) {
+        if (file.extension() == ".pongo" && !own && !isInUse(file)) {
             copies.push_back(file);
         }
     }
@@ -665,7 +665,7 @@ void MainWindow::offerAutosaveRecovery() {
         this,
         tl("Drawing Recovery"),
         tl(
-            "The previous MicroCAD session was not closed normally.\nRestore the drawings from automatic copies "
+            "The previous PongoCAD session was not closed normally.\nRestore the drawings from automatic copies "
             "(%1)?").arg(copies.size()),
         QMessageBox::Yes | QMessageBox::No,
         QMessageBox::Yes
@@ -684,7 +684,7 @@ void MainWindow::restoreCopies(const std::vector<std::filesystem::path>& copies)
     std::error_code failed;
     for (const auto& copy : copies) {
         if (!std::filesystem::exists(copy, failed)) {
-            continue; // another MicroCAD has just taken it
+            continue; // another PongoCAD has just taken it
         }
         auto recovered = io::native::loadFile(copy);
         if (!recovered) {
@@ -708,4 +708,4 @@ void MainWindow::restoreCopies(const std::vector<std::filesystem::path>& copies)
     }
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

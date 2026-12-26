@@ -3,7 +3,7 @@
 // How layers look in single viewports, which libdxfrw skips: XRECORDs in the
 // extension dictionary of a layer.
 
-#include <microcad/core/model/Document.hpp>
+#include <pongocad/core/model/Document.hpp>
 
 #include "DxfLayerStates.hpp"
 
@@ -14,7 +14,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace microcad::io::dxf {
+namespace pongocad::io::dxf {
 
 struct RawLayerLook {
     std::uint64_t layer{0}; ///< handles
@@ -56,4 +56,4 @@ private:
     std::uint64_t first_{0};
 };
 
-} // namespace microcad::io::dxf
+} // namespace pongocad::io::dxf

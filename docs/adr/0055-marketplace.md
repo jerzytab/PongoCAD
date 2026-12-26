@@ -10,12 +10,12 @@ server with accounts and a database is a lot of work and constant maintenance.
 
 ## Decision
 
-1. **The Marketplace is a public repository on Gitea**, `jerzytab/MicroCAD-Marketplace`: a folder `packages` with `.mcpack` files and an index,
+1. **The Marketplace is a public repository on Gitea**, `jerzytab/PongoCAD-Marketplace`: a folder `packages` with `.pongopack` files and an index,
    `index.json`. The program reads ordinary files, so it needs neither accounts nor an API. A new package is submitted with a pull request, and the owner of
    the repository decides whether to accept it.
 2. **The index is made by the script `zrob_spis.py`** of that repository, from the packages alone. It has the description, the names of symbols and scripts,
    the size and the SHA-256 sum of the file. Thanks to the names a symbol can be searched for before a package is downloaded.
-3. **The index gives no addresses.** A file always lies in `packages/<identifier>.mcpack`, so a bad entry cannot direct the program to another server.
+3. **The index gives no addresses.** A file always lies in `packages/<identifier>.pongopack`, so a bad entry cannot direct the program to another server.
 4. **A downloaded file must agree with the index**: the size, sum, identifier and version. Then it passes the same checks as a file from the disk, and
    scripts need consent ([ADR 0051](0051-python-automation.md)). A damaged entry of the index is skipped, the rest works.
 5. **Only https**, without redirects to another server, with a limit of size. The exception is the same computer, for tests.

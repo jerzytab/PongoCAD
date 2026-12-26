@@ -1,10 +1,10 @@
-#include <microcad/core/text/Language.hpp>
-#include <microcad/tools/CommandCatalog.hpp>
+#include <pongocad/core/text/Language.hpp>
+#include <pongocad/tools/CommandCatalog.hpp>
 
 #include <algorithm>
 #include <utility>
 
-namespace microcad::tools {
+namespace pongocad::tools {
 
 namespace {
 
@@ -394,4 +394,4 @@ std::vector<const CommandInfo*> suggestCommands(
     return out;
 }
 
-} // namespace microcad::tools
+} // namespace pongocad::tools

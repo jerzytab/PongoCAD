@@ -1,10 +1,10 @@
-#include <microcad/ui/Plot.hpp>
+#include <pongocad/ui/Plot.hpp>
 
 #include "Translated.hpp"
 
-#include <microcad/ui/EntityPainter.hpp>
-#include <microcad/ui/GlyphPainter.hpp>
-#include <microcad/ui/Viewport.hpp>
+#include <pongocad/ui/EntityPainter.hpp>
+#include <pongocad/ui/GlyphPainter.hpp>
+#include <pongocad/ui/Viewport.hpp>
 
 #include <QFileInfo>
 #include <QMarginsF>
@@ -17,7 +17,7 @@
 
 #include <algorithm>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -117,7 +117,7 @@ std::expected<void, QString> writePdf(
     }
     {
         QPdfWriter pdf{&file};
-        pdf.setCreator(QStringLiteral("MicroCAD"));
+        pdf.setCreator(QStringLiteral("PongoCAD"));
         pdf.setTitle(QString::fromStdString(pages.front().layout.name));
         constexpr int kDotsPerInch = 1200;
         pdf.setResolution(kDotsPerInch);
@@ -158,4 +158,4 @@ std::expected<void, QString> printPage(
     return {};
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

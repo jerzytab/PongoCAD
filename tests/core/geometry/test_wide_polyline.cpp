@@ -1,15 +1,15 @@
 // Polylines drawn as wide strips.
 
-#include <microcad/core/geometry/Outline.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/geometry/WidePolyline.hpp>
+#include <pongocad/core/geometry/Outline.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/geometry/WidePolyline.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
 #include <cmath>
 
-using namespace microcad::core::geometry;
+using namespace pongocad::core::geometry;
 
 namespace {
 

@@ -1,9 +1,9 @@
 // Lengths, areas and even spacing, compared with AutoCAD 2027 (AREA, DIVIDE, MEASURE).
 
-#include <microcad/core/geometry/Region.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/Measure.hpp>
-#include <microcad/core/model/Units.hpp>
+#include <pongocad/core/geometry/Region.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/Measure.hpp>
+#include <pongocad/core/model/Units.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
@@ -11,8 +11,8 @@
 #include <initializer_list>
 #include <vector>
 
-namespace geo = microcad::core::geometry;
-using namespace microcad::core::model;
+namespace geo = pongocad::core::geometry;
+using namespace pongocad::core::model;
 using Catch::Matchers::WithinAbs;
 using geo::Vec2;
 

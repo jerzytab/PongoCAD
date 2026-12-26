@@ -1,14 +1,14 @@
-#include <microcad/core/model/SlopeStrokes.hpp>
+#include <pongocad/core/model/SlopeStrokes.hpp>
 
-#include <microcad/core/geometry/Flatten.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/HatchBoundary.hpp>
+#include <pongocad/core/geometry/Flatten.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/HatchBoundary.hpp>
 
 #include <algorithm>
 #include <utility>
 #include <variant>
 
-namespace microcad::core::model {
+namespace pongocad::core::model {
 
 namespace geo = geometry;
 
@@ -55,4 +55,4 @@ bool isSlopeInsert(const EntityGeometry& geometry) noexcept {
     });
 }
 
-} // namespace microcad::core::model
+} // namespace pongocad::core::model

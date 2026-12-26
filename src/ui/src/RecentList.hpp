@@ -1,6 +1,6 @@
 #pragma once
 
-#include <microcad/ui/CadIcons.hpp>
+#include <pongocad/ui/CadIcons.hpp>
 
 #include <QAbstractButton>
 #include <QString>
@@ -11,7 +11,7 @@
 class QMenu;
 class QVBoxLayout;
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 struct RecentDrawing {
     QString path;
@@ -78,4 +78,4 @@ private:
 /// The icon of a drawing, by the ending of its name.
 [[nodiscard]] CadIconId drawingIcon(const QString& path);
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

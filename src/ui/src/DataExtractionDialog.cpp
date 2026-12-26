@@ -1,8 +1,8 @@
-#include <microcad/ui/DataExtractionDialog.hpp>
+#include <pongocad/ui/DataExtractionDialog.hpp>
 
 #include "Translated.hpp"
 
-#include <microcad/core/model/Units.hpp>
+#include <pongocad/core/model/Units.hpp>
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -18,7 +18,7 @@
 #include <algorithm>
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 using Role = tools::DataColumn::Role;
 using Kind = tools::DataOptions::Kind;
@@ -189,4 +189,4 @@ std::string DataExtractionDialog::csv() const {
     return tools::dataCsv(texts_, document_.currentTableStyle().decimalSeparator);
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

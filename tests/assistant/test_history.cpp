@@ -1,7 +1,7 @@
 // The chats and the keys that stay on the computer.
 
-#include <microcad/assistant/ChatHistory.hpp>
-#include <microcad/assistant/KeyStore.hpp>
+#include <pongocad/assistant/ChatHistory.hpp>
+#include <pongocad/assistant/KeyStore.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -9,7 +9,7 @@
 #include <QFile>
 #include <QTemporaryDir>
 
-using namespace microcad::assistant;
+using namespace pongocad::assistant;
 
 namespace {
 

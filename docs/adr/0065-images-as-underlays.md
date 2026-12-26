@@ -21,7 +21,7 @@ handed over together with a DXF file. Scans can be large: an A0 sheet at 300 dpi
    300 dpi.
 5. **Reading files**: on Windows through WIC, because Qt does not know TIFF without an extra plugin, and WIC can load just a cut. On other systems through Qt.
 6. **The clip** has coordinates 0–1 of the image, so it survives a change of the file to a more exact scan.
-7. **Files**: `.mcad` has schema 33 only with images and also remembers the relative path. DXF has IMAGE, IMAGEDEF and the classes that AutoCAD requires; `DxfImages` adds the
+7. **Files**: `.pongo` has schema 33 only with images and also remembers the relative path. DXF has IMAGE, IMAGEDEF and the classes that AutoCAD requires; `DxfImages` adds the
    missing groups.
 
 ## Consequences

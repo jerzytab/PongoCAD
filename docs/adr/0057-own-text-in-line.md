@@ -10,7 +10,7 @@ fixed part of a linetype, so every diameter needed a script.
 
 ## Decision
 
-1. **Another label is another linetype.** "BDOT w100" is made of "BDOT w" when first needed. A second pipe with the same label uses the same linetype. So `.mcad`
+1. **Another label is another linetype.** "BDOT w100" is made of "BDOT w" when first needed. A second pipe with the same label uses the same linetype. So `.pongo`
    and DXF files do not change, and AutoCAD sees an ordinary linetype with a text. Rejected: a label kept with the object, because in DXF it would have to be
    turned into a linetype anyway.
 2. **The gap in the line fits the text**, with the same margin as before. The rest of the pattern shifts.

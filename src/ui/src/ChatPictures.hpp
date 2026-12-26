@@ -1,6 +1,6 @@
 #pragma once
 
-#include <microcad/assistant/Conversation.hpp>
+#include <pongocad/assistant/Conversation.hpp>
 
 #include <QImage>
 #include <QString>
@@ -13,7 +13,7 @@
 class QHBoxLayout;
 class QMimeData;
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 /// Not too big to be sent, on white, and with nothing but the picture: a photo
 /// also tells where and when it was taken.
@@ -61,4 +61,4 @@ private:
     QHBoxLayout* row_{nullptr};
 };
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

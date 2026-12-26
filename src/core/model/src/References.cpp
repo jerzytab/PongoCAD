@@ -1,10 +1,10 @@
-#include <microcad/core/model/References.hpp>
+#include <pongocad/core/model/References.hpp>
 
-#include <microcad/core/model/DrawOrder.hpp>
+#include <pongocad/core/model/DrawOrder.hpp>
 
-#include <microcad/core/text/Language.hpp>
+#include <pongocad/core/text/Language.hpp>
 
-#include <microcad/core/model/Names.hpp>
+#include <pongocad/core/model/Names.hpp>
 
 #include <algorithm>
 #include <map>
@@ -12,7 +12,7 @@
 #include <variant>
 #include <vector>
 
-namespace microcad::core::model {
+namespace pongocad::core::model {
 
 namespace {
 
@@ -288,4 +288,4 @@ std::optional<Document> withOwnReferences(const Document& document) {
     return out;
 }
 
-} // namespace microcad::core::model
+} // namespace pongocad::core::model

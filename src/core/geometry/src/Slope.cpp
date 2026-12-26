@@ -1,13 +1,13 @@
-#include <microcad/core/geometry/Slope.hpp>
+#include <pongocad/core/geometry/Slope.hpp>
 
-#include <microcad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <limits>
 #include <optional>
 
-namespace microcad::core::geometry {
+namespace pongocad::core::geometry {
 
 namespace {
 
@@ -208,4 +208,4 @@ std::vector<LineSegment> slopeStrokes(const SlopeEdge& top, const SlopeEdge& foo
     return out;
 }
 
-} // namespace microcad::core::geometry
+} // namespace pongocad::core::geometry

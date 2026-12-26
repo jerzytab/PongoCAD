@@ -1,7 +1,7 @@
 #pragma once
 
-#include <microcad/core/model/Layout.hpp>
-#include <microcad/ui/ModelDivision.hpp>
+#include <pongocad/core/model/Layout.hpp>
+#include <pongocad/ui/ModelDivision.hpp>
 
 #include <QWidget>
 
@@ -9,7 +9,7 @@
 #include <span>
 #include <vector>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 /// The same in shares and coordinates of the drawing. `own` is what the canvas shows.
 [[nodiscard]] std::vector<core::model::ScreenPart> partsOf(const ModelDivision& division, const Viewport& own);
@@ -66,4 +66,4 @@ private:
     Edges moved_{};
 };
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

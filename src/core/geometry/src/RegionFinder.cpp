@@ -1,10 +1,10 @@
-#include <microcad/core/geometry/RegionFinder.hpp>
+#include <pongocad/core/geometry/RegionFinder.hpp>
 
 #include "PlanarGraph.hpp"
 
-#include <microcad/core/geometry/Hatch.hpp>
-#include <microcad/core/geometry/Region.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/geometry/Hatch.hpp>
+#include <pongocad/core/geometry/Region.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -12,7 +12,7 @@
 #include <numeric>
 #include <utility>
 
-namespace microcad::core::geometry {
+namespace pongocad::core::geometry {
 
 namespace {
 
@@ -392,4 +392,4 @@ std::vector<Polyline> RegionFinder::outlines() const {
     return out;
 }
 
-} // namespace microcad::core::geometry
+} // namespace pongocad::core::geometry

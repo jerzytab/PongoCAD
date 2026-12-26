@@ -2,7 +2,7 @@
 
 #include "Translated.hpp"
 
-#include <microcad/ui/Theme.hpp>
+#include <pongocad/ui/Theme.hpp>
 
 #include <QHBoxLayout>
 #include <QHeaderView>
@@ -16,7 +16,7 @@
 #include <algorithm>
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -217,4 +217,4 @@ void ShortcutsPage::change(const Shortcuts& shortcuts) {
     emit edited(shortcuts_);
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

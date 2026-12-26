@@ -1,16 +1,16 @@
-#include <microcad/ui/PropertiesPanel.hpp>
+#include <pongocad/ui/PropertiesPanel.hpp>
 
-#include <microcad/ui/CadIcons.hpp>
-#include <microcad/ui/Theme.hpp>
+#include <pongocad/ui/CadIcons.hpp>
+#include <pongocad/ui/Theme.hpp>
 
 #include "DockTitle.hpp"
 #include "LineStyleWidgets.hpp"
 #include "MainWindowShared.hpp"
 #include "Translated.hpp"
 
-#include <microcad/core/geometry/Angle.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/Ucs.hpp>
+#include <pongocad/core/geometry/Angle.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/Ucs.hpp>
 
 #include <QCheckBox>
 #include <QColorDialog>
@@ -25,7 +25,7 @@
 #include <array>
 #include <variant>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -435,4 +435,4 @@ QWidget* makePropertyEditor(
     return label;
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

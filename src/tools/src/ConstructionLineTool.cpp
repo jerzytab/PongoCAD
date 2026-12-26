@@ -2,10 +2,10 @@
 
 #include "BuiltinTools.hpp"
 
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/core/geometry/ConstructionLine.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/Entity.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/geometry/ConstructionLine.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/Entity.hpp>
 
 #include <cmath>
 #include <format>
@@ -13,7 +13,7 @@
 #include <optional>
 #include <string>
 
-namespace microcad::tools::detail {
+namespace pongocad::tools::detail {
 
 namespace {
 
@@ -333,4 +333,4 @@ std::unique_ptr<Tool> makeConstructionLineTool(ToolKind kind) {
     return std::make_unique<ConstructionLineTool>(kind);
 }
 
-} // namespace microcad::tools::detail
+} // namespace pongocad::tools::detail

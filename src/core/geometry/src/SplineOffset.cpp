@@ -1,9 +1,9 @@
 // Curves parallel to a spline. They are not splines themselves, so cubic
 // pieces with the right points and tangents stand in for them.
 
-#include <microcad/core/geometry/Spline.hpp>
+#include <pongocad/core/geometry/Spline.hpp>
 
-#include <microcad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -14,7 +14,7 @@
 #include <utility>
 #include <vector>
 
-namespace microcad::core::geometry {
+namespace pongocad::core::geometry {
 
 namespace {
 
@@ -335,4 +335,4 @@ std::vector<Spline> Spline::offset(double distance) const {
     return result;
 }
 
-} // namespace microcad::core::geometry
+} // namespace pongocad::core::geometry

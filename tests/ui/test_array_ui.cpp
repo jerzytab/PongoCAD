@@ -1,8 +1,8 @@
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/ui/ArrayDialog.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/MainWindow.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/ui/ArrayDialog.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/MainWindow.hpp>
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -17,12 +17,12 @@
 #include <QSpinBox>
 #include <QTimer>
 
-namespace geo = microcad::core::geometry;
-namespace model = microcad::core::model;
+namespace geo = pongocad::core::geometry;
+namespace model = pongocad::core::model;
 using Catch::Approx;
-using microcad::tools::ArrayForm;
-using microcad::tools::ToolKind;
-using microcad::ui::ArrayDialog;
+using pongocad::tools::ArrayForm;
+using pongocad::tools::ToolKind;
+using pongocad::ui::ArrayDialog;
 
 namespace {
 
@@ -91,12 +91,12 @@ TEST_CASE("The window of an array", "[ui][array]") {
 }
 
 TEST_CASE("SZYKKLAS goes from its window to the drawing and back", "[ui][array]") {
-    microcad::ui::MainWindow window;
+    pongocad::ui::MainWindow window;
     const auto run = [&](const char* line) {
         QMetaObject::invokeMethod(&window, "onCommandSubmitted", Qt::DirectConnection, Q_ARG(QString, QString::fromUtf8(line)));
     };
     run("_NEW");
-    auto* canvas = window.findChild<microcad::ui::CanvasWidget*>();
+    auto* canvas = window.findChild<pongocad::ui::CanvasWidget*>();
     REQUIRE(canvas != nullptr);
     run("_LINE");
     for (const char* at : {"10,0", "20,0"}) {

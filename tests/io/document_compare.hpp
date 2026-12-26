@@ -3,11 +3,11 @@
 // Shared helpers for io round-trip tests: build a document that uses every
 // entity type and compare two documents field by field.
 
-#include <microcad/core/geometry/Dimension.hpp>
-#include <microcad/core/geometry/Primitives.hpp>
-#include <microcad/core/geometry/Spline.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/Document.hpp>
+#include <pongocad/core/geometry/Dimension.hpp>
+#include <pongocad/core/geometry/Primitives.hpp>
+#include <pongocad/core/geometry/Spline.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/Document.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -19,7 +19,7 @@
 #include <variant>
 #include <vector>
 
-namespace microcad::test {
+namespace pongocad::test {
 
 using core::geometry::Angle;
 using core::geometry::Arc;
@@ -587,4 +587,4 @@ inline Document makeSampleDrawing() {
     return doc;
 }
 
-} // namespace microcad::test
+} // namespace pongocad::test

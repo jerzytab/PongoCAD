@@ -1,26 +1,26 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include <microcad/core/geometry/Primitives.hpp>
-#include <microcad/core/geometry/Region.hpp>
-#include <microcad/core/geometry/Vec2.hpp>
-#include <microcad/core/model/Document.hpp>
-#include <microcad/core/snap/SnapEngine.hpp>
+#include <pongocad/core/geometry/Primitives.hpp>
+#include <pongocad/core/geometry/Region.hpp>
+#include <pongocad/core/geometry/Vec2.hpp>
+#include <pongocad/core/model/Document.hpp>
+#include <pongocad/core/snap/SnapEngine.hpp>
 
 #include <cmath>
 #include <numbers>
 
 namespace {
 
-using microcad::core::geometry::areClose;
-using microcad::core::geometry::Circle;
-using microcad::core::geometry::LineSegment;
-using microcad::core::geometry::Vec2;
-using microcad::core::model::Document;
-using microcad::core::model::Layer;
-using microcad::core::model::LayerId;
-using microcad::core::snap::SnapEngine;
-using microcad::core::snap::SnapSettings;
-using microcad::core::snap::SnapType;
+using pongocad::core::geometry::areClose;
+using pongocad::core::geometry::Circle;
+using pongocad::core::geometry::LineSegment;
+using pongocad::core::geometry::Vec2;
+using pongocad::core::model::Document;
+using pongocad::core::model::Layer;
+using pongocad::core::model::LayerId;
+using pongocad::core::snap::SnapEngine;
+using pongocad::core::snap::SnapSettings;
+using pongocad::core::snap::SnapType;
 
 constexpr double kAperture = 5.0;
 constexpr LayerId kLayerOsie{3};
@@ -167,8 +167,8 @@ TEST_CASE("SnapEngine Intersection ignores entities far from the cursor", "[core
 }
 
 TEST_CASE("SnapEngine finds the centre of an arc whose box excludes it", "[core][snap][index]") {
-    using microcad::core::geometry::Angle;
-    using microcad::core::geometry::Arc;
+    using pongocad::core::geometry::Angle;
+    using pongocad::core::geometry::Arc;
 
     Document doc;
     doc.addEntity(Arc{Vec2{500.0, 500.0}, 100.0, Angle::fromDegrees(10.0), Angle::fromDegrees(80.0)});
@@ -204,19 +204,19 @@ TEST_CASE("SnapEngine grid snap is used only when no object snap applies", "[cor
 }
 
 TEST_CASE("Quadrant on a circle beats the centre reached over its rim", "[core][snap]") {
-    microcad::core::model::Document doc;
-    doc.addEntity(microcad::core::geometry::Circle{{0.0, 0.0}, 50.0});
-    microcad::core::snap::SnapEngine snap;
+    pongocad::core::model::Document doc;
+    doc.addEntity(pongocad::core::geometry::Circle{{0.0, 0.0}, 50.0});
+    pongocad::core::snap::SnapEngine snap;
     auto settings = snap.settings();
     settings.quadrant = true;
     snap.setSettings(settings);
-    CHECK(snap.findBestSnap(doc, {50.5, 0.5}, 2.0).type == microcad::core::snap::SnapType::Quadrant);
+    CHECK(snap.findBestSnap(doc, {50.5, 0.5}, 2.0).type == pongocad::core::snap::SnapType::Quadrant);
     // Elsewhere on the rim the centre is still offered.
-    CHECK(snap.findBestSnap(doc, {35.4, 35.4}, 2.0).type == microcad::core::snap::SnapType::Center);
+    CHECK(snap.findBestSnap(doc, {35.4, 35.4}, 2.0).type == pongocad::core::snap::SnapType::Center);
 }
 
 TEST_CASE("Snapping to the corners, sides and centroid of a region", "[core][snap][region]") {
-    using namespace microcad::core::geometry;
+    using namespace pongocad::core::geometry;
     Document doc;
     doc.addEntity(combined(
         std::vector{Polyline::makeRectangle({0.0, 0.0}, {100.0, 60.0})},
@@ -235,7 +235,7 @@ TEST_CASE("Snapping to the corners, sides and centroid of a region", "[core][sna
 }
 
 TEST_CASE("Arcs that stand for an ellipse in a region are no places to snap to", "[core][snap][region]") {
-    using namespace microcad::core::geometry;
+    using namespace pongocad::core::geometry;
     const Ellipse ellipse{Vec2{0.0, 0.0}, Vec2{80.0, 0.0}, 0.5};
     std::vector<double> params{0.0, kPi, kTwoPi};
     const auto at = [&](double t) { return ellipse.pointAt(Angle::fromRadians(t)); };
@@ -271,8 +271,8 @@ TEST_CASE("Pointing at a curve anywhere finds the tangent on that side", "[core]
     }
     SECTION("an arc has only those on its drawn part") {
         Document doc;
-        doc.addEntity(microcad::core::geometry::Arc{
-            Vec2{0.0, 0.0}, 50.0, microcad::core::geometry::Angle::fromDegrees(0.0), microcad::core::geometry::Angle::fromDegrees(180.0)
+        doc.addEntity(pongocad::core::geometry::Arc{
+            Vec2{0.0, 0.0}, 50.0, pongocad::core::geometry::Angle::fromDegrees(0.0), pongocad::core::geometry::Angle::fromDegrees(180.0)
         });
         const auto found = snap.findBestSnap(doc, Vec2{36.0, 36.0}, kAperture, from);
         CHECK(touches(found));

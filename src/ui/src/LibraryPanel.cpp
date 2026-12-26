@@ -1,9 +1,9 @@
-#include <microcad/ui/LibraryPanel.hpp>
+#include <pongocad/ui/LibraryPanel.hpp>
 
 #include "DockTitle.hpp"
 #include "Translated.hpp"
 
-#include <microcad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
 
 #include <QComboBox>
 #include <QFormLayout>
@@ -17,7 +17,7 @@
 
 #include <algorithm>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -163,7 +163,7 @@ void LibraryPanel::refresh() {
     if (packages_.empty()) {
         details_->setText(tl(
             "There are no packages yet. Add one in the Marketplace window in the Insert menu or by dragging a "
-            ".mcpack file onto the window."));
+            ".pongopack file onto the window."));
     } else if (!words.isEmpty() && shown == 0) {
         details_->setText(tl("Nothing matches the search text."));
     } else if (chosen) {
@@ -205,4 +205,4 @@ void LibraryPanel::setUnitMillimetres(double length) {
     }
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

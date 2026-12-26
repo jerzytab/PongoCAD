@@ -1,10 +1,10 @@
-// Arc lengths, ordinates and radii with a jog in DXF and .mcad files.
+// Arc lengths, ordinates and radii with a jog in DXF and .pongo files.
 
-#include <microcad/core/geometry/Dimension.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/Document.hpp>
-#include <microcad/io/dxf/DxfFactory.hpp>
-#include <microcad/io/native/NativeSerializer.hpp>
+#include <pongocad/core/geometry/Dimension.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/Document.hpp>
+#include <pongocad/io/dxf/DxfFactory.hpp>
+#include <pongocad/io/native/NativeSerializer.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -14,10 +14,10 @@
 #include <string>
 #include <vector>
 
-namespace dxf = microcad::io::dxf;
-namespace geo = microcad::core::geometry;
-namespace model = microcad::core::model;
-namespace native = microcad::io::native;
+namespace dxf = pongocad::io::dxf;
+namespace geo = pongocad::core::geometry;
+namespace model = pongocad::core::model;
+namespace native = pongocad::io::native;
 
 namespace {
 
@@ -82,7 +82,7 @@ void checkAll(const model::Document& doc) {
 
 } // namespace
 
-TEST_CASE("The new dimensions come back from .mcad", "[io][native][dimension]") {
+TEST_CASE("The new dimensions come back from .pongo", "[io][native][dimension]") {
     const auto text = native::serialize(drawing());
     CHECK(text.contains("\"schema_version\": 56"));
     const auto back = native::deserialize(text);
@@ -91,7 +91,7 @@ TEST_CASE("The new dimensions come back from .mcad", "[io][native][dimension]") 
 }
 
 TEST_CASE("The new dimensions come back from DXF as what AutoCAD has", "[io][dxf][dimension]") {
-    const auto path = std::filesystem::temp_directory_path() / "microcad_round_dimensions.dxf";
+    const auto path = std::filesystem::temp_directory_path() / "pongocad_round_dimensions.dxf";
     REQUIRE(dxf::makeDxfWriter()->writeFile(drawing(), path));
     const auto text = contentOf(path);
     for (const auto* record : {"ARC_DIMENSION", "LARGE_RADIAL_DIMENSION", "AcDbOrdinateDimension"}) {

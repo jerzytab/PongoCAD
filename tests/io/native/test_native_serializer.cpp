@@ -1,9 +1,9 @@
 #include "../document_compare.hpp"
 
-#include <microcad/core/model/SlopeStrokes.hpp>
-#include <microcad/core/model/Associations.hpp>
-#include <microcad/core/text/Language.hpp>
-#include <microcad/io/native/NativeSerializer.hpp>
+#include <pongocad/core/model/SlopeStrokes.hpp>
+#include <pongocad/core/model/Associations.hpp>
+#include <pongocad/core/text/Language.hpp>
+#include <pongocad/io/native/NativeSerializer.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -15,23 +15,23 @@
 
 namespace {
 
-namespace native = microcad::io::native;
-using microcad::test::isClose;
-using microcad::test::makeSampleDrawing;
-using microcad::test::requireSameDrawing;
+namespace native = pongocad::io::native;
+using pongocad::test::isClose;
+using pongocad::test::makeSampleDrawing;
+using pongocad::test::requireSameDrawing;
 
 // Every value must survive exactly: the native format is lossless.
 constexpr double kExact = 0.0;
 
 struct InEnglish {
-    InEnglish() { microcad::core::text::setLanguage(microcad::core::text::Language::English); }
-    ~InEnglish() { microcad::core::text::setLanguage(microcad::core::text::Language::Polish); }
+    InEnglish() { pongocad::core::text::setLanguage(pongocad::core::text::Language::English); }
+    ~InEnglish() { pongocad::core::text::setLanguage(pongocad::core::text::Language::Polish); }
     InEnglish(const InEnglish&) = delete;
     InEnglish& operator=(const InEnglish&) = delete;
 };
 
 std::filesystem::path tempPath(const std::string& name) {
-    return std::filesystem::temp_directory_path() / ("microcad_test_" + name);
+    return std::filesystem::temp_directory_path() / ("pongocad_test_" + name);
 }
 
 std::string replaceFirst(std::string text, const std::string& from, const std::string& to) {
@@ -58,7 +58,7 @@ TEST_CASE("Errors of a drawing file are in the language of the program", "[io][n
     const auto drawing = makeSampleDrawing();
     const auto text = native::serialize(drawing);
     const InEnglish english;
-    CHECK(native::deserialize("{}").error().message == "This is not a MicroCAD drawing");
+    CHECK(native::deserialize("{}").error().message == "This is not a PongoCAD drawing");
     const auto noLayers = native::deserialize(replaceFirst(text, "\"layers\"", "\"none\""));
     REQUIRE_FALSE(noLayers.has_value());
     CHECK(noLayers.error().message.starts_with("file: "));
@@ -70,13 +70,13 @@ TEST_CASE("Native format: new entities after loading get fresh ids", "[io][nativ
     auto loaded = native::deserialize(native::serialize(original));
     REQUIRE(loaded.has_value());
 
-    const auto newId = loaded->addEntity(microcad::test::LineSegment{});
+    const auto newId = loaded->addEntity(pongocad::test::LineSegment{});
 
     CHECK(newId.value > original.entities().back().id.value);
 }
 
 TEST_CASE("Native format: an empty drawing round-trips", "[io][native]") {
-    const microcad::core::model::Document empty;
+    const pongocad::core::model::Document empty;
 
     const auto loaded = native::deserialize(native::serialize(empty));
 
@@ -87,7 +87,7 @@ TEST_CASE("Native format: an empty drawing round-trips", "[io][native]") {
 TEST_CASE("Native format names its format and schema version", "[io][native]") {
     const auto json = native::serialize(makeSampleDrawing());
 
-    CHECK(json.find(R"("format": "microcad-drawing")") != std::string::npos);
+    CHECK(json.find(R"("format": "pongocad-drawing")") != std::string::npos);
     CHECK(json.find(R"("schema_version": 54)") != std::string::npos);
 }
 
@@ -119,7 +119,7 @@ TEST_CASE("Native format rejects broken or foreign files", "[io][native]") {
 }
 
 TEST_CASE("Native files are written and read back", "[io][native]") {
-    const auto path = tempPath("roundtrip.mcad");
+    const auto path = tempPath("roundtrip.pongo");
     const auto original = makeSampleDrawing();
 
     REQUIRE(native::saveFile(original, path).has_value());
@@ -131,7 +131,7 @@ TEST_CASE("Native files are written and read back", "[io][native]") {
 }
 
 TEST_CASE("Saving replaces an existing file", "[io][native]") {
-    const auto path = tempPath("replace.mcad");
+    const auto path = tempPath("replace.pongo");
     {
         std::ofstream old{path};
         old << "old content";
@@ -144,7 +144,7 @@ TEST_CASE("Saving replaces an existing file", "[io][native]") {
 }
 
 TEST_CASE("Files are compressed, and older plain ones still open", "[io][native]") {
-    const auto path = tempPath("compressed.mcad");
+    const auto path = tempPath("compressed.pongo");
     const auto write = [&](const std::string& content) { std::ofstream{path, std::ios::binary | std::ios::trunc} << content; };
     const auto original = makeSampleDrawing();
     REQUIRE(native::saveFile(original, path).has_value());
@@ -154,9 +154,11 @@ TEST_CASE("Files are compressed, and older plain ones still open", "[io][native]
         content.assign(std::istreambuf_iterator<char>{file}, {});
     }
     const auto plain = native::serialize(original);
-    CHECK(content.starts_with("MCAD"));
+    CHECK(content.starts_with("PONG"));
     CHECK(content.size() * 3 < plain.size());
     CHECK_FALSE(content.contains("schema_version"));
+    write("MCAD" + content.substr(4)); // as MicroCAD wrote it
+    CHECK(native::loadFile(path).has_value());
 
     write(plain);
     const auto older = native::loadFile(path);
@@ -180,7 +182,7 @@ TEST_CASE("Files are compressed, and older plain ones still open", "[io][native]
 }
 
 TEST_CASE("Loading a missing file reports an error", "[io][native]") {
-    const auto result = native::loadFile(tempPath("does_not_exist.mcad"));
+    const auto result = native::loadFile(tempPath("does_not_exist.pongo"));
 
     REQUIRE_FALSE(result.has_value());
     CHECK_FALSE(result.error().message.empty());
@@ -192,15 +194,15 @@ TEST_CASE("Files without line styles read as continuous lines", "[io][native][li
         "layers": [{"id": 1, "name": "0", "color": {"r": 1, "g": 2, "b": 3},
                     "visible": true, "frozen": false, "locked": false}],
         "entities": [{"id": 1, "type": "point", "layer": 1, "color": "bylayer", "position": [0, 0]}]})";
-    const auto doc = microcad::io::native::deserialize(v2);
+    const auto doc = pongocad::io::native::deserialize(v2);
     REQUIRE(doc.has_value());
-    CHECK(doc->layers().front().linetype == microcad::core::model::LinetypeId::continuous());
+    CHECK(doc->layers().front().linetype == pongocad::core::model::LinetypeId::continuous());
     CHECK(doc->entities().front().linetype.isByLayer());
     CHECK(doc->entities().front().lineweight.isByLayer());
 
     std::string bad = v2;
     bad.replace(bad.find(R"("position")"), 0, R"("linetype": "NIEMA", )");
-    CHECK_FALSE(microcad::io::native::deserialize(bad).has_value());
+    CHECK_FALSE(pongocad::io::native::deserialize(bad).has_value());
 }
 
 TEST_CASE("Texts of older files get the Standard style, unknown styles are refused", "[io][native][text]") {
@@ -210,21 +212,21 @@ TEST_CASE("Texts of older files get the Standard style, unknown styles are refus
                     "visible": true, "frozen": false, "locked": false}],
         "entities": [{"id": 1, "type": "text", "layer": 1, "color": "bylayer", "position": [0, 0], "height": 2.5,
                       "rotation_rad": 0, "content": "a", "align_h": "left", "align_v": "baseline"}]})";
-    const auto doc = microcad::io::native::deserialize(v6);
+    const auto doc = pongocad::io::native::deserialize(v6);
     REQUIRE(doc.has_value());
-    using microcad::core::geometry::Text;
-    CHECK(std::get<Text>(doc->entities().front().geometry).style == microcad::core::geometry::TextStyle{});
+    using pongocad::core::geometry::Text;
+    CHECK(std::get<Text>(doc->entities().front().geometry).style == pongocad::core::geometry::TextStyle{});
 
     for (const char* wrong : {R"("style": "NIEMA", )", R"("width_factor": 0, )", R"("oblique_rad": 1.6, )"}) {
         INFO(wrong);
         std::string bad = v6;
         bad.replace(bad.find(R"("content")"), 0, wrong);
-        CHECK_FALSE(microcad::io::native::deserialize(bad).has_value());
+        CHECK_FALSE(pongocad::io::native::deserialize(bad).has_value());
     }
 }
 
 TEST_CASE("Native reader refuses broken blocks", "[io][native][block]") {
-    using namespace microcad::core;
+    using namespace pongocad::core;
     model::Document doc;
     model::Entity line;
     line.geometry = geometry::LineSegment{{0.0, 0.0}, {1.0, 0.0}};
@@ -256,20 +258,20 @@ TEST_CASE("Layouts of a file must be complete", "[io][native][layout]") {
 }
 
 TEST_CASE("Native format: drawings of schema 9 have no attributes", "[io][native][attribute]") {
-    microcad::core::model::Document doc;
-    REQUIRE(doc.defineBlock(microcad::core::model::makeBlock("B", {}, {})));
-    doc.addEntity(microcad::core::model::Insert{doc.findBlock("B"), {}, 1.0, 1.0, {}, {}});
+    pongocad::core::model::Document doc;
+    REQUIRE(doc.defineBlock(pongocad::core::model::makeBlock("B", {}, {})));
+    doc.addEntity(pongocad::core::model::Insert{doc.findBlock("B"), {}, 1.0, 1.0, {}, {}});
     const auto bytes = native::serialize(doc);
     CHECK(bytes.find("attribute") == std::string::npos);
     const auto old = replaceFirst(bytes, "\"schema_version\": 14", "\"schema_version\": 9");
     const auto loaded = native::deserialize(old);
     REQUIRE(loaded.has_value());
-    CHECK(std::get<microcad::core::model::Insert>(loaded->entities()[0].geometry).attributes.empty());
+    CHECK(std::get<pongocad::core::model::Insert>(loaded->entities()[0].geometry).attributes.empty());
 }
 
 TEST_CASE("Native format: tables of schema 12 had a text style and one height", "[io][native][table]") {
-    namespace geo = microcad::core::geometry;
-    microcad::core::model::Document doc;
+    namespace geo = pongocad::core::geometry;
+    pongocad::core::model::Document doc;
     auto table = geo::Table::make(1, 2, 10.0, 5.0);
     table.style = doc.currentTableStyle();
     doc.addEntity(table);
@@ -286,8 +288,8 @@ TEST_CASE("Native format: tables of schema 12 had a text style and one height", 
 }
 
 TEST_CASE("Native format keeps what follows what", "[io][native][links]") {
-    namespace model = microcad::core::model;
-    namespace geo = microcad::core::geometry;
+    namespace model = pongocad::core::model;
+    namespace geo = pongocad::core::geometry;
     model::Document doc;
     const auto line = doc.addEntity(geo::LineSegment{{0, 0}, {10, 0}});
     const auto dimension = doc.addEntity(geo::Dimension{});
@@ -329,7 +331,7 @@ TEST_CASE("Native format keeps what follows what", "[io][native][links]") {
 }
 
 TEST_CASE("Native file: a removed default dimension style stays removed", "[io][native][styles]") {
-    microcad::core::model::Document doc;
+    pongocad::core::model::Document doc;
     auto styles = doc.dimensionStyles();
     styles.styles[0].name = "Plan";
     doc.setDimensionStyles(styles, {{"ISO-25", "Plan"}});
@@ -339,8 +341,8 @@ TEST_CASE("Native file: a removed default dimension style stays removed", "[io][
 }
 
 TEST_CASE("Native format: leaders of schema 53 were in dimension styles", "[io][native][leader]") {
-    namespace geo = microcad::core::geometry;
-    microcad::core::model::Document doc;
+    namespace geo = pongocad::core::geometry;
+    pongocad::core::model::Document doc;
     auto dimensions = doc.dimensionStyles();
     dimensions.styles.push_back(dimensions.styles[0]);
     dimensions.styles[1].name = "Plan";
@@ -365,8 +367,8 @@ TEST_CASE("Native format: leaders of schema 53 were in dimension styles", "[io][
 }
 
 TEST_CASE("Native format: a drawing asks for no newer program than it needs", "[io][native]") {
-    namespace geo = microcad::core::geometry;
-    microcad::core::model::Document doc;
+    namespace geo = pongocad::core::geometry;
+    pongocad::core::model::Document doc;
     const auto has = [&](const char* version) {
         return native::serialize(doc).find(std::string{"\"schema_version\": "} + version) != std::string::npos;
     };
@@ -377,16 +379,16 @@ TEST_CASE("Native format: a drawing asks for no newer program than it needs", "[
     hatch.gradient.emplace();
     doc.addEntity(hatch);
     CHECK(has("15"));
-    microcad::core::model::Entity part;
+    pongocad::core::model::Entity part;
     part.geometry = geo::Region{hatch.loops};
-    REQUIRE(doc.defineBlock(microcad::core::model::makeBlock("B", {}, {part})));
+    REQUIRE(doc.defineBlock(pongocad::core::model::makeBlock("B", {}, {part})));
     CHECK(has("16"));
     doc.addEntity(geo::ConstructionLine{{0.0, 0.0}, {1.0, 0.0}, true});
     CHECK(has("17"));
 }
 
 TEST_CASE("Native file: units of the drawing", "[io][native][units]") {
-    using namespace microcad::core::model;
+    using namespace pongocad::core::model;
     Document doc;
     const auto plain = native::serialize(doc);
     CHECK_FALSE(plain.contains("\"units\"")); // older programs still open it
@@ -401,12 +403,12 @@ TEST_CASE("Native file: units of the drawing", "[io][native][units]") {
 }
 
 TEST_CASE("Native format keeps the draw order", "[io][native][draworder]") {
-    namespace model = microcad::core::model;
+    namespace model = pongocad::core::model;
     using model::Document;
-    using namespace microcad::core::geometry;
+    using namespace pongocad::core::geometry;
     Document doc;
     const auto first = doc.addEntity(LineSegment{{0, 0}, {10, 0}});
-    microcad::core::geometry::Hatch hatch;
+    pongocad::core::geometry::Hatch hatch;
     hatch.loops.push_back(Polyline::makeRectangle({0, 0}, {10, 10}));
     const auto fill = doc.addEntity(hatch);
     const auto last = doc.addEntity(Circle{{5, 5}, 2});
@@ -423,7 +425,7 @@ TEST_CASE("Native format keeps the draw order", "[io][native][draworder]") {
 }
 
 TEST_CASE("Native format keeps the layers frozen in a sheet view", "[io][native][layout]") {
-    namespace model = microcad::core::model;
+    namespace model = pongocad::core::model;
     model::Document doc;
     const auto a = doc.addLayer("A", {});
     const auto layout = doc.makeLayout();
@@ -445,7 +447,7 @@ TEST_CASE("Native format keeps the layers frozen in a sheet view", "[io][native]
 }
 
 TEST_CASE("Native format keeps the looks of layers in a sheet view", "[io][native][layout]") {
-    namespace model = microcad::core::model;
+    namespace model = pongocad::core::model;
     model::Document doc;
     const auto a = doc.addLayer("A", {});
     const auto b = doc.addLayer("B", {});
@@ -471,7 +473,7 @@ TEST_CASE("Native format keeps the looks of layers in a sheet view", "[io][nativ
 }
 
 TEST_CASE("Saved states of layers are kept", "[io][native][layers]") {
-    namespace model = microcad::core::model;
+    namespace model = pongocad::core::model;
     model::Document doc;
     const auto a = doc.addLayer("A", {255, 0, 0});
     CHECK_FALSE(native::serialize(doc).contains("layer_states"));
@@ -496,7 +498,7 @@ TEST_CASE("Saved states of layers are kept", "[io][native][layers]") {
 }
 
 TEST_CASE("Layers that are not printed are kept", "[io][native][layers]") {
-    namespace model = microcad::core::model;
+    namespace model = pongocad::core::model;
     model::Document doc;
     const auto a = doc.addLayer("Pomocnicza", {255, 0, 0});
     CHECK_FALSE(native::serialize(doc).contains("\"printed\""));
@@ -516,8 +518,8 @@ TEST_CASE("Layers that are not printed are kept", "[io][native][layers]") {
 }
 
 TEST_CASE("Dimensions that measure the model from a sheet are kept", "[io][native][links][layout]") {
-    namespace model = microcad::core::model;
-    namespace geo = microcad::core::geometry;
+    namespace model = pongocad::core::model;
+    namespace geo = pongocad::core::geometry;
     model::Document doc;
     doc.addEntity(geo::LineSegment{{0, 0}, {1000, 0}});
     const auto layout = doc.makeLayout();
@@ -547,8 +549,8 @@ TEST_CASE("Dimensions that measure the model from a sheet are kept", "[io][nativ
 }
 
 TEST_CASE("Native format keeps formats of parts of a text", "[io][native][text]") {
-    using namespace microcad::core::geometry;
-    microcad::core::model::Document doc;
+    using namespace pongocad::core::geometry;
+    pongocad::core::model::Document doc;
     Text text{{1.0, 2.0}, 2.5, Angle{}, "Rzut piętra m2"};
     text.columnWidth = 40.0;
     text.spacingFactor = 1.5;
@@ -577,8 +579,8 @@ TEST_CASE("Native format keeps formats of parts of a text", "[io][native][text]"
 }
 
 TEST_CASE("Paragraphs and fractions of texts are kept", "[io][native][text]") {
-    namespace geo = microcad::core::geometry;
-    microcad::core::model::Document document;
+    namespace geo = pongocad::core::geometry;
+    pongocad::core::model::Document document;
     geo::Text text{{1.0, 2.0}, 3.0, geo::Angle{}, "1/2 a\nb\nc"};
     text.columnWidth = 40.0;
     geo::TextFormat stack;
@@ -586,9 +588,9 @@ TEST_CASE("Paragraphs and fractions of texts are kept", "[io][native][text]") {
     text.setRuns({{0, 3, stack}});
     text.setParagraphs({{geo::TextSide::Justify, {}, 0.0}, {{}, geo::TextList::Bullet, 4.0}});
     document.addEntity(text);
-    const auto bytes = microcad::io::native::serialize(document);
+    const auto bytes = pongocad::io::native::serialize(document);
     CHECK(bytes.contains("\"schema_version\": 25"));
-    const auto loaded = microcad::io::native::deserialize(bytes);
+    const auto loaded = pongocad::io::native::deserialize(bytes);
     REQUIRE(loaded.has_value());
     const auto& back = std::get<geo::Text>(loaded->entities().front().geometry);
     CHECK(back.runs == text.runs);
@@ -596,48 +598,48 @@ TEST_CASE("Paragraphs and fractions of texts are kept", "[io][native][text]") {
 }
 
 TEST_CASE("What is said about a block is kept", "[io][native][block]") {
-    namespace model = microcad::core::model;
+    namespace model = pongocad::core::model;
     model::Document document;
     const model::BlockTraits traits{.description = "Śruba\nz łbem", .insertUnit = 4, .uniformScale = true, .explodable = false};
     REQUIRE(document.defineBlock(model::makeBlock("Zwykły", {}, {})));
-    CHECK_FALSE(microcad::io::native::serialize(document).contains("\"schema_version\": 26"));
+    CHECK_FALSE(pongocad::io::native::serialize(document).contains("\"schema_version\": 26"));
     REQUIRE(document.defineBlock(model::makeBlock("Śruba", {}, {}, traits)));
-    const auto bytes = microcad::io::native::serialize(document);
+    const auto bytes = pongocad::io::native::serialize(document);
     CHECK(bytes.contains("\"schema_version\": 26"));
-    const auto loaded = microcad::io::native::deserialize(bytes);
+    const auto loaded = pongocad::io::native::deserialize(bytes);
     REQUIRE(loaded.has_value());
     CHECK(loaded->findBlock("Śruba")->traits == traits);
     CHECK(loaded->findBlock("Zwykły")->traits == model::BlockTraits{});
-    CHECK_FALSE(microcad::io::native::deserialize(replaceFirst(bytes, "\"unit\": 4", "\"unit\": 400")).has_value());
+    CHECK_FALSE(pongocad::io::native::deserialize(replaceFirst(bytes, "\"unit\": 4", "\"unit\": 400")).has_value());
 }
 
 TEST_CASE("Texts and symbols of linetypes are kept", "[io][native][linestyle]") {
-    namespace native = microcad::io::native;
-    microcad::core::model::Document document;
+    namespace native = pongocad::io::native;
+    pongocad::core::model::Document document;
     CHECK_FALSE(native::serialize(document).contains("\"schema_version\": 27"));
-    const microcad::core::geometry::LinePattern pattern{
+    const pongocad::core::geometry::LinePattern pattern{
         .dashes = {20.0, -4.0},
         .marks = {{.at = 22.0, .text = "wA ż", .height = 1.5}, {.at = 5.0, .offset = -0.5, .strokes = {{{0.0, 0.0}, {0.25, -1.0}}}, .filled = true}},
         .fromEnds = true
     };
     document.defineLinetype("WODA", "wodociąg", pattern);
-    microcad::core::model::BlockTraits traits;
-    traits.sign = microcad::core::model::SignKind::AreaAlong;
-    REQUIRE(document.defineBlock(microcad::core::model::makeBlock("Płot", {}, {}, traits)));
+    pongocad::core::model::BlockTraits traits;
+    traits.sign = pongocad::core::model::SignKind::AreaAlong;
+    REQUIRE(document.defineBlock(pongocad::core::model::makeBlock("Płot", {}, {}, traits)));
     const auto bytes = native::serialize(document);
     CHECK(bytes.contains("\"schema_version\": 27"));
     const auto loaded = native::deserialize(bytes);
     REQUIRE(loaded.has_value());
     const auto* linetype = loaded->findLinetypeByName("WODA");
     REQUIRE(linetype != nullptr);
-    CHECK(microcad::test::samePattern(linetype->pattern, pattern, 0.0));
-    CHECK(loaded->findBlock("Płot")->traits.sign == microcad::core::model::SignKind::AreaAlong);
+    CHECK(pongocad::test::samePattern(linetype->pattern, pattern, 0.0));
+    CHECK(loaded->findBlock("Płot")->traits.sign == pongocad::core::model::SignKind::AreaAlong);
     CHECK_FALSE(native::deserialize(replaceFirst(bytes, "\"height\": 1.5", "\"height\": 0")).has_value());
 }
 
 TEST_CASE("Signs of slopes and gates need newer schemas", "[io][native][slope]") {
-    namespace native = microcad::io::native;
-    namespace model = microcad::core::model;
+    namespace native = pongocad::io::native;
+    namespace model = pongocad::core::model;
     model::Document document;
     model::BlockTraits traits;
     traits.sign = model::SignKind::Area;
@@ -663,8 +665,8 @@ TEST_CASE("Signs of slopes and gates need newer schemas", "[io][native][slope]")
 }
 
 TEST_CASE("Constraints of a drawing are kept in the file", "[constraints][native]") {
-    namespace geo = microcad::core::geometry;
-    namespace model = microcad::core::model;
+    namespace geo = pongocad::core::geometry;
+    namespace model = pongocad::core::model;
     model::Document doc;
     const auto one = doc.addEntity(geo::LineSegment{{0, 0}, {10, 0}});
     const auto other = doc.addEntity(geo::LineSegment{{10, 0}, {10, 5}});
@@ -704,8 +706,8 @@ TEST_CASE("Constraints of a drawing are kept in the file", "[constraints][native
 }
 
 TEST_CASE("Native format keeps the width of polylines", "[io][native][width]") {
-    microcad::core::model::Document doc;
-    microcad::test::Polyline line;
+    pongocad::core::model::Document doc;
+    pongocad::test::Polyline line;
     line.vertices = {{{0.0, 0.0}}, {{4.0, 0.0}}};
     doc.addEntity(line);
     CHECK_FALSE(native::serialize(doc).contains("widths")); // older programs still read it

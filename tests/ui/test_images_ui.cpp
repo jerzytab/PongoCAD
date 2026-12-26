@@ -1,15 +1,15 @@
 // Pictures under the drawing: where they lie, how they look, the windows.
 
-#include <microcad/core/commands/Images.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/ui/AttachImageDialog.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/DocumentFile.hpp>
-#include <microcad/ui/ImageStore.hpp>
-#include <microcad/ui/MainWindow.hpp>
-#include <microcad/ui/Plot.hpp>
-#include <microcad/ui/ReferencesDialog.hpp>
-#include <microcad/ui/WorldFile.hpp>
+#include <pongocad/core/commands/Images.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/ui/AttachImageDialog.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/DocumentFile.hpp>
+#include <pongocad/ui/ImageStore.hpp>
+#include <pongocad/ui/MainWindow.hpp>
+#include <pongocad/ui/Plot.hpp>
+#include <pongocad/ui/ReferencesDialog.hpp>
+#include <pongocad/ui/WorldFile.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -27,7 +27,7 @@
 
 #include <string>
 
-using namespace microcad;
+using namespace pongocad;
 namespace geo = core::geometry;
 namespace model = core::model;
 
@@ -235,9 +235,9 @@ TEST_CASE("Window fits and clips a picture of an opened drawing", "[ui][images]"
     const Folder folder;
     model::Document document;
     document.addEntity(placed(folder.picture("skan.png")));
-    REQUIRE(ui::saveDrawing(document, ui::toPath(folder.file("plan.mcad"))));
+    REQUIRE(ui::saveDrawing(document, ui::toPath(folder.file("plan.pongo"))));
     ui::MainWindow window;
-    REQUIRE(window.openDrawingFile(folder.file("plan.mcad")));
+    REQUIRE(window.openDrawingFile(folder.file("plan.pongo")));
     auto* canvas = window.findChild<ui::CanvasWidget*>();
     const auto run = [&](const char* command) {
         QMetaObject::invokeMethod(&window, "onCommandSubmitted", Qt::DirectConnection, Q_ARG(QString, QString::fromUtf8(command)));
@@ -251,7 +251,7 @@ TEST_CASE("Window fits and clips a picture of an opened drawing", "[ui][images]"
     REQUIRE(canvas->submitToolInput(QStringLiteral("10,10")));
     REQUIRE(canvas->submitToolInput(QStringLiteral("210,110")));
     run("ZAPISZ");
-    const auto saved = ui::loadDrawing(ui::toPath(folder.file("plan.mcad")));
+    const auto saved = ui::loadDrawing(ui::toPath(folder.file("plan.pongo")));
     REQUIRE(saved);
     CHECK(saved->missingReferences.isEmpty());
     const auto& image = std::get<model::RasterImage>(saved->document.entities().front().geometry);
@@ -259,7 +259,7 @@ TEST_CASE("Window fits and clips a picture of an opened drawing", "[ui][images]"
     CHECK(geo::areClose(image.boundingBox().max, {210.0, 110.0}));
 
     REQUIRE(QFile::remove(folder.file("skan.png")));
-    const auto lost = ui::loadDrawing(ui::toPath(folder.file("plan.mcad")));
+    const auto lost = ui::loadDrawing(ui::toPath(folder.file("plan.pongo")));
     REQUIRE(lost);
     REQUIRE(lost->missingReferences.size() == 1);
     CHECK(lost->missingReferences.front().contains(QStringLiteral("skan.png")));

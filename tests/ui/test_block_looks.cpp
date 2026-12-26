@@ -1,14 +1,14 @@
 // Looks of blocks in the main window: the block editor, its window, the grip of
 // an insert and the window of INSERT.
 
-#include <microcad/core/model/Block.hpp>
-#include <microcad/io/native/NativeSerializer.hpp>
-#include <microcad/ui/BlockChoiceDialog.hpp>
-#include <microcad/ui/BlockLooksDialog.hpp>
-#include <microcad/ui/BlockParametersDialog.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/InsertBlockDialog.hpp>
-#include <microcad/ui/MainWindow.hpp>
+#include <pongocad/core/model/Block.hpp>
+#include <pongocad/io/native/NativeSerializer.hpp>
+#include <pongocad/ui/BlockChoiceDialog.hpp>
+#include <pongocad/ui/BlockLooksDialog.hpp>
+#include <pongocad/ui/BlockParametersDialog.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/InsertBlockDialog.hpp>
+#include <pongocad/ui/MainWindow.hpp>
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -31,13 +31,13 @@
 
 #include <array>
 
-namespace geo = microcad::core::geometry;
-namespace model = microcad::core::model;
-namespace native = microcad::io::native;
+namespace geo = pongocad::core::geometry;
+namespace model = pongocad::core::model;
+namespace native = pongocad::io::native;
 using Catch::Approx;
-using microcad::ui::BlockLooksDialog;
-using microcad::ui::CanvasWidget;
-using microcad::ui::MainWindow;
+using pongocad::ui::BlockLooksDialog;
+using pongocad::ui::CanvasWidget;
+using pongocad::ui::MainWindow;
 
 namespace {
 
@@ -50,7 +50,7 @@ struct Session {
 
     Session() {
         QSettings{}.remove(QStringLiteral("files/recent"));
-        path = std::filesystem::path{folder.path().toStdU16String()} / "rysunek.mcad";
+        path = std::filesystem::path{folder.path().toStdU16String()} / "rysunek.pongo";
         model::Document doc;
         model::Entity frame;
         frame.geometry = geo::Polyline::makeRectangle({0, 0}, {100, 20});
@@ -229,9 +229,9 @@ TEST_CASE("The window of INSERT offers the looks of the block", "[ui][block][loo
     model::Entity line;
     line.geometry = geo::LineSegment{{0, 0}, {10, 0}};
     const std::array blocks{model::makeBlock("Door", {}, {line}, traits), model::makeBlock("Plain", {}, {line})};
-    microcad::tools::ToolSettings settings;
+    pongocad::tools::ToolSettings settings;
     settings.insertBlock = "Door";
-    microcad::ui::InsertBlockDialog dialog{blocks, settings, [](const auto&, const QSize& size) { return QPixmap{size}; }};
+    pongocad::ui::InsertBlockDialog dialog{blocks, settings, [](const auto&, const QSize& size) { return QPixmap{size}; }};
     auto* look = dialog.findChild<QComboBox*>(QStringLiteral("insertLook"));
     CHECK_FALSE(look->isHidden());
     CHECK(look->currentText() == QStringLiteral("Top"));
@@ -246,13 +246,13 @@ TEST_CASE("The windows choose the looks a parameter and a list work in", "[ui][b
     model::BlockBehavior behavior;
     behavior.parameters = {{"Width", {0, 0}, {90, 0}}, {"Height", {0, 0}, {0, 200}}};
     {
-        microcad::ui::BlockParametersDialog plain{behavior};
+        pongocad::ui::BlockParametersDialog plain{behavior};
         auto* table = plain.findChild<QTableWidget*>(QStringLiteral("blockParameters"));
         CHECK(table->isColumnHidden(table->columnCount() - 2));
     }
     behavior.looks = {"View", {5, 6}, {{"Top", 1}, {"Front", 2}}};
     behavior.parameters[1].offIn = 1;
-    microcad::ui::BlockParametersDialog dialog{behavior};
+    pongocad::ui::BlockParametersDialog dialog{behavior};
     auto* table = dialog.findChild<QTableWidget*>(QStringLiteral("blockParameters"));
     const int column = table->columnCount() - 2;
     CHECK_FALSE(table->isColumnHidden(column));
@@ -266,7 +266,7 @@ TEST_CASE("The windows choose the looks a parameter and a list work in", "[ui][b
     CHECK(dialog.behavior().parameters[0].offIn == 2);
     CHECK(dialog.behavior().parameters[1].offIn == 1);
 
-    microcad::ui::BlockChoiceDialog list{behavior};
+    pongocad::ui::BlockChoiceDialog list{behavior};
     list.findChild<QToolButton*>(QStringLiteral("choiceLooks"))->findChildren<QCheckBox*>()[0]->setChecked(false);
     list.accept();
     REQUIRE(list.behavior().choices.size() == 1);

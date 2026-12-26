@@ -1,8 +1,8 @@
-#include <microcad/assistant/Usage.hpp>
+#include <pongocad/assistant/Usage.hpp>
 
 #include <array>
 
-namespace microcad::assistant {
+namespace pongocad::assistant {
 
 namespace {
 
@@ -95,4 +95,4 @@ ChatUsage usageOf(const QString& model, const TokenCount& count, QDate day) {
     return out;
 }
 
-} // namespace microcad::assistant
+} // namespace pongocad::assistant

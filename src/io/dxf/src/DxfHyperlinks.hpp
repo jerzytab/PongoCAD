@@ -2,7 +2,7 @@
 
 // Hyperlinks of objects: extended data of the application PE_URL.
 
-#include <microcad/core/model/Hyperlink.hpp>
+#include <pongocad/core/model/Hyperlink.hpp>
 
 #include <libdxfrw.h>
 
@@ -12,7 +12,7 @@
 #include <string_view>
 #include <vector>
 
-namespace microcad::io::dxf {
+namespace pongocad::io::dxf {
 
 inline constexpr std::string_view kHyperlinkApplication = "PE_URL";
 
@@ -26,4 +26,4 @@ inline constexpr std::string_view kHyperlinkApplication = "PE_URL";
     std::string dxf, const std::vector<std::shared_ptr<const core::model::Hyperlink>>& links
 );
 
-} // namespace microcad::io::dxf
+} // namespace pongocad::io::dxf

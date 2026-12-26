@@ -3,11 +3,11 @@
 
 #include "BuiltinTools.hpp"
 
-#include <microcad/core/geometry/Region.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/HatchBoundary.hpp>
-#include <microcad/core/model/Measure.hpp>
-#include <microcad/tools/EntityProperties.hpp>
+#include <pongocad/core/geometry/Region.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/HatchBoundary.hpp>
+#include <pongocad/core/model/Measure.hpp>
+#include <pongocad/tools/EntityProperties.hpp>
 
 #include <algorithm>
 #include <array>
@@ -18,7 +18,7 @@
 #include <variant>
 #include <vector>
 
-namespace microcad::tools::detail {
+namespace pongocad::tools::detail {
 
 namespace {
 
@@ -514,4 +514,4 @@ std::unique_ptr<Tool> makeInquiryTool(ToolKind kind) {
     }
 }
 
-} // namespace microcad::tools::detail
+} // namespace pongocad::tools::detail

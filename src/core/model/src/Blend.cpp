@@ -1,7 +1,7 @@
-#include <microcad/core/model/Blend.hpp>
+#include <pongocad/core/model/Blend.hpp>
 
-#include <microcad/core/geometry/Ellipse.hpp>
-#include <microcad/core/geometry/Primitives.hpp>
+#include <pongocad/core/geometry/Ellipse.hpp>
+#include <pongocad/core/geometry/Primitives.hpp>
 
 #include <algorithm>
 #include <array>
@@ -10,7 +10,7 @@
 #include <utility>
 #include <variant>
 
-namespace microcad::core::model {
+namespace pongocad::core::model {
 
 namespace {
 
@@ -164,4 +164,4 @@ std::expected<geo::Spline, EditError> blendCurves(
     return bezier({from[0], from[1], from[2], to[2], to[1], to[0]});
 }
 
-} // namespace microcad::core::model
+} // namespace pongocad::core::model

@@ -1,12 +1,12 @@
-#include <microcad/core/model/LayerState.hpp>
+#include <pongocad/core/model/LayerState.hpp>
 
-#include <microcad/core/model/Document.hpp>
-#include <microcad/core/model/LayerHistory.hpp>
+#include <pongocad/core/model/Document.hpp>
+#include <pongocad/core/model/LayerHistory.hpp>
 
 #include <algorithm>
 #include <utility>
 
-namespace microcad::core::model {
+namespace pongocad::core::model {
 
 LayerState captureLayerState(const Document& document, std::string name, std::string description) {
     return {std::move(name), std::move(description), document.activeLayerId(), document.layers()};
@@ -37,4 +37,4 @@ LayerTable layersOfState(const Document& document, const LayerState& state, cons
     return out;
 }
 
-} // namespace microcad::core::model
+} // namespace pongocad::core::model

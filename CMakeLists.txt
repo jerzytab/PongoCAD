@@ -1,36 +1,36 @@
 cmake_minimum_required(VERSION 3.25)
 
-project(MicroCAD
+project(PongoCAD
     VERSION 0.1.0
     DESCRIPTION "Desktop 2D CAD Editor in C++23 and Qt 6 with DXF support"
     LANGUAGES CXX
 )
-set(MICROCAD_RELEASE_NAME "Universalis") # shown beside the version while the program starts
+set(PONGOCAD_RELEASE_NAME "Universalis") # shown beside the version while the program starts
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-option(MICROCAD_BUILD_TESTS "Build unit and integration tests" ON)
-option(MICROCAD_BUILD_APP "Build GUI application (requires Qt 6)" ON)
-option(MICROCAD_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" ON)
-option(MICROCAD_ENABLE_SANITIZERS "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
+option(PONGOCAD_BUILD_TESTS "Build unit and integration tests" ON)
+option(PONGOCAD_BUILD_APP "Build GUI application (requires Qt 6)" ON)
+option(PONGOCAD_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" ON)
+option(PONGOCAD_ENABLE_SANITIZERS "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
 
 # Common compiler warnings target
-add_library(microcad_warnings INTERFACE)
+add_library(pongocad_warnings INTERFACE)
 if(MSVC)
-    target_compile_options(microcad_warnings INTERFACE
+    target_compile_options(pongocad_warnings INTERFACE
         /W4
         /permissive-
         /Zc:__cplusplus
         /utf-8
     )
-    if(MICROCAD_WARNINGS_AS_ERRORS)
-        target_compile_options(microcad_warnings INTERFACE /WX)
+    if(PONGOCAD_WARNINGS_AS_ERRORS)
+        target_compile_options(pongocad_warnings INTERFACE /WX)
     endif()
 else()
-    target_compile_options(microcad_warnings INTERFACE
+    target_compile_options(pongocad_warnings INTERFACE
         -Wall
         -Wextra
         -Wpedantic
@@ -40,19 +40,19 @@ else()
         -Wold-style-cast
         -Woverloaded-virtual
     )
-    if(MICROCAD_WARNINGS_AS_ERRORS)
-        target_compile_options(microcad_warnings INTERFACE -Werror)
+    if(PONGOCAD_WARNINGS_AS_ERRORS)
+        target_compile_options(pongocad_warnings INTERFACE -Werror)
     endif()
 endif()
 
 # Sanitizers target
-add_library(microcad_sanitizers INTERFACE)
-if(MICROCAD_ENABLE_SANITIZERS)
+add_library(pongocad_sanitizers INTERFACE)
+if(PONGOCAD_ENABLE_SANITIZERS)
     if(MSVC)
-        target_compile_options(microcad_sanitizers INTERFACE /fsanitize=address)
+        target_compile_options(pongocad_sanitizers INTERFACE /fsanitize=address)
     else()
-        target_compile_options(microcad_sanitizers INTERFACE -fsanitize=address,undefined -fno-omit-frame-pointer)
-        target_link_options(microcad_sanitizers INTERFACE -fsanitize=address,undefined)
+        target_compile_options(pongocad_sanitizers INTERFACE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        target_link_options(pongocad_sanitizers INTERFACE -fsanitize=address,undefined)
     endif()
 endif()
 
@@ -68,7 +68,7 @@ add_subdirectory(src/core/snap)
 add_subdirectory(src/tools)
 
 # IO & UI & App (Qt 6 dependent)
-if(MICROCAD_BUILD_APP)
+if(PONGOCAD_BUILD_APP)
     find_package(Qt6 COMPONENTS Core Gui Network Widgets PrintSupport Svg REQUIRED)
     qt_standard_project_setup()
 
@@ -84,7 +84,7 @@ if(MICROCAD_BUILD_APP)
 endif()
 
 # Tests
-if(MICROCAD_BUILD_TESTS)
+if(PONGOCAD_BUILD_TESTS)
     enable_testing()
     find_package(Catch2 3 CONFIG QUIET)
     if(NOT Catch2_FOUND)

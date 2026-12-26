@@ -1,18 +1,18 @@
 #include "../../tools/fake_host.hpp"
 
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/Document.hpp>
-#include <microcad/tools/EntityProperties.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/Document.hpp>
+#include <pongocad/tools/EntityProperties.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <memory>
 #include <vector>
 
-namespace geo = microcad::core::geometry;
-namespace commands = microcad::core::commands;
-using namespace microcad::core::model;
+namespace geo = pongocad::core::geometry;
+namespace commands = pongocad::core::commands;
+using namespace pongocad::core::model;
 
 TEST_CASE("A new drawing has the metric linetypes", "[model][linestyle]") {
     const Document doc;
@@ -72,13 +72,13 @@ TEST_CASE("New objects take the current line settings, undoably", "[model][lines
 }
 
 TEST_CASE("Copies keep the line style of the original", "[tools][linestyle]") {
-    microcad::test::FakeHost host;
+    pongocad::test::FakeHost host;
     const auto hidden = host.doc.findLinetypeByName("HIDDEN")->id;
     const auto id = host.doc.addEntity(
         geo::LineSegment{{0.0, 0.0}, {10.0, 0.0}}, std::nullopt, std::nullopt, hidden, Lineweight{50}, 0.5
     );
     host.selected = {id};
-    auto tool = microcad::tools::makeTool(microcad::tools::ToolKind::Copy);
+    auto tool = pongocad::tools::makeTool(pongocad::tools::ToolKind::Copy);
     tool->start(host);
     tool->onPoint(host, {0.0, 0.0});
     tool->onPoint(host, {0.0, 5.0});
@@ -90,7 +90,7 @@ TEST_CASE("Copies keep the line style of the original", "[tools][linestyle]") {
 }
 
 TEST_CASE("The palette edits linetype, scale and lineweight", "[tools][properties][linestyle]") {
-    using namespace microcad::tools;
+    using namespace pongocad::tools;
     Document doc;
     const std::vector ids{doc.addEntity(geo::Circle{{0.0, 0.0}, 1.0}), doc.addEntity(geo::Point{{0.0, 0.0}})};
     const auto center = doc.findLinetypeByName("CENTER")->id;

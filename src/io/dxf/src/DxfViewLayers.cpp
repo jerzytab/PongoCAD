@@ -2,7 +2,7 @@
 
 #include "DxfRecords.hpp"
 
-#include <microcad/io/dxf/AciColors.hpp>
+#include <pongocad/io/dxf/AciColors.hpp>
 
 #include <algorithm>
 #include <cstdlib>
@@ -11,7 +11,7 @@
 #include <span>
 #include <utility>
 
-namespace microcad::io::dxf {
+namespace pongocad::io::dxf {
 
 namespace {
 
@@ -189,4 +189,4 @@ std::string LayerLookWriter::objects(const HandleOf& linetype) const {
     return out;
 }
 
-} // namespace microcad::io::dxf
+} // namespace pongocad::io::dxf

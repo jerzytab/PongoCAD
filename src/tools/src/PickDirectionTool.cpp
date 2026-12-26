@@ -2,11 +2,11 @@
 
 #include "BuiltinTools.hpp"
 
-#include <microcad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
 
 #include <utility>
 
-namespace microcad::tools::detail {
+namespace pongocad::tools::detail {
 
 namespace {
 
@@ -113,4 +113,4 @@ std::unique_ptr<Tool> makePickDirectionTool() {
     return std::make_unique<PickDirectionTool>();
 }
 
-} // namespace microcad::tools::detail
+} // namespace pongocad::tools::detail

@@ -1,11 +1,11 @@
 // MainWindow: the looks of the block being edited. Which one is shown is not a
 // change of the block, so it is neither saved nor undone.
 
-#include <microcad/ui/MainWindow.hpp>
+#include <pongocad/ui/MainWindow.hpp>
 
-#include <microcad/core/commands/BlockCommands.hpp>
-#include <microcad/ui/BlockLooksDialog.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
+#include <pongocad/core/commands/BlockCommands.hpp>
+#include <pongocad/ui/BlockLooksDialog.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
 
 #include <QAction>
 #include <QComboBox>
@@ -20,7 +20,7 @@
 
 #include "Translated.hpp"
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace model = core::model;
 
@@ -160,4 +160,4 @@ void MainWindow::toggleOtherLooks() {
                                           : tl("BVMODE Objects of other looks are not shown."));
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

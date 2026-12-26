@@ -1,7 +1,7 @@
-#include <microcad/core/commands/FindText.hpp>
-#include <microcad/core/geometry/Primitives.hpp>
-#include <microcad/core/model/Document.hpp>
-#include <microcad/tools/ObjectFilter.hpp>
+#include <pongocad/core/commands/FindText.hpp>
+#include <pongocad/core/geometry/Primitives.hpp>
+#include <pongocad/core/model/Document.hpp>
+#include <pongocad/tools/ObjectFilter.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -9,14 +9,14 @@
 #include <string>
 #include <vector>
 
-namespace geo = microcad::core::geometry;
-namespace model = microcad::core::model;
-using namespace microcad::tools;
+namespace geo = pongocad::core::geometry;
+namespace model = pongocad::core::model;
+using namespace pongocad::tools;
 using Ids = std::vector<model::EntityId>;
 using enum FilterComparison;
 
 TEST_CASE("A pattern fits the whole text", "[tools][filter]") {
-    using microcad::core::commands::matchesPattern;
+    using pongocad::core::commands::matchesPattern;
     CHECK(matchesPattern("Osie główne", "osie*"));
     CHECK(matchesPattern("ŁUK", "łuk"));
     CHECK(matchesPattern("DN100", "DN?00"));

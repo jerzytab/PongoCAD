@@ -1,7 +1,7 @@
-#include <microcad/core/commands/Purge.hpp>
+#include <pongocad/core/commands/Purge.hpp>
 
-#include <microcad/core/commands/BlockCommands.hpp>
-#include <microcad/core/model/References.hpp>
+#include <pongocad/core/commands/BlockCommands.hpp>
+#include <pongocad/core/model/References.hpp>
 
 #include <algorithm>
 #include <cstdint>
@@ -10,7 +10,7 @@
 #include <string_view>
 #include <utility>
 
-namespace microcad::core::commands {
+namespace pongocad::core::commands {
 
 namespace {
 
@@ -212,4 +212,4 @@ std::unique_ptr<Command> removeItems(const model::Document& document, const Tabl
     return all;
 }
 
-} // namespace microcad::core::commands
+} // namespace pongocad::core::commands

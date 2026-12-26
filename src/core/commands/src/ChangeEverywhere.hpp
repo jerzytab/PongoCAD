@@ -1,16 +1,16 @@
 #pragma once
 
-#include <microcad/core/commands/BlockCommands.hpp>
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/core/model/Block.hpp>
-#include <microcad/core/model/References.hpp>
+#include <pongocad/core/commands/BlockCommands.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/model/Block.hpp>
+#include <pongocad/core/model/References.hpp>
 
 #include <memory>
 #include <string>
 #include <utility>
 #include <vector>
 
-namespace microcad::core::commands {
+namespace pongocad::core::commands {
 
 /// `changed(entity)` gives an object as it is to be, or nullopt to leave it.
 /// Asked about all objects, also those in blocks but not in attached drawings.
@@ -57,4 +57,4 @@ std::unique_ptr<Command> changeEverywhere(const model::Document& document, const
     return any ? std::move(change) : nullptr;
 }
 
-} // namespace microcad::core::commands
+} // namespace pongocad::core::commands

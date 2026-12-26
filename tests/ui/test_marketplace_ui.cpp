@@ -1,12 +1,12 @@
 // The Marketplace window against a small server on this computer.
 
-#include <microcad/core/model/Block.hpp>
-#include <microcad/io/package/Marketplace.hpp>
-#include <microcad/ui/DocumentFile.hpp>
-#include <microcad/ui/LibraryPanel.hpp>
-#include <microcad/ui/MainWindow.hpp>
-#include <microcad/ui/MarketClient.hpp>
-#include <microcad/ui/MarketplaceDialog.hpp>
+#include <pongocad/core/model/Block.hpp>
+#include <pongocad/io/package/Marketplace.hpp>
+#include <pongocad/ui/DocumentFile.hpp>
+#include <pongocad/ui/LibraryPanel.hpp>
+#include <pongocad/ui/MainWindow.hpp>
+#include <pongocad/ui/MarketClient.hpp>
+#include <pongocad/ui/MarketplaceDialog.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -33,7 +33,7 @@
 
 #include <map>
 
-using namespace microcad;
+using namespace pongocad;
 namespace geo = core::geometry;
 namespace model = core::model;
 namespace package = io::package;
@@ -92,7 +92,7 @@ struct Market {
     }
     void offer(const package::Package& added) {
         const auto file = QByteArray::fromStdString(package::serialize(added));
-        files[QStringLiteral("/m/packages/%1.mcpack").arg(QString::fromStdString(added.id))] = file;
+        files[QStringLiteral("/m/packages/%1.pongopack").arg(QString::fromStdString(added.id))] = file;
         QJsonArray symbols;
         for (const auto* symbol : package::symbolsOf(added)) {
             symbols.append(QString::fromStdString(std::get<model::Insert>(symbol->geometry).blockName()));
@@ -107,7 +107,7 @@ struct Market {
     }
     void publish() {
         files[QStringLiteral("/m/index.json")] =
-            QJsonDocument{QJsonObject{{"format", "microcad-marketplace"}, {"version", 1}, {"packages", entries}}}.toJson();
+            QJsonDocument{QJsonObject{{"format", "pongocad-marketplace"}, {"version", 1}, {"packages", entries}}}.toJson();
     }
     [[nodiscard]] QUrl url() const { return QUrl{QStringLiteral("http://127.0.0.1:%1/m").arg(server.serverPort())}; }
 };
@@ -196,8 +196,8 @@ TEST_CASE("Marketplace lists packages and downloads the chosen one", "[ui][marke
     CHECK_FALSE(shop.library.contains("woda"));
     CHECK_FALSE(shop.get->isEnabled());
     CHECK(shop.status->text().contains(QStringLiteral("Zainstalowano")));
-    CHECK(market.asked == QStringList{QStringLiteral("/m/index.json"), QStringLiteral("/m/packages/drzewa.mcpack")});
-    CHECK(market.lastRequest.contains("User-Agent: MicroCAD\r\n"));
+    CHECK(market.asked == QStringList{QStringLiteral("/m/index.json"), QStringLiteral("/m/packages/drzewa.pongopack")});
+    CHECK(market.lastRequest.contains("User-Agent: PongoCAD\r\n"));
     CHECK_FALSE(market.lastRequest.toLower().contains("cookie"));
 }
 
@@ -229,9 +229,9 @@ TEST_CASE("Changed or missing files are not installed", "[ui][marketplace]") {
     market.offer(signs("zmieniona", "0.1.0"));
     market.offer(signs("za-duza", "0.1.0"));
     market.offer(signs("brak", "0.1.0"));
-    market.files[QStringLiteral("/m/packages/zmieniona.mcpack")].replace("hydrant", "hydranr");
-    market.files[QStringLiteral("/m/packages/za-duza.mcpack")] += QByteArray(100'000, ' ');
-    market.files.remove(QStringLiteral("/m/packages/brak.mcpack"));
+    market.files[QStringLiteral("/m/packages/zmieniona.pongopack")].replace("hydrant", "hydranr");
+    market.files[QStringLiteral("/m/packages/za-duza.pongopack")] += QByteArray(100'000, ' ');
+    market.files.remove(QStringLiteral("/m/packages/brak.pongopack"));
     Shop shop;
     shop.open(market.url());
     for (const auto& [id, reason] : {
@@ -309,8 +309,8 @@ TEST_CASE("Own package is added from a file", "[ui][marketplace]") {
     Shop shop;
     shop.open(market.url());
     const QTemporaryDir folder;
-    const QString good = folder.filePath(QStringLiteral("moja.mcpack"));
-    const QString bad = folder.filePath(QStringLiteral("zla.mcpack"));
+    const QString good = folder.filePath(QStringLiteral("moja.pongopack"));
+    const QString bad = folder.filePath(QStringLiteral("zla.pongopack"));
     REQUIRE(package::saveFile(signs("moja", "0.1.0"), ui::toPath(good)));
     REQUIRE(QFile{bad}.open(QIODevice::WriteOnly));
     shop.dialog->showCategory(ui::MarketplaceDialog::Category::File);
@@ -318,7 +318,7 @@ TEST_CASE("Own package is added from a file", "[ui][marketplace]") {
     shop.dialog->addFiles({good, bad});
     CHECK(shop.library.contains("moja"));
     CHECK(shop.library.size() == 1);
-    CHECK(shop.status->text().contains(QStringLiteral("zla.mcpack")));
+    CHECK(shop.status->text().contains(QStringLiteral("zla.pongopack")));
     CHECK(shop.shown() == QStringList{QStringLiteral("Paczka moja")});
     CHECK(shop.remove->isEnabled()); // it is chosen
 }

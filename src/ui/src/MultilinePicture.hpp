@@ -2,8 +2,8 @@
 
 // Multilines in the pictures of dialogs. Internal to the ui module.
 
-#include <microcad/core/geometry/BoundingBox.hpp>
-#include <microcad/core/model/Multiline.hpp>
+#include <pongocad/core/geometry/BoundingBox.hpp>
+#include <pongocad/core/model/Multiline.hpp>
 
 #include <QColor>
 #include <QRectF>
@@ -12,7 +12,7 @@
 
 class QPainter;
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 /// `world` fitted into the middle of `area`; elements "ByLayer" get the colour `line`.
 void drawMultilines(
@@ -20,4 +20,4 @@ void drawMultilines(
     const QColor& line
 );
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

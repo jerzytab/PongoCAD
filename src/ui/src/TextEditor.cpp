@@ -1,10 +1,10 @@
-#include <microcad/ui/TextEditor.hpp>
+#include <pongocad/ui/TextEditor.hpp>
 
 #include "FractionObject.hpp"
 #include "TextFormatBar.hpp"
 #include "Translated.hpp"
 
-#include <microcad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
 
 #include <QAbstractTextDocumentLayout>
 #include <QApplication>
@@ -30,10 +30,10 @@
 #include <algorithm>
 #include <cmath>
 
-Q_DECLARE_METATYPE(microcad::core::geometry::TextFormat)
-Q_DECLARE_METATYPE(microcad::core::geometry::ParagraphFormat)
+Q_DECLARE_METATYPE(pongocad::core::geometry::TextFormat)
+Q_DECLARE_METATYPE(pongocad::core::geometry::ParagraphFormat)
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace geo = core::geometry;
 
@@ -1033,4 +1033,4 @@ bool TextEditor::eventFilter(QObject* watched, QEvent* event) {
     return false;
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

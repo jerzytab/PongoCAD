@@ -1,10 +1,10 @@
 // The menu under the logo and what it imports, exports and publishes.
 
-#include <microcad/io/native/NativeSerializer.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/DocumentFile.hpp>
-#include <microcad/ui/MainWindow.hpp>
-#include <microcad/ui/PurgeDialog.hpp>
+#include <pongocad/io/native/NativeSerializer.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/DocumentFile.hpp>
+#include <pongocad/ui/MainWindow.hpp>
+#include <pongocad/ui/PurgeDialog.hpp>
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -26,16 +26,16 @@
 #include <QTimer>
 #include <QTreeWidget>
 
-namespace geo = microcad::core::geometry;
-namespace model = microcad::core::model;
-namespace native = microcad::io::native;
+namespace geo = pongocad::core::geometry;
+namespace model = pongocad::core::model;
+namespace native = pongocad::io::native;
 
 namespace {
 
 struct Office {
     QTemporaryDir folder;
-    microcad::ui::MainWindow window;
-    microcad::ui::CanvasWidget* canvas{window.findChild<microcad::ui::CanvasWidget*>()};
+    pongocad::ui::MainWindow window;
+    pongocad::ui::CanvasWidget* canvas{window.findChild<pongocad::ui::CanvasWidget*>()};
     QPointer<QDialog> menu{};
 
     Office() {
@@ -140,7 +140,7 @@ TEST_CASE("A row of the application menu shows its options", "[ui][menu]") {
 
 TEST_CASE("Away from the rows the application menu shows recent drawings again", "[ui][menu]") {
     Office office;
-    REQUIRE(office.window.openDrawingFile(office.drawing("house.mcad")));
+    REQUIRE(office.window.openDrawingFile(office.drawing("house.pongo")));
     office.open();
     const auto leave = [&](QObject* what) {
         QEvent event{QEvent::Leave};
@@ -157,15 +157,15 @@ TEST_CASE("Away from the rows the application menu shows recent drawings again",
     CHECK(office.options().size() == 3);
     leave(page);
     office.wait(400);
-    CHECK(office.options() == list({"house.mcad"}));
+    CHECK(office.options() == list({"house.pongo"}));
 }
 
 TEST_CASE("Recent drawings are pinned and taken off the list, also those that are gone", "[ui][menu]") {
     Office office;
-    for (const char* name : {"a.mcad", "b.mcad", "c.mcad"}) {
+    for (const char* name : {"a.pongo", "b.pongo", "c.pongo"}) {
         REQUIRE(office.window.openDrawingFile(office.drawing(name)));
     }
-    REQUIRE(QFile::remove(office.path("b.mcad")));
+    REQUIRE(QFile::remove(office.path("b.pongo")));
     const auto choose = [&](const char* row, const char* action) {
         auto* dots = office.button(office.page(), row)->findChild<QAbstractButton*>(QStringLiteral("recentDots"));
         REQUIRE(dots->isEnabled());
@@ -183,19 +183,19 @@ TEST_CASE("Recent drawings are pinned and taken off the list, also those that ar
         office.open();
     };
     office.open();
-    CHECK(office.options() == list({"c.mcad", "b.mcad", "a.mcad"}));
-    choose("a.mcad", "Przypnij na górze");
-    CHECK(office.options() == list({"a.mcad", "c.mcad", "b.mcad"}));
+    CHECK(office.options() == list({"c.pongo", "b.pongo", "a.pongo"}));
+    choose("a.pongo", "Przypnij na górze");
+    CHECK(office.options() == list({"a.pongo", "c.pongo", "b.pongo"}));
     CHECK(QSettings{}.value(QStringLiteral("files/pinned")).toStringList().size() == 1);
-    choose("b.mcad", "Usuń z listy");
-    CHECK(office.options() == list({"a.mcad", "c.mcad"}));
-    choose("a.mcad", "Odepnij");
+    choose("b.pongo", "Usuń z listy");
+    CHECK(office.options() == list({"a.pongo", "c.pongo"}));
+    choose("a.pongo", "Odepnij");
     CHECK(QSettings{}.value(QStringLiteral("files/pinned")).toStringList().isEmpty());
 }
 
 TEST_CASE("The three dots of the start page have the options of the right button", "[ui][menu]") {
     Office office;
-    REQUIRE(office.window.openDrawingFile(office.drawing("house.mcad")));
+    REQUIRE(office.window.openDrawingFile(office.drawing("house.pongo")));
     QAbstractButton* dots = nullptr;
     for (auto* one : office.window.findChildren<QAbstractButton*>(QStringLiteral("recentDots"))) {
         dots = one; // the application menu is closed, so only the start page has them
@@ -219,7 +219,7 @@ TEST_CASE("Options of the application menu work", "[ui][menu]") {
     office.open();
     office.point("Zapisz jako");
     office.wait(250);
-    CHECK(office.options() == list({"(Rysunek MicroCAD)", "(Rysunek DXF)"})); // there is no drawing
+    CHECK(office.options() == list({"(Rysunek PongoCAD)", "(Rysunek DXF)"})); // there is no drawing
     office.point("Nowy");
     office.wait(250);
     office.button(office.page(), "Rysunek")->click();
@@ -235,12 +235,12 @@ TEST_CASE("Options of the application menu work", "[ui][menu]") {
     office.button(office.page(), "Wszystkie rysunki")->click();
     CHECK(tabs->count() == 1);
 
-    REQUIRE(office.window.openDrawingFile(office.drawing("house.mcad")));
+    REQUIRE(office.window.openDrawingFile(office.drawing("house.pongo")));
     office.run("ZAMKNIJ");
     QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
     office.open();
-    CHECK(office.options() == list({"house.mcad"}));
-    office.button(office.page(), "house.mcad")->click();
+    CHECK(office.options() == list({"house.pongo"}));
+    office.button(office.page(), "house.pongo")->click();
     CHECK(tabs->count() == 2);
 }
 
@@ -256,7 +256,7 @@ TEST_CASE("The application menu finds commands", "[ui][menu]") {
     CHECK(office.options().isEmpty());
     search->setText(QStringLiteral("okrąg"));
     QMetaObject::invokeMethod(search, "returnPressed");
-    CHECK(office.canvas->activeDrawTool() == microcad::tools::ToolKind::Circle);
+    CHECK(office.canvas->activeDrawTool() == pongocad::tools::ToolKind::Circle);
 }
 
 TEST_CASE("Objects of a file are imported into the drawing", "[ui][menu]") {
@@ -264,7 +264,7 @@ TEST_CASE("Objects of a file are imported into the drawing", "[ui][menu]") {
     office.run("NOWY");
     model::DrawingUnits metres;
     metres.insertUnit = 6; // metres
-    REQUIRE(office.window.importFile(office.drawing("metres.mcad", metres))); // into millimetres
+    REQUIRE(office.window.importFile(office.drawing("metres.pongo", metres))); // into millimetres
     CHECK(office.objects() == 2);
     CHECK(office.window.findChild<QTabBar*>(QStringLiteral("drawingTabs"))->count() == 2);
     REQUIRE(office.window.exportDxf(office.path("out.dxf")));
@@ -272,7 +272,7 @@ TEST_CASE("Objects of a file are imported into the drawing", "[ui][menu]") {
     CHECK_FALSE(office.window.windowTitle().contains(QStringLiteral("out"))); // only a copy
     CHECK(office.window.isWindowModified());
 
-    const auto copy = microcad::ui::loadDrawing(microcad::ui::toPath(office.path("out.dxf")));
+    const auto copy = pongocad::ui::loadDrawing(pongocad::ui::toPath(office.path("out.dxf")));
     REQUIRE(copy);
     CHECK(copy->document.findLayerByName("Walls") != nullptr);
     int circles = 0;
@@ -313,13 +313,13 @@ TEST_CASE("PURGE deletes what is checked", "[ui][menu]") {
     part.layerId = inside;
     part.geometry = geo::Circle{geo::Vec2{0, 0}, 5};
     REQUIRE(document.defineBlock(model::makeBlock("Window", {}, {part})));
-    REQUIRE(native::saveFile(document, std::filesystem::path{office.path("purge.mcad").toStdU16String()}));
-    REQUIRE(office.window.openDrawingFile(office.path("purge.mcad")));
+    REQUIRE(native::saveFile(document, std::filesystem::path{office.path("purge.pongo").toStdU16String()}));
+    REQUIRE(office.window.openDrawingFile(office.path("purge.pongo")));
 
     const auto purge = [&](auto act) {
         bool seen = false;
         QTimer::singleShot(0, [&] {
-            auto* dialog = office.window.findChild<microcad::ui::PurgeDialog*>();
+            auto* dialog = office.window.findChild<pongocad::ui::PurgeDialog*>();
             REQUIRE(dialog != nullptr);
             seen = true;
             act(*dialog, *dialog->findChild<QTreeWidget*>());
@@ -359,7 +359,7 @@ TEST_CASE("PURGE deletes what is checked", "[ui][menu]") {
 TEST_CASE("The Draw menu begins circles and arcs in the chosen way", "[ui][menu]") {
     Office office;
     office.run("NOWY");
-    const auto choose = [&](const char* text, microcad::tools::ToolKind kind) {
+    const auto choose = [&](const char* text, pongocad::tools::ToolKind kind) {
         const auto actions = office.window.findChildren<QAction*>();
         const auto found = std::ranges::find_if(actions, [&](const QAction* a) { return a->text() == QString::fromUtf8(text); });
         const bool isThere = found != actions.end();
@@ -367,22 +367,22 @@ TEST_CASE("The Draw menu begins circles and arcs in the chosen way", "[ui][menu]
         (*found)->trigger();
         REQUIRE(office.canvas->activeDrawTool() == kind);
     };
-    choose("Styczny, styczny, s&tyczny", microcad::tools::ToolKind::Circle);
+    choose("Styczny, styczny, s&tyczny", pongocad::tools::ToolKind::Circle);
     CHECK_FALSE(office.canvas->submitToolInput(QStringLiteral("5"))); // objects first
-    choose("Środek, &średnica", microcad::tools::ToolKind::Circle);
+    choose("Środek, &średnica", pongocad::tools::ToolKind::Circle);
     REQUIRE(office.canvas->submitToolInput(QStringLiteral("0,0")));
     REQUIRE(office.canvas->submitToolInput(QStringLiteral("10")));
     CHECK(office.canvas->toolSettings().circleRadius == 5.0);
-    choose("Środek, &promień", microcad::tools::ToolKind::Circle);
+    choose("Środek, &promień", pongocad::tools::ToolKind::Circle);
     REQUIRE(office.canvas->submitToolInput(QStringLiteral("0,0")));
     REQUIRE(office.canvas->submitToolInput(QStringLiteral("10")));
     CHECK(office.canvas->toolSettings().circleRadius == 10.0);
 
-    choose("Początek, koniec, p&romień", microcad::tools::ToolKind::Arc);
+    choose("Początek, koniec, p&romień", pongocad::tools::ToolKind::Arc);
     for (const char* typed : {"0,0", "10,0", "5"}) { // start, end, radius
         REQUIRE(office.canvas->submitToolInput(QString::fromLatin1(typed)));
     }
-    CHECK(office.canvas->activeDrawTool() == microcad::tools::ToolKind::None);
+    CHECK(office.canvas->activeDrawTool() == pongocad::tools::ToolKind::None);
 
-    choose("Prze&dłuż", microcad::tools::ToolKind::Lengthen);
+    choose("Prze&dłuż", pongocad::tools::ToolKind::Lengthen);
 }

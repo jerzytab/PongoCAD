@@ -22,9 +22,9 @@ could be learned only through a hatch.
    the first object and takes over its identifier, so dimensions and hatches keep following it. An empty
    result changes nothing.
 5. **A region has no vertex grips**, only the centroid for moving. EXPLODE turns it into closed polylines.
-6. `.mcad` has `schema_version` 16. Older files read without changes.
+6. `.pongo` has `schema_version` 16. Older files read without changes.
 7. **DXF**: AutoCAD keeps regions in the closed ACIS format, so we write closed polylines with a mark.
-   MicroCAD puts a region together from them again.
+   PongoCAD puts a region together from them again.
 
 ## Consequences
 - In other programs a region from our DXF is ordinary polylines.

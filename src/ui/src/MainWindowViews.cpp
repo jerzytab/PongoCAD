@@ -1,15 +1,15 @@
 // Ways of looking at the drawing: ZOOM, PAN, VIEW and what is shown over it.
 
-#include <microcad/ui/MainWindow.hpp>
+#include <pongocad/ui/MainWindow.hpp>
 
 #include "Translated.hpp"
 
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/tools/Message.hpp>
-#include <microcad/ui/CadIcons.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/CommandLineDock.hpp>
-#include <microcad/ui/NamedViewsDialog.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/tools/Message.hpp>
+#include <pongocad/ui/CadIcons.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/CommandLineDock.hpp>
+#include <pongocad/ui/NamedViewsDialog.hpp>
 
 #include <QMenu>
 #include <QInputDialog>
@@ -18,7 +18,7 @@
 #include <algorithm>
 #include <array>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -261,4 +261,4 @@ QMenu* MainWindow::addViewMenu(QMenuBar* bar) {
     return menu;
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

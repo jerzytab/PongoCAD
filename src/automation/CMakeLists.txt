@@ -1,43 +1,43 @@
-add_library(microcad_automation STATIC
-    include/microcad/automation/PythonFinder.hpp
-    include/microcad/automation/ScriptDocument.hpp
-    include/microcad/automation/ScriptFiles.hpp
-    include/microcad/automation/ScriptLibrary.hpp
-    include/microcad/automation/ScriptRun.hpp
-    include/microcad/automation/ScriptTool.hpp
+add_library(pongocad_automation STATIC
+    include/pongocad/automation/PythonFinder.hpp
+    include/pongocad/automation/ScriptDocument.hpp
+    include/pongocad/automation/ScriptFiles.hpp
+    include/pongocad/automation/ScriptLibrary.hpp
+    include/pongocad/automation/ScriptRun.hpp
+    include/pongocad/automation/ScriptTool.hpp
     src/PythonFinder.cpp
     src/ScriptDocument.cpp
     src/ScriptLibrary.cpp
     src/ScriptRun.cpp
     src/ScriptTool.cpp
 )
-add_library(MicroCAD::automation ALIAS microcad_automation)
+add_library(PongoCAD::automation ALIAS pongocad_automation)
 
-set_target_properties(microcad_automation PROPERTIES
+set_target_properties(pongocad_automation PROPERTIES
     AUTOMOC ON
 )
 
-target_include_directories(microcad_automation
+target_include_directories(pongocad_automation
     PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
         $<INSTALL_INTERFACE:include>
 )
 
-target_link_libraries(microcad_automation
+target_link_libraries(pongocad_automation
     PUBLIC
-        MicroCAD::core_commands
-        MicroCAD::core_model
-        MicroCAD::tools
+        PongoCAD::core_commands
+        PongoCAD::core_model
+        PongoCAD::tools
         Qt6::Core
     PRIVATE
-        MicroCAD::core_text
-        microcad_warnings
-        microcad_sanitizers
+        PongoCAD::core_text
+        pongocad_warnings
+        pongocad_sanitizers
 )
 
 # The Python side goes with the program and is unpacked for the interpreter.
-qt_add_resources(microcad_automation "automation_python"
+qt_add_resources(pongocad_automation "automation_python"
     PREFIX "/automation"
     BASE python
-    FILES python/run_script.py python/microcad/__init__.py python/microcad/_engine.py
+    FILES python/run_script.py python/pongocad/__init__.py python/pongocad/_engine.py
 )

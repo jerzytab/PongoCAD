@@ -19,7 +19,7 @@ a DXF object, so a large table came back from the file as a block.
 3. **Merged cells** are rectangles `CellBlock`. The text belongs to the upper left cell.
 4. **Data in DXF is divided into parts of 16,000 bytes**: the first on the INSERT, the next ones
    on the lines and texts of the `*T…` block. When one is missing, the block with the picture stays.
-5. **The `.mcad` format has version 13.** Tables from older files get the style
+5. **The `.pongo` format has version 13.** Tables from older files get the style
    "Tabela <text style>".
 
 ## Consequences

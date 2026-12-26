@@ -1,6 +1,6 @@
-#include <microcad/ui/FilterDialog.hpp>
+#include <pongocad/ui/FilterDialog.hpp>
 
-#include <microcad/core/model/Ucs.hpp>
+#include <pongocad/core/model/Ucs.hpp>
 
 #include "MainWindowShared.hpp"
 #include "Translated.hpp"
@@ -28,7 +28,7 @@
 #include <string_view>
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -500,4 +500,4 @@ std::vector<core::model::EntityId> FilterDialog::found() const {
     return out;
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

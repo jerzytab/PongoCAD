@@ -1,19 +1,19 @@
 // PEDIT: the geometry of polylines being closed, reshaped and turned round.
 
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/geometry/WidePolyline.hpp>
-#include <microcad/core/model/Document.hpp>
-#include <microcad/core/model/EditGeometry.hpp>
-#include <microcad/core/model/Measure.hpp>
-#include <microcad/core/model/PolylineEdit.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/geometry/WidePolyline.hpp>
+#include <pongocad/core/model/Document.hpp>
+#include <pongocad/core/model/EditGeometry.hpp>
+#include <pongocad/core/model/Measure.hpp>
+#include <pongocad/core/model/PolylineEdit.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <cmath>
 #include <numbers>
 
-namespace geo = microcad::core::geometry;
-using namespace microcad::core::model;
+namespace geo = pongocad::core::geometry;
+using namespace pongocad::core::model;
 using geo::Polyline;
 using geo::Vec2;
 

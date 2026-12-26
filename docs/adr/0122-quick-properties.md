@@ -6,7 +6,7 @@ Accepted
 
 ## Context
 
-AutoCAD's `QUICKPROPERTIES` shows a few properties beside the selected objects. The palette of MicroCAD shows all of
+AutoCAD's `QUICKPROPERTIES` shows a few properties beside the selected objects. The palette of PongoCAD shows all of
 them, but takes a side of the window.
 
 ## Decision

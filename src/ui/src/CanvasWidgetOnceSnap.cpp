@@ -3,11 +3,11 @@
 #include "OsnapModes.hpp"
 #include "Translated.hpp"
 
-#include <microcad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
 
 #include <algorithm>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 using core::snap::SnapSettings;
 
@@ -113,4 +113,4 @@ bool CanvasWidget::missesOnceSnap() {
     return true;
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

@@ -4,17 +4,17 @@
 // undoStack_, so every tool, panel and list works on them. The drawing waits
 // untouched in blockEdit_ and gets the result as one undo step.
 
-#include <microcad/ui/MainWindow.hpp>
-#include <microcad/ui/Theme.hpp>
+#include <pongocad/ui/MainWindow.hpp>
+#include <pongocad/ui/Theme.hpp>
 
-#include <microcad/core/model/References.hpp>
+#include <pongocad/core/model/References.hpp>
 
-#include <microcad/core/commands/BlockCommands.hpp>
-#include <microcad/ui/BlockChoiceDialog.hpp>
-#include <microcad/ui/BlockManagerDialog.hpp>
-#include <microcad/ui/PurgeDialog.hpp>
-#include <microcad/ui/BlockParametersDialog.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
+#include <pongocad/core/commands/BlockCommands.hpp>
+#include <pongocad/ui/BlockChoiceDialog.hpp>
+#include <pongocad/ui/BlockManagerDialog.hpp>
+#include <pongocad/ui/PurgeDialog.hpp>
+#include <pongocad/ui/BlockParametersDialog.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
 
 #include <QAbstractButton>
 #include <QFrame>
@@ -28,11 +28,11 @@
 #include <type_traits>
 #include <utility>
 
-#include <microcad/ui/DrawingDraft.hpp>
+#include <pongocad/ui/DrawingDraft.hpp>
 #include "ModelPanes.hpp"
 #include "Translated.hpp"
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 void MainWindow::registerBlockCommands() {
     const auto on = [this](std::string_view name, std::function<void()> handler) {
@@ -539,4 +539,4 @@ bool MainWindow::closeBlockEditor() {
     return true;
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

@@ -1,10 +1,10 @@
-#include <microcad/core/geometry/Flatten.hpp>
+#include <pongocad/core/geometry/Flatten.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <numbers>
 
-namespace microcad::core::geometry {
+namespace pongocad::core::geometry {
 
 std::vector<Vec2> flattened(const Arc& arc, double chordError, bool full) {
     const double sweepRad = full ? 2.0 * std::numbers::pi : arc.sweepAngle().radians();
@@ -56,4 +56,4 @@ std::vector<Vec2> flattened(const Polyline& polyline, double chordError) {
     return points;
 }
 
-} // namespace microcad::core::geometry
+} // namespace pongocad::core::geometry

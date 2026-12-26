@@ -1,5 +1,5 @@
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/Entity.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/Entity.hpp>
 
 #include <algorithm>
 #include <span>
@@ -7,7 +7,7 @@
 #include <utility>
 #include <vector>
 
-namespace microcad::core::model {
+namespace pongocad::core::model {
 
 namespace {
 
@@ -199,4 +199,4 @@ std::optional<EntityGeometry> stretchGeometry(const EntityGeometry& geom, std::s
     return translateGeometry(changed ? *changed : geom, whole);
 }
 
-} // namespace microcad::core::model
+} // namespace pongocad::core::model

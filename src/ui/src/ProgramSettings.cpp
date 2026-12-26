@@ -1,4 +1,4 @@
-#include <microcad/ui/ProgramSettings.hpp>
+#include <pongocad/ui/ProgramSettings.hpp>
 
 #include <QCoreApplication>
 #include <QDir>
@@ -8,7 +8,7 @@
 #include <array>
 #include <optional>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -104,4 +104,4 @@ void ProgramSettings::save() const {
     shortcuts.save();
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

@@ -1,4 +1,4 @@
-#include <microcad/core/geometry/TableFormula.hpp>
+#include <pongocad/core/geometry/TableFormula.hpp>
 
 #include <algorithm>
 #include <array>
@@ -8,7 +8,7 @@
 #include <system_error>
 #include <vector>
 
-namespace microcad::core::geometry {
+namespace pongocad::core::geometry {
 
 namespace {
 
@@ -352,4 +352,4 @@ std::string withMovedReferences(std::string_view formula, bool rows, std::size_t
     return out;
 }
 
-} // namespace microcad::core::geometry
+} // namespace pongocad::core::geometry

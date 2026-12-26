@@ -1,9 +1,9 @@
-#include <microcad/ui/TableStyleDialog.hpp>
+#include <pongocad/ui/TableStyleDialog.hpp>
 
 #include "StyleBar.hpp"
 #include "Translated.hpp"
 
-#include <microcad/ui/GlyphPainter.hpp>
+#include <pongocad/ui/GlyphPainter.hpp>
 
 #include <QComboBox>
 #include <QDialogButtonBox>
@@ -19,7 +19,7 @@
 #include <functional>
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 using core::geometry::TableStyle;
 
@@ -225,4 +225,4 @@ void TableStyleDialog::refreshBar() {
     bar_->setStyles(edit_.names(), static_cast<int>(edit_.table().current));
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

@@ -1,7 +1,7 @@
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/CommandLineDock.hpp>
-#include <microcad/ui/CommandPrompt.hpp>
-#include <microcad/ui/MainWindow.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/CommandLineDock.hpp>
+#include <pongocad/ui/CommandPrompt.hpp>
+#include <pongocad/ui/MainWindow.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -11,15 +11,15 @@
 #include <QLabel>
 #include <QLineEdit>
 
-using microcad::tools::ToolKind;
-using microcad::ui::CanvasWidget;
-using microcad::ui::CommandLineDock;
-using microcad::ui::CommandPrompt;
+using pongocad::tools::ToolKind;
+using pongocad::ui::CanvasWidget;
+using pongocad::ui::CommandLineDock;
+using pongocad::ui::CommandPrompt;
 
 namespace {
 
 struct Window {
-    microcad::ui::MainWindow window;
+    pongocad::ui::MainWindow window;
     CanvasWidget* canvas{window.findChild<CanvasWidget*>()};
     CommandLineDock* dock{window.findChild<CommandLineDock*>()};
 

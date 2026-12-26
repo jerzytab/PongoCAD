@@ -2,14 +2,14 @@
 
 #include "fake_host.hpp"
 
-#include <microcad/core/geometry/Hatch.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/DrawOrder.hpp>
-#include <microcad/tools/DataExtraction.hpp>
+#include <pongocad/core/geometry/Hatch.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/DrawOrder.hpp>
+#include <pongocad/tools/DataExtraction.hpp>
 
 #include <numbers>
 
-using namespace microcad::test;
+using namespace pongocad::test;
 
 TEST_CASE("DONUT draws rings until Enter", "[tools][donut]") {
     FakeHost host;
@@ -66,7 +66,7 @@ TEST_CASE("WIPEOUT covers a polygon, a rectangle and an object", "[tools][wipeou
     CHECK(geometryOf<geo::Hatch>(cover).cover);
     CHECK(geo::isClose(geometryOf<geo::Hatch>(cover).area(), 150.0));
     // Over the line, though hatches go under.
-    CHECK(microcad::core::model::isDrawnBefore(*host.doc.findEntity(line), cover));
+    CHECK(pongocad::core::model::isDrawnBefore(*host.doc.findEntity(line), cover));
 
     tool = started(ToolKind::Wipeout, host);
     CHECK(tool->onKeyword(host, "R"));
@@ -87,12 +87,12 @@ TEST_CASE("WIPEOUT covers a polygon, a rectangle and an object", "[tools][wipeou
 }
 
 TEST_CASE("Wipeouts do not count in lists of areas", "[tools][wipeout][data]") {
-    microcad::core::model::Document doc;
+    pongocad::core::model::Document doc;
     geo::Hatch cover;
     cover.cover = true;
     cover.loops = {geo::Polyline::makeRectangle({0, 0}, {10, 10})};
     doc.addEntity(cover);
     const auto* entity = &doc.entities()[0];
-    using namespace microcad::tools;
+    using namespace pongocad::tools;
     CHECK(extractData(doc, std::span{&entity, 1}, {.kind = DataOptions::Kind::Quantities}).rows.empty());
 }

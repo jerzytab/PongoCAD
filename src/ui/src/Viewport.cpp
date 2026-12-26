@@ -1,10 +1,10 @@
-#include <microcad/ui/Viewport.hpp>
+#include <pongocad/ui/Viewport.hpp>
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -204,4 +204,4 @@ double Viewport::gridMinorStep(double minPixels) const noexcept {
     return kBaseMinorWorld * std::pow(5.0, exponent);
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

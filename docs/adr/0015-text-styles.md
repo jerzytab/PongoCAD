@@ -23,7 +23,7 @@ every computer, also without a given font.
    (`GlyphPainter`) fits the letters to that width, so a missing font changes the shape
    of the letters, not the size of the label.
 5. **A dimension style points to a text style.**
-6. `.mcad` has `schema_version` 7. Older files get the Standard style.
+6. `.pongo` has `schema_version` 7. Older files get the Standard style.
 7. **DXF**: the STYLE table gives a font file, so the adapter turns files into font names and
    back. For TrueType it adds the name in the ACAD application data, and to DIMSTYLE the
    handle of the text style (group 340). The own width and oblique angle of an MTEXT are the

@@ -1,11 +1,11 @@
 // MainWindow: the start page ("Start"): open, new and recent drawings.
 // Everything here works; features that do not exist yet are not shown.
 
-#include <microcad/ui/MainWindow.hpp>
-#include <microcad/ui/Theme.hpp>
+#include <pongocad/ui/MainWindow.hpp>
+#include <pongocad/ui/Theme.hpp>
 
-#include <microcad/ui/CadIcons.hpp>
-#include <microcad/ui/DocumentFile.hpp>
+#include <pongocad/ui/CadIcons.hpp>
+#include <pongocad/ui/DocumentFile.hpp>
 
 #include <QApplication>
 #include <QClipboard>
@@ -29,7 +29,7 @@
 #include "RecentList.hpp"
 #include "Translated.hpp"
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -44,7 +44,7 @@ const QString kSidebarButtonStyle = QStringLiteral(
 QString formatLabel(const QString& path) {
     switch (formatForPath(toPath(path)).value_or(FileFormat::Native)) {
         case FileFormat::Dxf: return QStringLiteral("DXF");
-        case FileFormat::Native: return QStringLiteral("MicroCAD");
+        case FileFormat::Native: return QStringLiteral("PongoCAD");
     }
     return {};
 }
@@ -67,7 +67,7 @@ QWidget* MainWindow::createStartPageWidget(QWidget* parent) {
     sideLayout->setContentsMargins(24, 28, 24, 24);
     sideLayout->setSpacing(10);
 
-    auto* title = new QLabel{QStringLiteral("MicroCAD"), sidebar};
+    auto* title = new QLabel{QStringLiteral("PongoCAD"), sidebar};
     title->setStyleSheet(Theme::css(QStringLiteral("color: #f2f4f8; font-size: 20px; font-weight: 600;")));
     sideLayout->addWidget(title);
     sideLayout->addSpacing(16);
@@ -81,7 +81,7 @@ QWidget* MainWindow::createStartPageWidget(QWidget* parent) {
         bindCommand(button, command);
         sideLayout->addWidget(button);
     };
-    addSideButton(tl("Open..."), CadIconId::OpenFile, QStringLiteral("OPEN"), tl("Ctrl+O · .mcad and .dxf files"));
+    addSideButton(tl("Open..."), CadIconId::OpenFile, QStringLiteral("OPEN"), tl("Ctrl+O · .pongo and .dxf files"));
     addSideButton(tl("New Drawing"), CadIconId::NewFile, QStringLiteral("NEW"), QStringLiteral("Ctrl+N"));
     addSideButton(QStringLiteral("Marketplace..."), CadIconId::Marketplace, QStringLiteral("MARKETPLACE"), tl(
         "packages of symbols and scripts"));
@@ -176,7 +176,7 @@ void MainWindow::refreshStartPage() {
     startEmptyLabel_->setVisible(shown == 0);
     startEmptyLabel_->setText(
         recentFiles_.paths().isEmpty()
-            ? tl("There are no recent drawings yet.\nOpen a .mcad or .dxf file or start a new drawing.")
+            ? tl("There are no recent drawings yet.\nOpen a .pongo or .dxf file or start a new drawing.")
             : tl("No drawings match “%1”.").arg(filter)
     );
 }
@@ -202,4 +202,4 @@ void MainWindow::fillRecentFileMenu(QMenu& menu, const QString& path) {
     recentDrawings().fillMenu(menu, path); // with the style
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

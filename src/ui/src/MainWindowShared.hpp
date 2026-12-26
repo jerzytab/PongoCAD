@@ -2,9 +2,9 @@
 
 // Helpers shared by the MainWindow*.cpp files. Internal to the ui module.
 
-#include <microcad/core/model/Entity.hpp>
+#include <pongocad/core/model/Entity.hpp>
 
-#include <microcad/ui/CadIcons.hpp>
+#include <pongocad/ui/CadIcons.hpp>
 
 #include <QColor>
 #include <QString>
@@ -17,7 +17,7 @@ class QAction;
 class QMenu;
 class QWidget;
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 /// Style sheet of the small popup menus (status bar, tabs, start page).
 [[nodiscard]] QString popupMenuStyleSheet();
@@ -41,7 +41,7 @@ inline constexpr int kColorItems = 9;
 /// Where file dialogs open: the last folder used.
 [[nodiscard]] QString startFolder();
 void rememberFolder(const QString& filePath);
-/// Of the drawings MicroCAD reads.
+/// Of the drawings PongoCAD reads.
 [[nodiscard]] QString openFilter();
 /// Of those it writes.
 [[nodiscard]] QString nativeFilter();
@@ -53,4 +53,4 @@ void rememberFolder(const QString& filePath);
 /// E.g. "Dimension › Linear": the item alone would not tell.
 [[nodiscard]] QString titleInMenu(const QAction& action, const QMenu& menu);
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

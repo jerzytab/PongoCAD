@@ -3,8 +3,8 @@
 // Annotative objects, which libdxfrw knows nothing about: the list of scales,
 // the scales of every object with its places in them, and the current one.
 
-#include <microcad/core/geometry/Annotation.hpp>
-#include <microcad/core/model/Document.hpp>
+#include <pongocad/core/geometry/Annotation.hpp>
+#include <pongocad/core/model/Document.hpp>
 
 #include <cstddef>
 #include <cstdint>
@@ -15,7 +15,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace microcad::io::dxf {
+namespace pongocad::io::dxf {
 
 struct RawAnnotations {
     std::unordered_map<std::uint64_t, core::geometry::Annotation> objects; ///< by handles
@@ -44,4 +44,4 @@ struct WrittenAnnotation {
     const std::string& dxf, const core::model::Document& document, const std::vector<WrittenAnnotation>& written
 );
 
-} // namespace microcad::io::dxf
+} // namespace pongocad::io::dxf

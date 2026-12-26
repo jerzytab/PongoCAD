@@ -1,9 +1,9 @@
 // Scripts run by a real Python; skipped where there is none.
 
-#include <microcad/automation/PythonFinder.hpp>
-#include <microcad/automation/ScriptLibrary.hpp>
-#include <microcad/automation/ScriptRun.hpp>
-#include <microcad/core/text/Language.hpp>
+#include <pongocad/automation/PythonFinder.hpp>
+#include <pongocad/automation/ScriptLibrary.hpp>
+#include <pongocad/automation/ScriptRun.hpp>
+#include <pongocad/core/text/Language.hpp>
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -20,18 +20,18 @@
 #include <deque>
 #include <map>
 
-namespace automation = microcad::automation;
-namespace commands = microcad::core::commands;
-namespace geo = microcad::core::geometry;
-namespace model = microcad::core::model;
+namespace automation = pongocad::automation;
+namespace commands = pongocad::core::commands;
+namespace geo = pongocad::core::geometry;
+namespace model = pongocad::core::model;
 
 namespace {
 
 constexpr int kTimeoutMs = 20000;
 
 struct InEnglish {
-    InEnglish() { microcad::core::text::setLanguage(microcad::core::text::Language::English); }
-    ~InEnglish() { microcad::core::text::setLanguage(microcad::core::text::Language::Polish); }
+    InEnglish() { pongocad::core::text::setLanguage(pongocad::core::text::Language::English); }
+    ~InEnglish() { pongocad::core::text::setLanguage(pongocad::core::text::Language::Polish); }
     InEnglish(const InEnglish&) = delete;
     InEnglish& operator=(const InEnglish&) = delete;
 };
@@ -108,7 +108,7 @@ std::vector<automation::ScriptFile> inspected(automation::ScriptLibrary& library
 }
 
 QByteArray commandNamed(const char* name) {
-    return QByteArray{"import microcad as mc\n@mc.command('"} + name + "', title='Tytuł')\ndef f():\n    mc.add_point((1, 2))\n";
+    return QByteArray{"import pongocad as pc\n@pc.command('"} + name + "', title='Tytuł')\ndef f():\n    pc.add_point((1, 2))\n";
 }
 
 } // namespace
@@ -116,17 +116,17 @@ QByteArray commandNamed(const char* name) {
 TEST_CASE("A script adds objects of every kind in one undo step", "[automation]") {
     Bench b;
     b.run(R"(
-import microcad as mc
-red = mc.layers.ensure("Otwory", color="red")
-mc.add_line((0, 0), (10, 0))
-mc.add_circle(mc.Point(1, 2) + (3, 0), 4, layer=red)
-mc.add_arc((0, 0), 5, 0, 90, color=(1, 2, 3))
-mc.add_polyline([(0, 0), (4, 0), (4, 3)], closed=True, bulges=[1])
-mc.add_rectangle((0, 0), 6, 2)
-mc.add_point((7, 8))
-mc.add_ellipse((0, 0), (0, 2), 2)
-mc.add_text("Zażółć", (1, 1), height=5, rotation=30)
-print("gotowe", len(mc.entities()))
+import pongocad as pc
+red = pc.layers.ensure("Otwory", color="red")
+pc.add_line((0, 0), (10, 0))
+pc.add_circle(pc.Point(1, 2) + (3, 0), 4, layer=red)
+pc.add_arc((0, 0), 5, 0, 90, color=(1, 2, 3))
+pc.add_polyline([(0, 0), (4, 0), (4, 3)], closed=True, bulges=[1])
+pc.add_rectangle((0, 0), 6, 2)
+pc.add_point((7, 8))
+pc.add_ellipse((0, 0), (0, 2), 2)
+pc.add_text("Zażółć", (1, 1), height=5, rotation=30)
+print("gotowe", len(pc.entities()))
 )");
     CHECK(b.failure.toStdString() == "");
     REQUIRE(b.drawing.entities().size() == 8);
@@ -159,8 +159,8 @@ TEST_CASE("What a script copies is tied as the original is", "[automation][const
     ties.constraints = {{model::ConstraintKind::Horizontal, {{line}}}};
     b.drawing.setTies(ties);
     b.run(R"(
-import microcad as mc
-line, = mc.entities("line")
+import pongocad as pc
+line, = pc.entities("line")
 twin = line.copy((0, 100))
 twin.end = (20, 130)
 )");
@@ -177,14 +177,14 @@ TEST_CASE("A script reads, changes and deletes objects", "[automation]") {
     const auto circle = b.drawing.addEntity(geo::Circle{{0, 0}, 1});
     b.selection = {circle};
     b.run(R"(
-import microcad as mc
-line, = mc.entities("line")
+import pongocad as pc
+line, = pc.entities("line")
 print(line.length, line.end.x, line.layer, line.color, line.bounds)
 line.end = line.end * 2
 line.color = "blue"
 twin = line.copy((0, 100))
-print(twin.start, len(mc.entities()))
-circle, = mc.selection()
+print(twin.start, len(pc.entities()))
+circle, = pc.selection()
 circle.radius *= 3
 circle.move((5, 5)).scale((5, 5), 2)
 print(round(circle.area, 2), hasattr(circle, "end"))
@@ -216,8 +216,8 @@ TEST_CASE("A script places a picture", "[automation][images]") {
     image.v = {0, 10};
     b.drawing.addEntity(image);
     b.run(R"(
-import microcad as mc
-image, = mc.entities("image")
+import pongocad as pc
+image, = pc.entities("image")
 print(image.file, image.width, image.height)
 image.position = (5, 6)
 image.width = 40
@@ -236,7 +236,7 @@ image.fade = 70
 TEST_CASE("An error leaves the drawing alone and tells the line", "[automation]") {
     Bench b;
     SECTION("of Python") {
-        b.run("import microcad as mc\nmc.add_line((0, 0), (1, 1))\nx = 1 / 0\n");
+        b.run("import pongocad as pc\npc.add_line((0, 0), (1, 1))\nx = 1 / 0\n");
         CHECK(b.failure == QStringLiteral("Błąd skryptu w wierszu 3: ZeroDivisionError: division by zero"));
     }
     SECTION("of the syntax") {
@@ -244,11 +244,11 @@ TEST_CASE("An error leaves the drawing alone and tells the line", "[automation]"
         CHECK(b.failure.startsWith(QStringLiteral("Błąd skryptu w wierszu 2: Błąd składni")));
     }
     SECTION("of a value") {
-        b.run("import microcad as mc\nmc.add_circle((0, 0), -1)\n");
+        b.run("import pongocad as pc\npc.add_circle((0, 0), -1)\n");
         CHECK(b.failure == QStringLiteral("Błąd skryptu w wierszu 2: „radius” ma być większe od zera"));
     }
     SECTION("not a number") {
-        b.run("import microcad as mc\nmc.add_circle((0, float('nan')), 1)\n");
+        b.run("import pongocad as pc\npc.add_circle((0, float('nan')), 1)\n");
         CHECK(b.failure == QStringLiteral("Błąd skryptu w wierszu 2: „center” ma być liczbą"));
     }
     SECTION("a locked layer") {
@@ -256,7 +256,7 @@ TEST_CASE("An error leaves the drawing alone and tells the line", "[automation]"
         auto layer = b.drawing.layers().front();
         layer.locked = true;
         b.drawing.updateLayer(layer);
-        b.run("import microcad as mc\nmc.entities()[0].delete()\n");
+        b.run("import pongocad as pc\npc.entities()[0].delete()\n");
         CHECK(b.failure.contains(QStringLiteral("jest zablokowana")));
         CHECK(b.drawing.entities().size() == 1);
         return;
@@ -273,16 +273,16 @@ TEST_CASE("Scripts get errors and questions in the language of the program", "[a
     const InEnglish english;
     Bench b;
     SECTION("from the library") {
-        b.run("import microcad as mc\nmc.add_circle((0, 0), -1)\n");
+        b.run("import pongocad as pc\npc.add_circle((0, 0), -1)\n");
         CHECK(b.failure.toStdString() == "Script error in line 2: “radius” has to be greater than zero");
     }
     SECTION("from the program") {
-        b.run("import microcad as mc\nmc.define_block('a|b', [mc.add_point((0, 0))])\n");
+        b.run("import pongocad as pc\npc.define_block('a|b', [pc.add_point((0, 0))])\n");
         CHECK(b.failure.toStdString() == "Script error in line 2: “a|b” cannot be the name of a block");
     }
     SECTION("questions") {
         b.answers = {0, QJsonArray{1, 2}};
-        b.run("import microcad as mc\nprint(mc.ask_yes_no('Czy', default=False))\nmc.ask_point()\n");
+        b.run("import pongocad as pc\nprint(pc.ask_yes_no('Czy', default=False))\npc.ask_point()\n");
         CHECK(b.failure.toStdString() == "");
         REQUIRE(b.questions.size() == 2);
         CHECK(b.questions[0][QStringLiteral("prompt")].toString().toStdString() == "Czy [Yes (Y)/No (N)] <No>:");
@@ -302,11 +302,11 @@ TEST_CASE("The parameters of a command are asked for by their types", "[automati
     Bench b;
     b.answers = {2.5, 3, QStringLiteral("abc"), 0, 1, QJsonArray{1, 2}, QJsonArray{5, 6}};
     b.run(R"(
-import microcad as mc
+import pongocad as pc
 from typing import Literal
-@mc.command("Test", labels={"count": "Ile sztuk"})
-def f(count: int = 5, name: str = "x", mirrored: bool = False, size: Literal["M6", "M8"] = "M8", at: mc.Point = None):
-    end = mc.ask_point("Koniec:", base=at)
+@pc.command("Test", labels={"count": "Ile sztuk"})
+def f(count: int = 5, name: str = "x", mirrored: bool = False, size: Literal["M6", "M8"] = "M8", at: pc.Point = None):
+    end = pc.ask_point("Koniec:", base=at)
     print(count, name, mirrored, size, at, end)
 )", QStringLiteral("TEST"));
     CHECK(b.failure.toStdString() == "");
@@ -329,7 +329,7 @@ TEST_CASE("Commands are found without running the file", "[automation]") {
     const QString trace = folder.filePath(QStringLiteral("trace"));
     const auto files = inspected(library, {
         {QStringLiteral("a.py"), "open(r'" + trace.toUtf8() + "', 'w')\n" + commandNamed("otwory")},
-        {QStringLiteral("b.py"), "from microcad import command as c\nimport click\n@click.command('NIE')\ndef g(): pass\n@c('Tak')\ndef f():\n    '''Opis.\n\n    dalej'''\n"},
+        {QStringLiteral("b.py"), "from pongocad import command as c\nimport click\n@click.command('NIE')\ndef g(): pass\n@c('Tak')\ndef f():\n    '''Opis.\n\n    dalej'''\n"},
         {QStringLiteral("c.py"), "print(1)\n"},
         {QStringLiteral("d.py"), "def f(:\n"},
     });
@@ -363,7 +363,7 @@ TEST_CASE("The library keeps names apart and reads its folder", "[automation]") 
     CHECK(messages.back() == QStringLiteral("Wczytano polecenie: OTWORY"));
     library.add(files[1]);
     CHECK(messages.back() == QStringLiteral("b.py: polecenie OTWORY jest już w pliku a.py."));
-    CHECK(library.trouble(files[2], QStringLiteral("LINIA")).contains(QStringLiteral("należy do polecenia MicroCAD-a")));
+    CHECK(library.trouble(files[2], QStringLiteral("LINIA")).contains(QStringLiteral("należy do polecenia PongoCAD-a")));
     CHECK_FALSE(library.trouble(files[3], files[3].commands[0].name).isEmpty());
     CHECK(library.commands().size() == 1);
 
@@ -392,7 +392,7 @@ TEST_CASE("Thousands of objects added one by one stay quick", "[automation]") {
     Bench b;
     QElapsedTimer timer;
     timer.start();
-    b.run("import microcad as mc\nfor i in range(20000):\n    mc.add_line((i, 0), (i, 1))\n");
+    b.run("import pongocad as pc\nfor i in range(20000):\n    pc.add_line((i, 0), (i, 1))\n");
     CHECK(b.failure.toStdString() == "");
     CHECK(b.drawing.entities().size() == 20000);
     const auto added = timer.restart();
@@ -405,17 +405,17 @@ TEST_CASE("Thousands of objects added one by one stay quick", "[automation]") {
 TEST_CASE("A script adds dimensions that follow what they measure", "[automation]") {
     Bench b;
     b.run(R"(
-import microcad as mc
-line = mc.add_line((0, 0), (30, 40))
-circle = mc.add_circle((100, 0), 5)
-flat = mc.add_linear_dimension((0, 0), (30, 40), (15, -10))
-tall = mc.add_linear_dimension((0, 0), (30, 40), (-10, 20))
-long = mc.add_aligned_dimension(line.start, line.end, (0, 30), text="L=<>")
-r = mc.add_radius_dimension(circle, (110, 0))
-d = mc.add_diameter_dimension(circle, (100, 10))
-a = mc.add_angular_dimension((0, 0), (10, 0), (0, 10), (5, 5))
+import pongocad as pc
+line = pc.add_line((0, 0), (30, 40))
+circle = pc.add_circle((100, 0), 5)
+flat = pc.add_linear_dimension((0, 0), (30, 40), (15, -10))
+tall = pc.add_linear_dimension((0, 0), (30, 40), (-10, 20))
+long = pc.add_aligned_dimension(line.start, line.end, (0, 30), text="L=<>")
+r = pc.add_radius_dimension(circle, (110, 0))
+d = pc.add_diameter_dimension(circle, (100, 10))
+a = pc.add_angular_dimension((0, 0), (10, 0), (0, 10), (5, 5))
 print([round(x.value, 6) for x in (flat, tall, long, r, d, a)], tall.rotation, long.text, r.kind)
-level = mc.add_linear_dimension((200, 0), (220, 0), (0, -10))
+level = pc.add_linear_dimension((200, 0), (220, 0), (0, -10))
 print(level.value, level.rotation)
 level.delete()
 circle.radius = 8
@@ -453,14 +453,14 @@ TEST_CASE("A script sets the lengths of an insert", "[automation][lengths]") {
     traits.behavior.parameters = {width};
     REQUIRE(b.drawing.defineBlock(model::makeBlock("Okno", {}, {frame}, traits)));
     b.run(R"(
-import microcad as mc
-window = mc.insert_block("Okno", (0, 0))
+import pongocad as pc
+window = pc.insert_block("Okno", (0, 0))
 print(window.parameters)
 window.parameters = {"Szer": 158}
 print(window.parameters)
 try:
     window.parameters = {"Wys": 5}
-except mc.Error as error:
+except pc.Error as error:
     print(error)
 )");
     CHECK(b.failure.toStdString() == "");
@@ -490,8 +490,8 @@ TEST_CASE("A script sets every kind of parameter", "[automation][lengths]") {
     traits.behavior.choices[0].texts = {"Part"};
     REQUIRE(b.drawing.defineBlock(model::makeBlock("Bar", {}, {line}, traits)));
     b.run(R"(
-import microcad as mc
-bar = mc.insert_block("Bar", (0, 0))
+import pongocad as pc
+bar = pc.insert_block("Bar", (0, 0))
 own = bar.parameters
 own["Size"] = "L"
 own["Side"] = True
@@ -502,11 +502,11 @@ bar.parameters = {"Turn": 90, "Width": 40}
 print(round(bar.parameters["Turn"]), bar.parameters["Size"])
 try:
     bar.parameters = {"Size": "XL"}
-except mc.Error as error:
+except pc.Error as error:
     print(error)
 try:
     bar.parameters = {"Part": "P-1"}
-except mc.Error as error:
+except pc.Error as error:
     print(error)
 )");
     CHECK(b.failure.toStdString() == "");
@@ -530,14 +530,14 @@ TEST_CASE("A script chooses the look of an insert", "[automation][lengths][looks
     traits.behavior.looks = {"View", {}, {{"Top", 1}, {"Front", 2}}};
     REQUIRE(b.drawing.defineBlock(model::makeBlock("Door", {}, {line, front}, traits)));
     b.run(R"(
-import microcad as mc
-door = mc.insert_block("Door", (0, 0))
+import pongocad as pc
+door = pc.insert_block("Door", (0, 0))
 print(door.parameters["View"])
 door.parameters = {"View": "Front"}
 print(door.parameters["View"])
 try:
     door.parameters = {"View": "Back"}
-except mc.Error as error:
+except pc.Error as error:
     print(error)
 )");
     CHECK(b.failure.toStdString() == "");
@@ -550,19 +550,19 @@ except mc.Error as error:
 TEST_CASE("A script defines a block and inserts it with attributes", "[automation]") {
     Bench b;
     b.run(R"(
-import microcad as mc
-frame = mc.add_rectangle((10, 10), 20, 8)
-tag = mc.add_attribute("NUMER", (12, 12), 3, default="?", prompt="Numer")
-mc.define_block("Tabliczka", [frame, tag], (10, 10))
-print(mc.blocks(), len(mc.entities()))
+import pongocad as pc
+frame = pc.add_rectangle((10, 10), 20, 8)
+tag = pc.add_attribute("NUMER", (12, 12), 3, default="?", prompt="Numer")
+pc.define_block("Tabliczka", [frame, tag], (10, 10))
+print(pc.blocks(), len(pc.entities()))
 for i in range(3):
-    mc.insert_block("tabliczka", (0, i * 10), attributes={"numer": i + 1})
-plain = mc.insert_block("Tabliczka", (50, 0), scale=(2, 1), rotation=90)
+    pc.insert_block("tabliczka", (0, i * 10), attributes={"numer": i + 1})
+plain = pc.insert_block("Tabliczka", (50, 0), scale=(2, 1), rotation=90)
 print(plain.attributes, plain.scale_x, plain.block, plain.rotation)
 plain.attributes = {"NUMER": "X"}
 try:
-    mc.insert_block("Tabliczka", (0, 0), attributes={"KOLOR": 1})
-except mc.Error as error:
+    pc.insert_block("Tabliczka", (0, 0), attributes={"KOLOR": 1})
+except pc.Error as error:
     print(error)
 )");
     CHECK(b.failure.toStdString() == "");
@@ -586,14 +586,14 @@ except mc.Error as error:
 TEST_CASE("A script adds a table with numbers and a formula", "[automation]") {
     Bench b;
     b.run(R"py(
-import microcad as mc
-t = mc.add_table([["Nazwa", "Sztuk"], ["Bardzo długa nazwa części", 2.5], ["B", 3], ["Razem", "=SUMA(B3:B4)"], [None]],
+import pongocad as pc
+t = pc.add_table([["Nazwa", "Sztuk"], ["Bardzo długa nazwa części", 2.5], ["B", 3], ["Razem", "=SUMA(B3:B4)"], [None]],
                  (5, 50), title="Zestawienie")
 print(t.cells[2], t.position)
 cells = t.cells
 cells[3][1] = 10
 t.cells = cells
-mc.add_table([[1, 2]], (0, 0), header=False, column_widths=[10, 20], scale=2)
+pc.add_table([[1, 2]], (0, 0), header=False, column_widths=[10, 20], scale=2)
 )py");
     CHECK(b.failure.toStdString() == "");
     CHECK(b.printed.value(0) == QStringLiteral("['Bardzo długa nazwa części', '2,5'] Point(x=5.0, y=50.0)"));
@@ -609,17 +609,17 @@ mc.add_table([[1, 2]], (0, 0), header=False, column_widths=[10, 20], scale=2)
 TEST_CASE("A script hatches objects and the area around a point", "[automation]") {
     Bench b;
     b.run(R"(
-import microcad as mc
-outer = mc.add_rectangle((0, 0), 100, 50)
-hole = mc.add_circle((50, 25), 10)
-h = mc.add_hatch([outer, hole], scale=2, rotation=45)
+import pongocad as pc
+outer = pc.add_rectangle((0, 0), 100, 50)
+hole = pc.add_circle((50, 25), 10)
+h = pc.add_hatch([outer, hole], scale=2, rotation=45)
 print(h.pattern, h.pattern_scale, round(h.area, 1))
-solid = mc.add_hatch((50, 25), "SOLID", color="gray")
+solid = pc.add_hatch((50, 25), "SOLID", color="gray")
 print(round(solid.area, 1))
-for bad in (lambda: mc.add_hatch((500, 0)), lambda: mc.add_hatch(outer, "NIC"), lambda: mc.add_hatch(outer, scale=1e-5)):
+for bad in (lambda: pc.add_hatch((500, 0)), lambda: pc.add_hatch(outer, "NIC"), lambda: pc.add_hatch(outer, scale=1e-5)):
     try:
         bad()
-    except mc.Error as error:
+    except pc.Error as error:
         print(error)
 outer.move((10, 0)); hole.move((10, 0))
 )");
@@ -636,10 +636,10 @@ outer.move((10, 0)); hole.move((10, 0))
 TEST_CASE("A script's hatch follows only the objects it was given", "[automation]") {
     Bench b;
     b.run(R"(
-import microcad as mc
-mc.add_polyline([(0, 2), (1, 0), (0, -2), (-1, 0)], closed=True)
-quarter = mc.add_polyline([(0, 0), (0, 2), (1, 0)], closed=True)
-h = mc.add_hatch(quarter, "SOLID")
+import pongocad as pc
+pc.add_polyline([(0, 2), (1, 0), (0, -2), (-1, 0)], closed=True)
+quarter = pc.add_polyline([(0, 0), (0, 2), (1, 0)], closed=True)
+h = pc.add_hatch(quarter, "SOLID")
 quarter.delete()
 print(round(h.area, 3))
 )");
@@ -651,21 +651,21 @@ print(round(h.area, 3))
 TEST_CASE("Objects sent together keep their order, ids and mistakes", "[automation]") {
     Bench b;
     b.run(R"(
-import microcad as mc
-made = [mc.add_circle((i, 0), 1) for i in range(2500)]
+import pongocad as pc
+made = [pc.add_circle((i, 0), 1) for i in range(2500)]
 made[7].radius = 5
 made[2400].delete()
-print(len({c.id for c in made}), made[2499].center.x, len(mc.entities()))
+print(len({c.id for c in made}), made[2499].center.x, len(pc.entities()))
 errors = 0
-for bad in (lambda: mc.add_circle((0, 0), 0), lambda: mc.add_line((1, 1), (1, 1)), lambda: mc.add_text("", (0, 0)),
-            lambda: mc.add_polyline([(0, 0)]), lambda: mc.add_circle((0, 0), 1, layer="Nie ma"),
-            lambda: mc.add_circle((0, 0), 1, color="rozowy"), lambda: mc.add_point((1, "a")), lambda: mc.add_point(3)):
+for bad in (lambda: pc.add_circle((0, 0), 0), lambda: pc.add_line((1, 1), (1, 1)), lambda: pc.add_text("", (0, 0)),
+            lambda: pc.add_polyline([(0, 0)]), lambda: pc.add_circle((0, 0), 1, layer="Nie ma"),
+            lambda: pc.add_circle((0, 0), 1, color="rozowy"), lambda: pc.add_point((1, "a")), lambda: pc.add_point(3)):
     try:
         bad()
-    except mc.Error:
+    except pc.Error:
         errors += 1
 print(errors)
-mc.add_point((9, 9))
+pc.add_point((9, 9))
 raise SystemExit
 )");
     CHECK(b.failure.toStdString() == "");
@@ -679,26 +679,26 @@ raise SystemExit
 TEST_CASE("A script makes sheets with views and draws on them", "[automation]") {
     Bench b;
     b.run(R"py(
-import microcad as mc
-mc.add_rectangle((0, 0), 1000, 500)
-first = mc.add_layout("Rzut", "A3", margin=5)
+import pongocad as pc
+pc.add_rectangle((0, 0), 1000, 500)
+first = pc.add_layout("Rzut", "A3", margin=5)
 with first:
-    print([(e.type, round(e.view_scale, 4)) for e in mc.entities()])
+    print([(e.type, round(e.view_scale, 4)) for e in pc.entities()])
     low, high = first.printable
-    mc.add_text("Rysunek 1", low + (5, 5), 5)
-    view = mc.add_view((10, 10), 100, 50, scale="1:20", view_center=(500, 250))
+    pc.add_text("Rysunek 1", low + (5, 5), 5)
+    view = pc.add_view((10, 10), 100, 50, scale="1:20", view_center=(500, 250))
     view.view_scale = 0.1
-print(len(mc.entities()), first.width, first.height, high)
-second = mc.add_layout(paper=(300, 200), view=False)
+print(len(pc.entities()), first.width, first.height, high)
+second = pc.add_layout(paper=(300, 200), view=False)
 second.update(name="Detal", monochrome=True)
-third = mc.add_layout()
+third = pc.add_layout()
 third.delete()
-print([(l.name, l.monochrome) for l in mc.layouts()])
-for bad in (lambda: mc.add_layout("rzut"), lambda: mc.add_layout("A/B"), lambda: mc.add_layout(paper="B9"),
-            lambda: mc.add_layout(margin=200), lambda: mc.add_view((0, 0), 10, 10), lambda: third.name):
+print([(l.name, l.monochrome) for l in pc.layouts()])
+for bad in (lambda: pc.add_layout("rzut"), lambda: pc.add_layout("A/B"), lambda: pc.add_layout(paper="B9"),
+            lambda: pc.add_layout(margin=200), lambda: pc.add_view((0, 0), 10, 10), lambda: third.name):
     try:
         bad()
-    except mc.Error as error:
+    except pc.Error as error:
         print(error)
 )py");
     CHECK(b.failure.toStdString() == "");
@@ -726,7 +726,7 @@ TEST_CASE("A script works on many files", "[automation]") {
         document.addEntity(geo::LineSegment{{0, 0}, {length, 0}});
         return document;
     };
-    disk[QStringLiteral("a.mcad")] = withLine(10);
+    disk[QStringLiteral("a.pongo")] = withLine(10);
     disk[QStringLiteral("b.dxf")] = withLine(20);
     const auto nameOf = [](const QString& path) { return QFileInfo{path}.fileName(); };
     std::vector<automation::ScriptFiles::Page> printed;
@@ -745,53 +745,53 @@ TEST_CASE("A script works on many files", "[automation]") {
         printed.assign(pages.begin(), pages.end());
         return {};
     };
-    b.place = {.name = QStringLiteral("glowny"), .path = QStringLiteral("C:/rysunki/glowny.mcad")};
+    b.place = {.name = QStringLiteral("glowny"), .path = QStringLiteral("C:/rysunki/glowny.pongo")};
     b.drawing.addEntity(geo::Circle{{0, 0}, 1});
     b.run(R"py(
-import microcad as mc
-main = mc.drawing()
-circle = mc.entities()[0]
+import pongocad as pc
+main = pc.drawing()
+circle = pc.entities()[0]
 total = 0
-for name in ("a.mcad", "b.dxf", "c.mcad"):
+for name in ("a.pongo", "b.dxf", "c.pongo"):
     try:
-        with mc.open_drawing(name) as drawing:
-            layer = mc.layers.ensure("Nowa")
-            line, = mc.entities("line")
+        with pc.open_drawing(name) as drawing:
+            layer = pc.layers.ensure("Nowa")
+            line, = pc.entities("line")
             total += line.length
-            mc.add_circle((5, 5), 2, layer="Nowa")
+            pc.add_circle((5, 5), 2, layer="Nowa")
             line.update(layer=layer)
             try:
                 circle.radius = 9
-            except mc.Error as error:
+            except pc.Error as error:
                 print(error)
-            with mc.add_layout("Arkusz"):
-                mc.add_point((1, 1))
-            drawing.export_pdf("x.pdf", [mc.layouts()[0], mc.model], scale="1:2", paper="A3", monochrome=True)
+            with pc.add_layout("Arkusz"):
+                pc.add_point((1, 1))
+            drawing.export_pdf("x.pdf", [pc.layouts()[0], pc.model], scale="1:2", paper="A3", monochrome=True)
             drawing.save()
-    except mc.Error as error:
+    except pc.Error as error:
         print(error)
-print(total, main.path, mc.drawing() is main, len(mc.entities()))
-with mc.new_drawing() as made:
-    mc.add_line((0, 0), (1, 1))
-    made.save("nowy.mcad")
+print(total, main.path, pc.drawing() is main, len(pc.entities()))
+with pc.new_drawing() as made:
+    pc.add_line((0, 0), (1, 1))
+    made.save("nowy.pongo")
 circle.radius = 4
-main.save("kopia.mcad")
+main.save("kopia.pongo")
 )py");
     CHECK(b.failure.toStdString() == "");
     REQUIRE(b.printed.size() == 5);
     CHECK(b.printed[0].contains(QStringLiteral("z innego rysunku")));
     CHECK(b.printed[2].startsWith(QStringLiteral("b.dxf: zapis usunąłby")));
-    CHECK(b.printed[3] == QStringLiteral("c.mcad: nie ma pliku"));
+    CHECK(b.printed[3] == QStringLiteral("c.pongo: nie ma pliku"));
     CHECK(b.printed[4].startsWith(QStringLiteral("30.0 ")));
     CHECK(b.printed[4].endsWith(QStringLiteral(" True 1")));
     CHECK(b.written.size() == 5);
-    CHECK(QFileInfo{b.written.back()} == QFileInfo{QStringLiteral("C:/rysunki/kopia.mcad")});
+    CHECK(QFileInfo{b.written.back()} == QFileInfo{QStringLiteral("C:/rysunki/kopia.pongo")});
 
-    CHECK(disk[QStringLiteral("a.mcad")].entities().size() == 4); // with the view and the point
-    CHECK(disk[QStringLiteral("a.mcad")].layouts().size() == 1);
+    CHECK(disk[QStringLiteral("a.pongo")].entities().size() == 4); // with the view and the point
+    CHECK(disk[QStringLiteral("a.pongo")].layouts().size() == 1);
     CHECK(disk[QStringLiteral("b.dxf")].entities().size() == 1);
-    CHECK(disk[QStringLiteral("nowy.mcad")].entities().size() == 1);
-    CHECK(std::get<geo::Circle>(disk[QStringLiteral("kopia.mcad")].entities()[0].geometry).radius == Catch::Approx(4));
+    CHECK(disk[QStringLiteral("nowy.pongo")].entities().size() == 1);
+    CHECK(std::get<geo::Circle>(disk[QStringLiteral("kopia.pongo")].entities()[0].geometry).radius == Catch::Approx(4));
     REQUIRE(printed.size() == 2);
     CHECK_FALSE(printed[0].model);
     CHECK((printed[0].sheet.monochrome && printed[1].sheet.monochrome));
@@ -810,16 +810,16 @@ TEST_CASE("A failed script leaves no drawing open and tells its files", "[automa
     Bench b;
     b.files.save = [](const model::Document&, const QString&) -> std::expected<void, QString> { return {}; };
     b.run(R"py(
-import microcad as mc
+import pongocad as pc
 try:
-    with mc.new_drawing() as made:
-        mc.new_drawing()
+    with pc.new_drawing() as made:
+        pc.new_drawing()
         1 / 0
 except ZeroDivisionError:
-    print(mc.drawing() is made, len(mc.entities()))
-with mc.new_drawing() as made:
-    made.save("C:/x/y.mcad" if __import__("os").name == "nt" else "/x/y.mcad")
-mc.drawing().save("z.mcad")
+    print(pc.drawing() is made, len(pc.entities()))
+with pc.new_drawing() as made:
+    made.save("C:/x/y.pongo" if __import__("os").name == "nt" else "/x/y.pongo")
+pc.drawing().save("z.pongo")
 )py");
     CHECK(b.printed.value(0) == QStringLiteral("False 0"));
     CHECK(b.failure.contains(QStringLiteral("w wierszu 11: Podaj pełną ścieżkę")));
@@ -829,17 +829,17 @@ mc.drawing().save("z.mcad")
 TEST_CASE("Script sets the line width of a layer", "[scripts]") {
     Bench bench;
     bench.run(R"py(
-import microcad as mc
-layer = mc.layers.ensure("Cienka")
+import pongocad as pc
+layer = pc.layers.ensure("Cienka")
 print(layer.lineweight)
 layer.lineweight = 0.18
 print(layer.lineweight)
 try:
     layer.lineweight = 0.19
-except mc.Error as error:
+except pc.Error as error:
     print("nie:", error)
-mc.layers.ensure("Zwykła").lineweight = 0.5
-mc.layers.ensure("Zwykła").lineweight = None
+pc.layers.ensure("Zwykła").lineweight = 0.5
+pc.layers.ensure("Zwykła").lineweight = None
 )py");
     REQUIRE(bench.finished);
     REQUIRE(bench.printed.size() == 3);
@@ -854,27 +854,27 @@ mc.layers.ensure("Zwykła").lineweight = None
 TEST_CASE("A script defines linetypes, patterns and signs of the Library", "[automation][signs]") {
     Bench b;
     b.run(R"(
-import microcad as mc
-mc.define_linetype("WODA", [20, -4], [mc.LineMark(22, "w", 1.5)], description="wodociąg")
-mc.define_linetype("STRZALKI", [20], [mc.LineMark(10, strokes=[[(-1, 1), (0, 0)]], offset=0.5)], from_ends=True)
-layer = mc.layers.ensure("SUWP", "blue")
+import pongocad as pc
+pc.define_linetype("WODA", [20, -4], [pc.LineMark(22, "w", 1.5)], description="wodociąg")
+pc.define_linetype("STRZALKI", [20], [pc.LineMark(10, strokes=[[(-1, 1), (0, 0)]], offset=0.5)], from_ends=True)
+layer = pc.layers.ensure("SUWP", "blue")
 layer.linetype = "WODA"
-line = mc.add_line((0, 0), (100, 0), layer=layer)
-print(layer.linetype, line.linetype, line.linetype_scale, "WODA" in mc.linetypes())
+line = pc.add_line((0, 0), (100, 0), layer=layer)
+print(layer.linetype, line.linetype, line.linetype_scale, "WODA" in pc.linetypes())
 line.update(linetype="STRZALKI", linetype_scale=0.5)
-area = mc.add_rectangle((0, 0), 40, 40, layer="0")
-grass = mc.HatchPattern("TRAWNIK", [mc.HatchLine(90, (0, 0), (0, 10), (1.5, -8.5))])
-fill = mc.add_hatch(area, grass)
+area = pc.add_rectangle((0, 0), 40, 40, layer="0")
+grass = pc.HatchPattern("TRAWNIK", [pc.HatchLine(90, (0, 0), (0, 10), (1.5, -8.5))])
+fill = pc.add_hatch(area, grass)
 print(fill.pattern)
-mc.define_block("OTZT trawnik", [area, fill], sign="area")
+pc.define_block("OTZT trawnik", [area, fill], sign="area")
 for wrong in (
-    lambda: mc.define_linetype("woda", [1, -1]), lambda: mc.define_linetype("X", [-1, 1]),
-    lambda: mc.define_linetype("X", [1], [mc.LineMark(0)]), lambda: line.update(linetype="BRAK"),
-    lambda: mc.define_block("Y", [mc.add_circle((0, 0), 1)], sign="line"),
+    lambda: pc.define_linetype("woda", [1, -1]), lambda: pc.define_linetype("X", [-1, 1]),
+    lambda: pc.define_linetype("X", [1], [pc.LineMark(0)]), lambda: line.update(linetype="BRAK"),
+    lambda: pc.define_block("Y", [pc.add_circle((0, 0), 1)], sign="line"),
 ):
     try:
         wrong()
-    except mc.Error as error:
+    except pc.Error as error:
         print(error)
 )");
     CHECK(b.failure.toStdString() == "");
@@ -900,13 +900,13 @@ for wrong in (
 TEST_CASE("A script makes a sign of a slope", "[automation][slope]") {
     Bench b;
     b.run(R"(
-import microcad as mc
-edges = [mc.add_polyline([(0, y), (24, y)], layer="0") for y in (8, 0)]
+import pongocad as pc
+edges = [pc.add_polyline([(0, y), (24, y)], layer="0") for y in (8, 0)]
 try:
-    mc.define_block("Zła", edges, sign="slope")
-except mc.Error as error:
+    pc.define_block("Zła", edges, sign="slope")
+except pc.Error as error:
     print(error)
-mc.define_block("Skarpa", [*edges, mc.add_line((0, 8), (0, 0), layer="0")], sign="slope")
+pc.define_block("Skarpa", [*edges, pc.add_line((0, 8), (0, 0), layer="0")], sign="slope")
 )");
     CHECK(b.failure.toStdString() == "");
     REQUIRE(b.printed.size() == 1);
@@ -916,16 +916,16 @@ mc.define_block("Skarpa", [*edges, mc.add_line((0, 8), (0, 0), layer="0")], sign
 TEST_CASE("A script changes the text of a line", "[automation][linetext]") {
     Bench b;
     b.run(R"(
-import microcad as mc
-mc.define_linetype("WODA w", [46, -4], [mc.LineMark(48, "w", 1.5)])
-pipes = [mc.add_line((0, i), (100, i)) for i in range(3)]
+import pongocad as pc
+pc.define_linetype("WODA w", [46, -4], [pc.LineMark(48, "w", 1.5)])
+pipes = [pc.add_line((0, i), (100, i)) for i in range(3)]
 for pipe, size in zip(pipes, (100, 200, 100)):
     pipe.linetype = "WODA w"
     pipe.line_text = f"w{size}"
 print([(pipe.line_text, pipe.linetype) for pipe in pipes])
 try:
-    mc.add_line((0, 0), (1, 1)).update(line_text="x")
-except mc.Error as error:
+    pc.add_line((0, 0), (1, 1)).update(line_text="x")
+except pc.Error as error:
     print(error)
 )");
     CHECK(b.failure.toStdString() == "");

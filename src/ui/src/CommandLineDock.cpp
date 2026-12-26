@@ -1,6 +1,6 @@
-#include <microcad/ui/CadIcons.hpp>
-#include <microcad/ui/CommandLineDock.hpp>
-#include <microcad/ui/Theme.hpp>
+#include <pongocad/ui/CadIcons.hpp>
+#include <pongocad/ui/CommandLineDock.hpp>
+#include <pongocad/ui/Theme.hpp>
 
 #include <QCursor>
 #include <QHBoxLayout>
@@ -19,7 +19,7 @@
 
 #include "Translated.hpp"
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -359,4 +359,4 @@ void CommandLineDock::submit() {
     emit commandSubmitted(text);
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

@@ -2,9 +2,9 @@
 
 #include "DxfRecords.hpp"
 
-#include <microcad/core/geometry/Hatch.hpp>
-#include <microcad/core/geometry/Spline.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/geometry/Hatch.hpp>
+#include <pongocad/core/geometry/Spline.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
 
 #include <algorithm>
 #include <array>
@@ -18,7 +18,7 @@
 #include <span>
 #include <utility>
 
-namespace microcad::io::dxf {
+namespace pongocad::io::dxf {
 
 namespace {
 
@@ -755,7 +755,7 @@ std::string regionGroups(const geo::Region& region) {
     };
     // Version 7.0, one body; millimetres and the usual tolerances.
     line("700 0 1 0 ");
-    line("@8 MicroCAD @12 ACIS 32.0 NT @24 Thu Jan  1 00:00:00 2026 ");
+    line("@8 PongoCAD @12 ACIS 32.0 NT @24 Thu Jan  1 00:00:00 2026 ");
     line("1 9.9999999999999995e-007 1e-010 ");
     for (const auto& record : records) {
         line(record);
@@ -764,4 +764,4 @@ std::string regionGroups(const geo::Region& region) {
     return out;
 }
 
-} // namespace microcad::io::dxf
+} // namespace pongocad::io::dxf

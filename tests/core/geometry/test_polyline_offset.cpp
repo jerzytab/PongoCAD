@@ -1,7 +1,7 @@
-#include <microcad/core/geometry/Hatch.hpp>
-#include <microcad/core/geometry/PolylineOffset.hpp>
-#include <microcad/core/geometry/Region.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/geometry/Hatch.hpp>
+#include <pongocad/core/geometry/PolylineOffset.hpp>
+#include <pongocad/core/geometry/Region.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -12,7 +12,7 @@
 #include <string>
 #include <vector>
 
-namespace geo = microcad::core::geometry;
+namespace geo = pongocad::core::geometry;
 using geo::Vec2;
 
 namespace {

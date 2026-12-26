@@ -1,6 +1,6 @@
-#include <microcad/core/model/Multiline.hpp>
+#include <pongocad/core/model/Multiline.hpp>
 
-#include <microcad/core/geometry/Angle.hpp>
+#include <pongocad/core/geometry/Angle.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -8,7 +8,7 @@
 #include <numbers>
 #include <numeric>
 
-namespace microcad::core::model {
+namespace pongocad::core::model {
 
 namespace geo = geometry;
 using geo::Vec2;
@@ -328,4 +328,4 @@ double Multiline::distanceToPoint(const Vec2& point) const {
     return closestPoint(point).distanceTo(point);
 }
 
-} // namespace microcad::core::model
+} // namespace pongocad::core::model

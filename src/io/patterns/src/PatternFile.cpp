@@ -1,7 +1,7 @@
-#include <microcad/io/patterns/PatternFile.hpp>
+#include <pongocad/io/patterns/PatternFile.hpp>
 
-#include <microcad/core/geometry/Dashes.hpp>
-#include <microcad/core/geometry/Text.hpp>
+#include <pongocad/core/geometry/Dashes.hpp>
+#include <pongocad/core/geometry/Text.hpp>
 
 #include <algorithm>
 #include <charconv>
@@ -10,7 +10,7 @@
 #include <optional>
 #include <utility>
 
-namespace microcad::io::patterns {
+namespace pongocad::io::patterns {
 
 namespace {
 
@@ -332,4 +332,4 @@ void scale(geo::HatchPattern& pattern, double factor) {
     }
 }
 
-} // namespace microcad::io::patterns
+} // namespace pongocad::io::patterns

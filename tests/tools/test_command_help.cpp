@@ -1,6 +1,6 @@
-#include <microcad/core/text/Language.hpp>
-#include <microcad/tools/CommandCatalog.hpp>
-#include <microcad/tools/CommandHelp.hpp>
+#include <pongocad/core/text/Language.hpp>
+#include <pongocad/tools/CommandCatalog.hpp>
+#include <pongocad/tools/CommandHelp.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -11,7 +11,7 @@
 #include <string>
 #include <vector>
 
-using namespace microcad;
+using namespace pongocad;
 
 namespace {
 

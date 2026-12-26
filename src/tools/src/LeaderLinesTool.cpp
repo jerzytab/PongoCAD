@@ -3,10 +3,10 @@
 
 #include "BuiltinTools.hpp"
 
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/core/geometry/Leader.hpp>
-#include <microcad/core/geometry/Primitives.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/geometry/Leader.hpp>
+#include <pongocad/core/geometry/Primitives.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
 
 #include <algorithm>
 #include <limits>
@@ -15,7 +15,7 @@
 #include <utility>
 #include <vector>
 
-namespace microcad::tools::detail {
+namespace pongocad::tools::detail {
 
 namespace {
 
@@ -235,4 +235,4 @@ std::unique_ptr<Tool> makeLeaderLinesTool(ToolKind kind) {
     return std::make_unique<LeaderLinesTool>(kind);
 }
 
-} // namespace microcad::tools::detail
+} // namespace pongocad::tools::detail

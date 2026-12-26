@@ -1,12 +1,12 @@
-#include <microcad/core/text/Language.hpp>
+#include <pongocad/core/text/Language.hpp>
 
 #include <array>
 
-namespace microcad::core::text {
+namespace pongocad::core::text {
 
 namespace {
 
-// Scripts first, then blocks, DXF files, .mcad files and packages.
+// Scripts first, then blocks, DXF files, .pongo files and packages.
 constexpr auto kMessages = std::to_array<Translation>({
     {"“%1” has to be a number", "„%1” ma być liczbą"},
     {"“%1” has to be greater than zero", "„%1” ma być większe od zera"},
@@ -76,23 +76,23 @@ constexpr auto kMessages = std::to_array<Translation>({
     {"scripts need Python 3.%1 or newer (python.org).", "do skryptów potrzebny jest Python 3.%1 lub nowszy (python.org)."},
     {"Python could not be started.", "nie udało się uruchomić Pythona."},
     {"Python did not read the file. ", "Python nie odczytał pliku. "},
-    {"the microcad library for Python could not be prepared.", "nie udało się przygotować biblioteki microcad dla Pythona."},
+    {"the pongocad library for Python could not be prepared.", "nie udało się przygotować biblioteki pongocad dla Pythona."},
     {"“%1” cannot be the name of a command: a single word of letters and digits is needed.", "„%1” nie może być nazwą polecenia: potrzebne jest jedno słowo z liter i cyfr."},
-    {"the name %1 belongs to a command of MicroCAD. Give the command in the script another one.", "nazwa %1 należy do polecenia MicroCAD-a. Nadaj poleceniu w skrypcie inną."},
+    {"the name %1 belongs to a command of PongoCAD. Give the command in the script another one.", "nazwa %1 należy do polecenia PongoCAD-a. Nadaj poleceniu w skrypcie inną."},
     {"command %1 is already in file %2.", "polecenie %1 jest już w pliku %2."},
     {"Command loaded: %1", "Wczytano polecenie: %1"},
     {"Script error: %1", "Błąd skryptu: %1"},
     {"Script error in line %1: %2", "Błąd skryptu w wierszu %1: %2"},
     {"Python could not be started: %1", "Nie udało się uruchomić Pythona: %1"},
     {"The script ended unexpectedly.", "Skrypt zakończył się nieoczekiwanie."},
-    {"The microcad library for Python could not be prepared.", "Nie udało się przygotować biblioteki microcad dla Pythona."},
+    {"The pongocad library for Python could not be prepared.", "Nie udało się przygotować biblioteki pongocad dla Pythona."},
     {"A block has no layouts: close the block editor first", "Blok nie ma układów: najpierw zamknij edytor bloku"},
     {"Files cannot be opened here", "Tu nie można otwierać plików"},
     {"Files cannot be saved here", "Tu nie można zapisywać plików"},
-    {"%1: saving would remove from the file objects that MicroCAD did not read. Give another name.", "%1: zapis usunąłby z pliku obiekty, których MicroCAD nie odczytał. Podaj inną nazwę."},
-    {"This script works only when run from MicroCAD", "Ten skrypt działa tylko uruchomiony z MicroCAD-a"},
+    {"%1: saving would remove from the file objects that PongoCAD did not read. Give another name.", "%1: zapis usunąłby z pliku obiekty, których PongoCAD nie odczytał. Podaj inną nazwę."},
+    {"This script works only when run from PongoCAD", "Ten skrypt działa tylko uruchomiony z PongoCAD-a"},
     {"Invalid value: %1", "Nieprawidłowa wartość: %1"},
-    {"Parameter “%1” has a type MicroCAD cannot ask for: %2", "Parametr „%1” ma typ, o który MicroCAD nie umie zapytać: %2"},
+    {"Parameter “%1” has a type PongoCAD cannot ask for: %2", "Parametr „%1” ma typ, o który PongoCAD nie umie zapytać: %2"},
     {"Syntax error: %1", "Błąd składni: %1"},
     {"Command %1 is no longer in the file", "W pliku nie ma już polecenia %1"},
     {"This object is from another drawing than the one the script is working on", "Ten obiekt jest z innego rysunku niż ten, na którym skrypt teraz pracuje"},
@@ -103,9 +103,9 @@ constexpr auto kMessages = std::to_array<Translation>({
     {"A layer has no property “%1” that can be set", "Warstwa nie ma właściwości „%1”, którą można ustawić"},
     {"This layout is from another drawing than the one the script is working on", "Ten układ jest z innego rysunku niż ten, na którym skrypt teraz pracuje"},
     {"The script is working on another drawing now", "Skrypt pracuje teraz na innym rysunku"},
-    {"A script cannot close the drawing open in MicroCAD", "Rysunku otwartego w MicroCAD-zie skrypt nie może zamknąć"},
+    {"A script cannot close the drawing open in PongoCAD", "Rysunku otwartego w PongoCAD-zie skrypt nie może zamknąć"},
     {"This drawing has no file yet: give a path", "Ten rysunek nie ma jeszcze pliku: podaj ścieżkę"},
-    {"Objects can be selected only in the drawing open in MicroCAD", "Obiekty można wybierać tylko w rysunku otwartym w MicroCAD-zie"},
+    {"Objects can be selected only in the drawing open in PongoCAD", "Obiekty można wybierać tylko w rysunku otwartym w PongoCAD-zie"},
     {"Give a full path instead of “%1”: the open drawing is not saved yet", "Podaj pełną ścieżkę zamiast „%1”: otwarty rysunek nie jest jeszcze zapisany"},
     {"Pick a point", "Wskaż punkt"},
     {"Enter a number", "Podaj liczbę"},
@@ -213,8 +213,8 @@ constexpr auto kMessages = std::to_array<Translation>({
     {"%1: invalid layout", "%1: niepoprawny układ"},
     {"%1: a layer state needs a name of its own", "%1: stan warstw musi mieć własną nazwę"},
     {"The file is damaged and cannot be read", "Plik jest uszkodzony i nie da się go odczytać"},
-    {"This is not a MicroCAD drawing", "To nie jest rysunek MicroCAD"},
-    {"The file was saved by a newer version of MicroCAD (format %1, supported %2)", "Plik zapisano nowszą wersją MicroCAD (format %1, obsługiwany %2)"},
+    {"This is not a PongoCAD drawing", "To nie jest rysunek PongoCAD"},
+    {"The file was saved by a newer version of PongoCAD (format %1, supported %2)", "Plik zapisano nowszą wersją PongoCAD (format %1, obsługiwany %2)"},
     {"A drawing needs at least one layer", "Rysunek musi mieć co najmniej jedną warstwę"},
     {"%1: object identifiers have to increase", "%1: identyfikatory obiektów muszą rosnąć"},
     {"%1: unknown block unit", "%1: nieznana jednostka bloku"},
@@ -227,13 +227,13 @@ constexpr auto kMessages = std::to_array<Translation>({
     {"The file cannot be saved: %1", "Nie można zapisać pliku: %1"},
     {"Error while saving the file: %1", "Błąd zapisu pliku: %1"},
     {"The file cannot be opened: %1", "Nie można otworzyć pliku: %1"},
-    {"This is not a MicroCAD package list.", "To nie jest spis paczek MicroCAD-a."},
-    {"The Marketplace needs a newer version of MicroCAD.", "Marketplace wymaga nowszej wersji MicroCAD-a."},
+    {"This is not a PongoCAD package list.", "To nie jest spis paczek PongoCAD-a."},
+    {"The Marketplace needs a newer version of PongoCAD.", "Marketplace wymaga nowszej wersji PongoCAD-a."},
     {"The package list is damaged.", "Spis paczek jest uszkodzony."},
     {"The downloaded file does not match the list. Reload the list and try again. The package was not added.", "Pobrany plik nie zgadza się ze spisem. Odśwież spis i spróbuj jeszcze raz. Paczka nie została dodana."},
     {"The file holds another package or another version than the list says. The package was not added.", "W pliku jest inna paczka albo inna wersja, niż podaje spis. Paczka nie została dodana."},
-    {"This is not a MicroCAD package.", "To nie jest paczka MicroCAD-a."},
-    {"The package is from a newer version of MicroCAD.", "Paczka jest z nowszej wersji MicroCAD-a."},
+    {"This is not a PongoCAD package.", "To nie jest paczka PongoCAD-a."},
+    {"The package is from a newer version of PongoCAD.", "Paczka jest z nowszej wersji PongoCAD-a."},
     {"The package is damaged: no format version.", "Paczka jest uszkodzona: brak wersji formatu."},
     {"The package is damaged: too long a description (“%1”).", "Paczka jest uszkodzona: za długi opis („%1”)."},
     {"The package is damaged: wrong identifier, name or version.", "Paczka jest uszkodzona: zły identyfikator, nazwa lub wersja."},
@@ -291,4 +291,4 @@ std::span<const Translation> messageTranslations() noexcept {
     return kMessages;
 }
 
-} // namespace microcad::core::text
+} // namespace pongocad::core::text

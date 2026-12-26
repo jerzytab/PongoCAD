@@ -1,6 +1,6 @@
 # Code of conduct
 
-It applies to everybody who takes part in MicroCAD: in issues, pull requests, the Marketplace and private messages about
+It applies to everybody who takes part in PongoCAD: in issues, pull requests, the Marketplace and private messages about
 the project.
 
 ## What we expect
@@ -20,7 +20,7 @@ the project.
 
 ## Reporting
 
-An e-mail address for reports is being set up. Until then, open an [issue](https://gitea.jerzytab.pl/jerzytab/MicroCAD/issues)
+An e-mail address for reports is being set up. Until then, open an [issue](https://gitea.jerzytab.pl/jerzytab/PongoCAD/issues)
 that only asks for contact, without saying what it is about. Then send links or screenshots if you have them. You can also report something that happened to
 somebody else. Your report stays confidential, and you should get an answer within 7 days.
 

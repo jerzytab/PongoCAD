@@ -6,7 +6,7 @@
 
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 LayoutTabButton::LayoutTabButton(Dragging dragging, QWidget* parent)
     : QToolButton{parent}
@@ -75,4 +75,4 @@ void LayoutTabButton::end(bool dropped, State next) {
     dragging_.ended(dropped);
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

@@ -11,7 +11,7 @@
 #include <string_view>
 #include <utility>
 
-namespace microcad::tools::detail {
+namespace pongocad::tools::detail {
 
 namespace {
 
@@ -178,4 +178,4 @@ std::unique_ptr<Tool> makeMeasureGeometryTool() {
     return std::make_unique<MeasureGeometryTool>();
 }
 
-} // namespace microcad::tools::detail
+} // namespace pongocad::tools::detail

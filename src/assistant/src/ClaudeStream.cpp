@@ -1,4 +1,4 @@
-#include <microcad/assistant/ClaudeStream.hpp>
+#include <pongocad/assistant/ClaudeStream.hpp>
 
 #include "Faults.hpp"
 
@@ -7,7 +7,7 @@
 #include <array>
 #include <utility>
 
-namespace microcad::assistant {
+namespace pongocad::assistant {
 
 namespace {
 
@@ -191,4 +191,4 @@ ChatMessage ClaudeStream::answer(Ending unfinished) const {
     return out;
 }
 
-} // namespace microcad::assistant
+} // namespace pongocad::assistant

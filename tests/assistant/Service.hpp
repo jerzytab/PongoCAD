@@ -2,7 +2,7 @@
 
 // A small server on this computer in the place of a service.
 
-#include <microcad/assistant/ChatProvider.hpp>
+#include <pongocad/assistant/ChatProvider.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -15,7 +15,7 @@
 #include <functional>
 #include <optional>
 
-namespace microcad::assistant::testing {
+namespace pongocad::assistant::testing {
 
 template <typename Condition>
 bool eventually(Condition condition) {
@@ -102,4 +102,4 @@ inline ChatMessage answerOf(ChatProvider& client, const Conversation& chat, cons
     return *listener.answer;
 }
 
-} // namespace microcad::assistant::testing
+} // namespace pongocad::assistant::testing

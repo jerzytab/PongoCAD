@@ -1,10 +1,10 @@
-// Slanted extension lines, turned texts and breaks in DXF and .mcad files.
+// Slanted extension lines, turned texts and breaks in DXF and .pongo files.
 
-#include <microcad/core/geometry/Dimension.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/Document.hpp>
-#include <microcad/io/dxf/DxfFactory.hpp>
-#include <microcad/io/native/NativeSerializer.hpp>
+#include <pongocad/core/geometry/Dimension.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/Document.hpp>
+#include <pongocad/io/dxf/DxfFactory.hpp>
+#include <pongocad/io/native/NativeSerializer.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -13,10 +13,10 @@
 #include <iterator>
 #include <string>
 
-namespace dxf = microcad::io::dxf;
-namespace geo = microcad::core::geometry;
-namespace model = microcad::core::model;
-namespace native = microcad::io::native;
+namespace dxf = pongocad::io::dxf;
+namespace geo = pongocad::core::geometry;
+namespace model = pongocad::core::model;
+namespace native = pongocad::io::native;
 
 namespace {
 
@@ -71,7 +71,7 @@ void checkSame(const model::Document& read, const model::Document& written) {
 
 TEST_CASE("Slants, turned texts and breaks go through DXF", "[io][dxf][dimension]") {
     const auto doc = sample();
-    const auto path = std::filesystem::temp_directory_path() / "microcad_dimension_details.dxf";
+    const auto path = std::filesystem::temp_directory_path() / "pongocad_dimension_details.dxf";
     REQUIRE(dxf::makeDxfWriter()->writeFile(doc, path));
     const auto read = dxf::makeDxfReader()->readFile(path);
     std::ifstream file{path, std::ios::binary};
@@ -92,7 +92,7 @@ TEST_CASE("AutoCAD's text at an end of the line is read by its point", "[io][dxf
     d.linePoint = {0, 20};
     d.alignText(geo::TextAlignH::Left);
     doc.addEntity(d);
-    const auto path = std::filesystem::temp_directory_path() / "microcad_dimension_justified.dxf";
+    const auto path = std::filesystem::temp_directory_path() / "pongocad_dimension_justified.dxf";
     REQUIRE(dxf::makeDxfWriter()->writeFile(doc, path));
     std::ifstream in{path, std::ios::binary};
     std::string text{std::istreambuf_iterator<char>{in}, {}};
@@ -117,7 +117,7 @@ TEST_CASE("AutoCAD's text at an end of the line is read by its point", "[io][dxf
     CHECK(geo::isClose(back.textShift.value_or(0.0), *d.textShift, 1e-6));
 }
 
-TEST_CASE("Slants, turned texts and breaks go through .mcad", "[io][native][dimension]") {
+TEST_CASE("Slants, turned texts and breaks go through .pongo", "[io][native][dimension]") {
     const auto doc = sample();
     const auto read = native::deserialize(native::serialize(doc));
     REQUIRE(read);

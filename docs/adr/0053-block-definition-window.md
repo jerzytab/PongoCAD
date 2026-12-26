@@ -21,10 +21,10 @@ confirming.
 3. **Picking on the drawing** works as in UNITS: the window closes, the tool `PickPoint` or `PickObjects` asks, and the window comes back with what was
    typed. "Specify On-screen" asks only after OK.
 4. **Making a block is in `core`** (`makeBlockCommand`), and the window only collects data. The whole is one UNDO. Viewports do not go into a block.
-5. **Saving.** Traits go to `.mcad` in version 26, written only when a block has them. In DXF they are fields of the block record (70, 280, 281) and the
+5. **Saving.** Traits go to `.pongo` in version 26, written only when a block has them. In DXF they are fields of the block record (70, 280, 281) and the
    description (4), as in AutoCAD.
 
 ## Consequences
 
-- The window lacks what MicroCAD does not support: orientation of blocks to the layout ("Annotative" came with [ADR 0072](0072-annotative-objects.md)), "Hyperlink...", the Z coordinate and the "Help" button.
+- The window lacks what PongoCAD does not support: orientation of blocks to the layout ("Annotative" came with [ADR 0072](0072-annotative-objects.md)), "Hyperlink...", the Z coordinate and the "Help" button.
 - A new block has the unit of the drawing by default, so a drawing with such a block is saved in version 26, unless the drawing is unitless.

@@ -2,14 +2,14 @@
 
 #include "fake_host.hpp"
 
-#include <microcad/core/geometry/Dimension.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/Associations.hpp>
+#include <pongocad/core/geometry/Dimension.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/Associations.hpp>
 
 #include <cmath>
 #include <numeric>
 
-using namespace microcad::test;
+using namespace pongocad::test;
 using geo::DimensionKind;
 
 namespace {

@@ -1,13 +1,13 @@
 // The layer commands in the main window, with real clicks.
 
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/io/native/NativeSerializer.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/LayerCombo.hpp>
-#include <microcad/ui/LayerManagerDialog.hpp>
-#include <microcad/ui/LayerStateDialog.hpp>
-#include <microcad/ui/LayerWalkDialog.hpp>
-#include <microcad/ui/MainWindow.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/io/native/NativeSerializer.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/LayerCombo.hpp>
+#include <pongocad/ui/LayerManagerDialog.hpp>
+#include <pongocad/ui/LayerStateDialog.hpp>
+#include <pongocad/ui/LayerWalkDialog.hpp>
+#include <pongocad/ui/MainWindow.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -26,9 +26,9 @@
 #include <QTemporaryDir>
 #include <QTimer>
 
-namespace geo = microcad::core::geometry;
-namespace model = microcad::core::model;
-namespace native = microcad::io::native;
+namespace geo = pongocad::core::geometry;
+namespace model = pongocad::core::model;
+namespace native = pongocad::io::native;
 
 namespace {
 
@@ -36,12 +36,12 @@ namespace {
 struct Session {
     QTemporaryDir folder;
     std::filesystem::path path;
-    microcad::ui::MainWindow window;
-    microcad::ui::CanvasWidget* canvas{nullptr};
+    pongocad::ui::MainWindow window;
+    pongocad::ui::CanvasWidget* canvas{nullptr};
 
     Session() {
         QSettings{}.remove(QStringLiteral("files/recent"));
-        path = std::filesystem::path{folder.path().toStdU16String()} / "warstwy.mcad";
+        path = std::filesystem::path{folder.path().toStdU16String()} / "warstwy.pongo";
         model::Document doc;
         const auto zero = doc.layers().front();
         doc.setLayers({zero}, zero.id);
@@ -58,7 +58,7 @@ struct Session {
         doc.setActiveLayerId(zero.id);
         REQUIRE(native::saveFile(doc, path));
         REQUIRE(window.openDrawingFile(QString::fromStdU16String(path.u16string())));
-        canvas = window.findChild<microcad::ui::CanvasWidget*>();
+        canvas = window.findChild<pongocad::ui::CanvasWidget*>();
         REQUIRE(canvas != nullptr);
         canvas->resize(600, 400);
         canvas->zoomExtents();
@@ -114,7 +114,7 @@ TEST_CASE("Layer commands work with clicks and go back one by one", "[ui][layers
 }
 
 TEST_CASE("The layer menu has its commands", "[ui][layers]") {
-    microcad::ui::MainWindow window;
+    pongocad::ui::MainWindow window;
     // Without a drawing they are greyed out.
     QMetaObject::invokeMethod(&window, "onCommandSubmitted", Qt::DirectConnection, Q_ARG(QString, QStringLiteral("NOWY")));
     for (const char* name : {"LAYMCUR", "LAYERP", "LAYOFF", "LAYON", "LAYFRZ",
@@ -124,7 +124,7 @@ TEST_CASE("The layer menu has its commands", "[ui][layers]") {
         CAPTURE(name);
         bool found = false;
         for (const auto* action : window.findChildren<QAction*>()) {
-            found = found || (action->property("mcadCommand").toString() == QString::fromUtf8(name) && action->isEnabled());
+            found = found || (action->property("pongoCommand").toString() == QString::fromUtf8(name) && action->isEnabled());
         }
         CHECK(found);
     }
@@ -132,7 +132,7 @@ TEST_CASE("The layer menu has its commands", "[ui][layers]") {
 
 namespace {
 
-using microcad::ui::LayerCombo;
+using pongocad::ui::LayerCombo;
 
 void waitFor(int milliseconds) {
     QEventLoop loop;
@@ -228,22 +228,22 @@ TEST_CASE("Objects of a layer turned off are no longer selected", "[ui][popup][l
 TEST_CASE("The fourth icon freezes a layer in one sheet view only", "[ui][popup][layers][layout]") {
     using Cell = LayerCombo::Cell;
     QTemporaryDir folder;
-    const auto path = std::filesystem::path{folder.path().toStdU16String()} / "arkusz.mcad";
+    const auto path = std::filesystem::path{folder.path().toStdU16String()} / "arkusz.pongo";
     model::Document doc;
     const auto a = doc.addLayer("A", {255, 0, 0});
     doc.addEntity(geo::Circle{{0, 0}, 20}, a);
     const auto layout = doc.makeLayout();
-    microcad::core::commands::addLayout(doc, layout)->execute(doc);
+    pongocad::core::commands::addLayout(doc, layout)->execute(doc);
     doc.setCurrentSpace(layout.id);
     const auto left = doc.addEntity(model::SheetView{{60, 100}, 80, 80, {0, 0}, 1.0});
     const auto right = doc.addEntity(model::SheetView{{200, 100}, 80, 80, {0, 0}, 1.0});
     doc.setCurrentSpace(model::SpaceId::model());
     REQUIRE(native::saveFile(doc, path));
 
-    microcad::ui::MainWindow window;
+    pongocad::ui::MainWindow window;
     REQUIRE(window.openDrawingFile(QString::fromStdU16String(path.u16string())));
     window.show();
-    auto* canvas = window.findChild<microcad::ui::CanvasWidget*>();
+    auto* canvas = window.findChild<pongocad::ui::CanvasWidget*>();
     auto* combo = window.findChild<LayerCombo*>();
     const auto run = [&](const char* command) {
         QMetaObject::invokeMethod(&window, "onCommandSubmitted", Qt::DirectConnection, Q_ARG(QString, QString::fromUtf8(command)));
@@ -292,18 +292,18 @@ TEST_CASE("The fourth icon freezes a layer in one sheet view only", "[ui][popup]
 
 TEST_CASE("A layer is isolated by clicking through a sheet view", "[ui][layers][layout]") {
     model::Document doc;
-    microcad::core::commands::UndoStack undo;
+    pongocad::core::commands::UndoStack undo;
     const auto a = doc.addLayer("A", {255, 0, 0});
     const auto b = doc.addLayer("B", {0, 255, 0});
     doc.addEntity(geo::Circle{{0, 0}, 1000}, a);
     doc.addEntity(geo::Circle{{0, 0}, 500}, b);
     const auto layout = doc.makeLayout();
-    microcad::core::commands::addLayout(doc, layout)->execute(doc);
+    pongocad::core::commands::addLayout(doc, layout)->execute(doc);
     const auto whole = doc.entities().back().id;
     doc.setCurrentSpace(layout.id);
     const auto left = doc.addEntity(model::SheetView{{60, 100}, 80, 80, {0, 0}, 0.02});
     const auto right = doc.addEntity(model::SheetView{{200, 100}, 80, 80, {0, 0}, 0.02, {b}});
-    microcad::ui::CanvasWidget canvas;
+    pongocad::ui::CanvasWidget canvas;
     canvas.setDocumentAndUndoStack(&doc, &undo);
     canvas.resize(800, 600);
     canvas.show();
@@ -318,7 +318,7 @@ TEST_CASE("A layer is isolated by clicking through a sheet view", "[ui][layers][
         }
     };
     const auto frozenIn = [&](model::EntityId id) { return std::get<model::SheetView>(doc.findEntity(id)->geometry).frozenLayers; };
-    canvas.startDrawTool(microcad::tools::ToolKind::LayerIsolateInView);
+    canvas.startDrawTool(pongocad::tools::ToolKind::LayerIsolateInView);
     click({200 + 10, 100}); // "B" is frozen in the right view, so there is nothing
     CHECK_FALSE(undo.canUndo());
     click({60 + 10, 100});
@@ -335,7 +335,7 @@ TEST_CASE("A layer is isolated by clicking through a sheet view", "[ui][layers][
 
 TEST_CASE("The layer walk shows the chosen layers alone", "[ui][layers]") {
     model::Document doc;
-    microcad::core::commands::UndoStack undo;
+    pongocad::core::commands::UndoStack undo;
     const auto zero = doc.layers().front();
     doc.setLayers({zero}, zero.id);
     const auto a = doc.addLayer("A", {255, 0, 0});
@@ -349,7 +349,7 @@ TEST_CASE("The layer walk shows the chosen layers alone", "[ui][layers]") {
     auto off = *doc.findLayer(b);
     off.frozen = true;
     doc.updateLayer(off);
-    microcad::ui::CanvasWidget canvas;
+    pongocad::ui::CanvasWidget canvas;
     canvas.setDocumentAndUndoStack(&doc, &undo);
     canvas.resize(600, 300);
     canvas.show();
@@ -363,7 +363,7 @@ TEST_CASE("The layer walk shows the chosen layers alone", "[ui][layers]") {
     };
     REQUIRE(shown() == "A");
     {
-        microcad::ui::LayerWalkDialog dialog{doc, [&](const auto& layers) { canvas.walkLayers(layers); }};
+        pongocad::ui::LayerWalkDialog dialog{doc, [&](const auto& layers) { canvas.walkLayers(layers); }};
         auto* list = dialog.findChild<QListWidget*>(QStringLiteral("walkLayers"));
         CHECK(dialog.selected() == std::vector{zero.id, a});
         CHECK(shown() == "A");
@@ -407,7 +407,7 @@ void press(QWidget& dialog, const char* button) {
 TEST_CASE("Closing the layer walk can leave the chosen layers", "[ui][layers]") {
     Session s;
     const bool restore = GENERATE(true, false);
-    inDialog<microcad::ui::LayerWalkDialog>(s, "SPACERWARSTW", [&](auto& dialog) {
+    inDialog<pongocad::ui::LayerWalkDialog>(s, "SPACERWARSTW", [&](auto& dialog) {
         auto* list = dialog.template findChild<QListWidget*>(QStringLiteral("walkLayers"));
         list->clearSelection();
         list->item(1)->setSelected(true);
@@ -421,7 +421,7 @@ TEST_CASE("Closing the layer walk can leave the chosen layers", "[ui][layers]") 
 }
 
 TEST_CASE("Layer states are saved, restored and undone", "[ui][layers]") {
-    using microcad::ui::LayerStateDialog;
+    using pongocad::ui::LayerStateDialog;
     Session s;
     inDialog<LayerStateDialog>(s, "STANWARSTW", [](auto& dialog) {
         CHECK_FALSE(dialog.template findChild<QPushButton*>(QStringLiteral("stateRestore"))->isEnabled());
@@ -460,7 +460,7 @@ TEST_CASE("Layer states are saved, restored and undone", "[ui][layers]") {
 
 TEST_CASE("Objects on locked layers are paler on the screen", "[ui][layers]") {
     model::Document doc;
-    microcad::core::commands::UndoStack undo;
+    pongocad::core::commands::UndoStack undo;
     const auto a = doc.addLayer("A", {255, 0, 0});
     geo::Hatch fill;
     fill.loops.push_back(geo::Polyline::makeRectangle({0, 0}, {50, 50}));
@@ -472,7 +472,7 @@ TEST_CASE("Objects on locked layers are paler on the screen", "[ui][layers]") {
     parts[0].geometry = fill;
     parts[0].layerId = a;
     doc.addEntity(model::Insert{model::makeBlock("W", {}, parts), {}, 1.0, 1.0, {}}, model::LayerId{1});
-    microcad::ui::CanvasWidget canvas;
+    pongocad::ui::CanvasWidget canvas;
     canvas.setDocumentAndUndoStack(&doc, &undo);
     canvas.resize(600, 300);
     canvas.show();
@@ -505,7 +505,7 @@ TEST_CASE("The layer manager changes a layer in one sheet view", "[ui][layers]")
         return -1;
     };
     {
-        microcad::ui::LayerManagerDialog plain{doc, {}};
+        pongocad::ui::LayerManagerDialog plain{doc, {}};
         const auto* table = plain.findChild<QTableWidget*>(QStringLiteral("layers"));
         CHECK(table->isColumnHidden(columnOf(table, "W rzutni: kolor")));
         CHECK_FALSE(plain.view());
@@ -513,7 +513,7 @@ TEST_CASE("The layer manager changes a layer in one sheet view", "[ui][layers]")
     model::SheetView view;
     view.setLook({a, model::ColorRgb{0, 0, 255}, {}, {}});
     int applied = 0;
-    microcad::ui::LayerManagerDialog dialog{doc, [&](const auto&, auto) { ++applied; }, nullptr, view};
+    pongocad::ui::LayerManagerDialog dialog{doc, [&](const auto&, auto) { ++applied; }, nullptr, view};
     auto* table = dialog.findChild<QTableWidget*>(QStringLiteral("layers"));
     int row = 0;
     while (table->item(row, 1)->text() != QStringLiteral("A")) {
@@ -560,7 +560,7 @@ TEST_CASE("The printer in the layer manager turns printing off", "[ui][layers]")
     model::Document doc;
     const auto a = doc.addLayer("A", {255, 0, 0});
     std::vector<model::Layer> given;
-    microcad::ui::LayerManagerDialog dialog{doc, [&](const auto& layers, auto) { given = layers; }};
+    pongocad::ui::LayerManagerDialog dialog{doc, [&](const auto& layers, auto) { given = layers; }};
     auto* table = dialog.findChild<QTableWidget*>(QStringLiteral("layers"));
     REQUIRE(table != nullptr);
     int column = 0;

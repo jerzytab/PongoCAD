@@ -1,8 +1,8 @@
-#include <microcad/ui/InsertBlockDialog.hpp>
+#include <pongocad/ui/InsertBlockDialog.hpp>
 
-#include <microcad/core/model/References.hpp>
+#include <pongocad/core/model/References.hpp>
 
-#include <microcad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -20,7 +20,7 @@
 #include "AngleSpinBox.hpp"
 #include "Translated.hpp"
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -158,4 +158,4 @@ tools::ToolSettings InsertBlockDialog::settings() const {
     return result;
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

@@ -4,11 +4,11 @@
 #include "BuiltinTools.hpp"
 #include "DimensionPlacing.hpp"
 
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/Annotations.hpp>
-#include <microcad/core/model/Associations.hpp>
-#include <microcad/core/model/DimensionBreaks.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/Annotations.hpp>
+#include <pongocad/core/model/Associations.hpp>
+#include <pongocad/core/model/DimensionBreaks.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -20,7 +20,7 @@
 #include <variant>
 #include <vector>
 
-namespace microcad::tools::detail {
+namespace pongocad::tools::detail {
 
 namespace {
 
@@ -581,4 +581,4 @@ std::unique_ptr<Tool> makeDimensionEditTool(ToolKind kind) {
     }
 }
 
-} // namespace microcad::tools::detail
+} // namespace pongocad::tools::detail

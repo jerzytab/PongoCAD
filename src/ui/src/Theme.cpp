@@ -1,4 +1,4 @@
-#include <microcad/ui/Theme.hpp>
+#include <pongocad/ui/Theme.hpp>
 
 #include <QApplication>
 #include <QAbstractSpinBox>
@@ -13,7 +13,7 @@
 #include <array>
 #include <cmath>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -530,4 +530,4 @@ QString Theme::styleSheet() {
     )"));
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

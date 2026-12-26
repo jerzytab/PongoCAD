@@ -1,8 +1,8 @@
-#include <microcad/ui/LayerStateDialog.hpp>
+#include <pongocad/ui/LayerStateDialog.hpp>
 
 #include "Translated.hpp"
 
-#include <microcad/core/model/LayerHistory.hpp>
+#include <pongocad/core/model/LayerHistory.hpp>
 
 #include <QCheckBox>
 #include <QDialogButtonBox>
@@ -17,7 +17,7 @@
 
 #include <algorithm>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -221,4 +221,4 @@ void LayerStateDialog::restoreState() {
     }
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

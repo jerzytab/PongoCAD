@@ -1,6 +1,6 @@
-#include <microcad/core/geometry/Spline.hpp>
+#include <pongocad/core/geometry/Spline.hpp>
 
-#include <microcad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
 
 #include <algorithm>
 #include <array>
@@ -8,7 +8,7 @@
 #include <limits>
 #include <utility>
 
-namespace microcad::core::geometry {
+namespace pongocad::core::geometry {
 
 namespace {
 
@@ -930,4 +930,4 @@ std::vector<Vec2> intersectSplineSpline(const Spline& a, const Spline& b) {
     return out;
 }
 
-} // namespace microcad::core::geometry
+} // namespace pongocad::core::geometry

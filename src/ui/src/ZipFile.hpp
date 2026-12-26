@@ -6,7 +6,7 @@
 #include <expected>
 #include <vector>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 struct ZipEntry {
     QString name;
@@ -17,4 +17,4 @@ struct ZipEntry {
 /// 4 GB, all of it in memory. Errors are messages for the user.
 [[nodiscard]] std::expected<void, QString> writeZip(const QString& path, const std::vector<ZipEntry>& entries);
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

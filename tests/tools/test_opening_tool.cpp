@@ -1,15 +1,15 @@
 #include "fake_host.hpp"
 
-#include <microcad/core/commands/Paste.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/Measure.hpp>
+#include <pongocad/core/commands/Paste.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/Measure.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
 #include <array>
 
-using namespace microcad::test;
+using namespace pongocad::test;
 
 namespace {
 
@@ -35,7 +35,7 @@ InsertSource sign(model::SignKind kind, std::vector<model::Entity> parts) {
     model::BlockTraits traits;
     traits.sign = kind;
     const auto id = doc.addEntity(model::Insert{model::makeBlock("Znak", {}, std::move(parts), traits), {}, 1.0, 1.0, {}}, layer);
-    return {std::make_shared<const model::Document>(microcad::core::commands::copyOfObjects(doc, std::array{id})), 0.5};
+    return {std::make_shared<const model::Document>(pongocad::core::commands::copyOfObjects(doc, std::array{id})), 0.5};
 }
 
 /// Hangs on the first post and has a mark in the middle and at the other post.

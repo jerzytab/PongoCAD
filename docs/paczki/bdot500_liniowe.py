@@ -1,7 +1,7 @@
 """Rysuje znaki liniowe i powierzchniowe mapy zasadniczej i robi z nich bloki.
 
-Tak powstała paczka bdot500-znaki-liniowe-i-powierzchniowe.mcpack. Żeby zrobić ją od
-nowa: otwórz nowy rysunek, przeciągnij ten plik na okno MicroCAD-a, a potem wpisz PACZKA
+Tak powstała paczka bdot500-znaki-liniowe-i-powierzchniowe.pongopack. Żeby zrobić ją od
+nowa: otwórz nowy rysunek, przeciągnij ten plik na okno PongoCAD-a, a potem wpisz PACZKA
 i zaznacz „To znaki mapy 1:500, rysowane w milimetrach”.
 
 Wymiary, kolory i grubości linii są z załącznika nr 4 do rozporządzenia o BDOT500
@@ -13,7 +13,7 @@ skarpy, które wyglądają tak jak on.
 
 import math
 
-import microcad as mc
+import pongocad as pc
 
 BLACK = "#ffffff"
 WATER = "#0000ff"
@@ -39,7 +39,7 @@ made = {}
 def linetype(name, pattern, marks=(), from_ends=False):
     """Ten sam rodzaj linii może mieć kilka znaków."""
     if name not in made:
-        made[name] = mc.define_linetype(name, pattern, marks, from_ends=from_ends)
+        made[name] = pc.define_linetype(name, pattern, marks, from_ends=from_ends)
     return name
 
 
@@ -56,7 +56,7 @@ def dashed(dash, gap, dots=0):
 
 
 def text_width(text, height=TEXT):
-    sample = mc.add_text(text, (0, 0), height, layer="0")
+    sample = pc.add_text(text, (0, 0), height, layer="0")
     low, high = sample.bounds
     sample.delete()
     return high.x - low.x
@@ -65,7 +65,7 @@ def text_width(text, height=TEXT):
 def lettered(text):
     """Opis przesłania przewód."""
     gap = text_width(text) + 1
-    return linetype(f"BDOT {text}", [50 - gap, -gap], [mc.LineMark(50 - gap / 2, text, TEXT)])
+    return linetype(f"BDOT {text}", [50 - gap, -gap], [pc.LineMark(50 - gap / 2, text, TEXT)])
 
 
 def designed(text):
@@ -73,13 +73,13 @@ def designed(text):
     words = f"{text} proj."
     gap = text_width(words) + 1
     dashes = [3, -1] * 9 + [3, -gap]
-    return linetype(f"BDOT {text} projektowany", dashes, [mc.LineMark(39 + gap / 2, words, TEXT)])
+    return linetype(f"BDOT {text} projektowany", dashes, [pc.LineMark(39 + gap / 2, words, TEXT)])
 
 
 def captioned(text, pattern=(30,)):
     """Opis stoi nad linią."""
     period = sum(abs(dash) for dash in pattern)
-    return linetype(f"BDOT opis {text}", pattern, [mc.LineMark(0 if len(pattern) == 1 else period / 2, text, TEXT, offset=1.4)])
+    return linetype(f"BDOT opis {text}", pattern, [pc.LineMark(0 if len(pattern) == 1 else period / 2, text, TEXT, offset=1.4)])
 
 
 def ring(diameter, sides=16):
@@ -90,7 +90,7 @@ def ring(diameter, sides=16):
 
 def arrows(name, first, *strokes):
     """Groty co 2 * first od obu słupów do środka przęsła."""
-    return linetype(f"BDOT {name}", [2 * first], [mc.LineMark(first, strokes=strokes)], from_ends=True)
+    return linetype(f"BDOT {name}", [2 * first], [pc.LineMark(first, strokes=strokes)], from_ends=True)
 
 
 def barb(tip):
@@ -104,7 +104,7 @@ def arrowhead(tip, height):
 # --- Znaki liniowe ----------------------------------------------------------
 
 def side(kind, y=0, length=LENGTH):
-    line = mc.add_polyline([(0, y), (length, y)], layer="0")
+    line = pc.add_polyline([(0, y), (length, y)], layer="0")
     line.linetype = kind
     return line
 
@@ -118,7 +118,7 @@ def ditch(kind, name):
     def draw():
         period = 48
         pattern = [period] if kind is None else list(kind) * int(period / 2)
-        upper = linetype(f"BDOT {name}", pattern, [mc.LineMark(period / 2, "w.", TEXT, offset=1.4)])
+        upper = linetype(f"BDOT {name}", pattern, [pc.LineMark(period / 2, "w.", TEXT, offset=1.4)])
         return "line", [side(upper, 0.5), side(None if kind is None else dashed(1, 1), -0.5)]
     return draw
 
@@ -127,55 +127,55 @@ def strip(name, period, *strokes):
     """Dwie krawędzie co 1 mm i znaczki między nimi; ich Y liczy się od osi."""
     def draw():
         lowered = [[(x, y - 0.5) for x, y in stroke] for stroke in strokes]
-        upper = linetype(f"BDOT {name}", [period], [mc.LineMark(period / 2, strokes=lowered)])
+        upper = linetype(f"BDOT {name}", [period], [pc.LineMark(period / 2, strokes=lowered)])
         length = max(20, 2 * period)
         return "line", [side(upper, 0.5, length), side(None, -0.5, length)]
     return draw
 
 
 def fence():
-    dot = mc.LineMark(7.5, strokes=[ring(0.7)], filled=True)
+    dot = pc.LineMark(7.5, strokes=[ring(0.7)], filled=True)
     return linetype("BDOT ogrodzenie", [15], [dot])
 
 
 def barrier():
-    return linetype("BDOT bariera", [6.3, -0.7], [mc.LineMark(6.65, strokes=[ring(0.7)])])
+    return linetype("BDOT bariera", [6.3, -0.7], [pc.LineMark(6.65, strokes=[ring(0.7)])])
 
 
 def cableway():
     square = [(-0.6, -0.6), (0.6, -0.6), (0.6, 0.6), (-0.6, 0.6), (-0.6, -0.6)]
-    return linetype("BDOT kolej linowa", [24, -1.2], [mc.LineMark(24.6, strokes=[square])])
+    return linetype("BDOT kolej linowa", [24, -1.2], [pc.LineMark(24.6, strokes=[square])])
 
 
 def ski_lift():
     """Kreski są po prawej stronie linii."""
     tick = [(0, 0), (-math.sqrt(0.8**2 - 0.6**2), -0.6)]
-    return linetype("BDOT wyciąg", [10], [mc.LineMark(5, strokes=[tick])])
+    return linetype("BDOT wyciąg", [10], [pc.LineMark(5, strokes=[tick])])
 
 
 def culvert():
     """Rozwidlenia są tylko na końcach."""
     fork = [(-0.7, 0.8), (0, 0), (-0.7, -0.8), (0, 0), (1, 0)]
-    return linetype("BDOT przepust", [1, -1] * 60, [mc.LineMark(0, strokes=[fork])], from_ends=True)
+    return linetype("BDOT przepust", [1, -1] * 60, [pc.LineMark(0, strokes=[fork])], from_ends=True)
 
 
 def overhead_telecom():
     across, high = 2 * math.cos(math.radians(26)), 2 * math.sin(math.radians(26))
     there = [[(2 - across, high), (2, 0)], [(-across, -high), (0, 0)]]
     back = [[(-x, y) for x, y in stroke] for stroke in there]
-    return linetype("BDOT t napowietrzny", [30], [mc.LineMark(7.5, strokes=there), mc.LineMark(22.5, strokes=back)])
+    return linetype("BDOT t napowietrzny", [30], [pc.LineMark(7.5, strokes=there), pc.LineMark(22.5, strokes=back)])
 
 
 # --- Znaki powierzchniowe ---------------------------------------------------
 
 def outline(kind=None, inside=0):
-    line = mc.add_rectangle((inside, inside), WIDTH - 2 * inside, HEIGHT - 2 * inside, layer="0")
+    line = pc.add_rectangle((inside, inside), WIDTH - 2 * inside, HEIGHT - 2 * inside, layer="0")
     line.linetype = kind
     return line
 
 
 def middle_text(text, height=TEXT):
-    words = mc.add_text(text, MIDDLE, height, layer="0")
+    words = pc.add_text(text, MIDDLE, height, layer="0")
     low, high = words.bounds
     words.move((MIDDLE[0] - (low.x + high.x) / 2, MIDDLE[1] - (low.y + high.y) / 2))
     return words
@@ -199,7 +199,7 @@ def plain():
 
 def under_construction():
     inner = outline(dashed(2, 1), 1)
-    thin = mc.layers.ensure("OTBB linia wewnętrzna", BLACK)
+    thin = pc.layers.ensure("OTBB linia wewnętrzna", BLACK)
     thin.lineweight = 0.18
     inner.layer = thin
     return "area", [outline(), inner]
@@ -207,7 +207,7 @@ def under_construction():
 
 def cooling_tower():
     inner = outline(None, 2)
-    thin = mc.layers.ensure("OTDK linia wewnętrzna", BLACK)
+    thin = pc.layers.ensure("OTDK linia wewnętrzna", BLACK)
     thin.lineweight = 0.18
     inner.layer = thin
     return "area", [outline(), inner]
@@ -215,7 +215,7 @@ def cooling_tower():
 
 def filled_area():
     edge = outline()
-    return "area", [edge, mc.add_hatch(edge, "SOLID", layer="0")]
+    return "area", [edge, pc.add_hatch(edge, "SOLID", layer="0")]
 
 
 def tile(name, segments, a, b):
@@ -236,8 +236,8 @@ def tile(name, segments, a, b):
         r, s = next((r, s) for r in range(-12, 13) for s in range(-12, 13) if m * s - n * r == 1)
         wx, wy = r * a[0] + s * b[0], r * a[1] + s * b[1]
         offset = (wx * ux + wy * uy, wy * ux - wx * uy)
-        lines.append(mc.HatchLine(math.degrees(math.atan2(uy, ux)), (x1, y1), offset, (length, length - period)))
-    return mc.HatchPattern(name, lines)
+        lines.append(pc.HatchLine(math.degrees(math.atan2(uy, ux)), (x1, y1), offset, (length, length - period)))
+    return pc.HatchPattern(name, lines)
 
 
 def round_sides(center, diameter, first=0.0, last=360.0):
@@ -268,7 +268,7 @@ def chequered(name, spacing, first, second):
 def covered(kind, pattern, sign="area"):
     def draw():
         edge = outline(kind and kind())
-        return sign, [edge, mc.add_hatch(edge, pattern, layer="0")]
+        return sign, [edge, pc.add_hatch(edge, pattern, layer="0")]
     return draw
 
 
@@ -279,17 +279,17 @@ def slope(kind=None, both_sides=False):
         edges, strokes = [], []
         for top, foot in ((16, 24), (8, 0)) if both_sides else ((12, 4),):
             for y in (top, foot):
-                edges.append(mc.add_polyline([(0, y), (WIDTH, y)], layer="0"))
+                edges.append(pc.add_polyline([(0, y), (WIDTH, y)], layer="0"))
                 edges[-1].linetype = look
             for i in range(WIDTH // 4 + 1):
-                strokes.append(mc.add_line((i * 4, top), (i * 4, (top + foot) / 2 if i % 2 else foot), layer="0"))
+                strokes.append(pc.add_line((i * 4, top), (i * 4, (top + foot) / 2 if i % 2 else foot), layer="0"))
         return "slope", [*edges, *strokes]
     return draw
 
 
 def filled_ring(diameter, center):
-    circle = mc.add_circle(center, diameter / 2, layer="0")
-    fill = mc.add_hatch(circle, "SOLID", layer="0")
+    circle = pc.add_circle(center, diameter / 2, layer="0")
+    fill = pc.add_hatch(circle, "SOLID", layer="0")
     circle.delete()
     return fill
 
@@ -299,7 +299,7 @@ def opening(*arcs):
     def draw():
         parts = [side(None, 0, 16), filled_ring(0.7, (0, 0)), filled_ring(0.7, (16, 0))]
         for x, first in arcs:
-            parts.append(mc.add_arc((x, 0), 3, first, first + 90, layer="0"))
+            parts.append(pc.add_arc((x, 0), 3, first, first + 90, layer="0"))
         return "opening", parts
     return draw
 
@@ -308,7 +308,7 @@ def shelter():
     """Kwadraty w pozostałych narożnikach są tylko dla obrazka."""
     parts = [outline(dashed(2, 1))]
     for x, y in ((0, 0), (WIDTH - 1, 0), (WIDTH - 1, HEIGHT - 1), (0, HEIGHT - 1)):
-        parts.append(mc.add_rectangle((x, y), 1, 1, layer="0"))
+        parts.append(pc.add_rectangle((x, y), 1, 1, layer="0"))
     return "area_corners", parts
 
 
@@ -317,8 +317,8 @@ FOREST = chequered("BDOT LAS", 10, round_sides((3, 3), 2), CONIFER)
 BUSHES = chequered("BDOT KRZEWY", 6, round_sides((3, 3), 2), round_sides((3, 3), 2, -41.4, 221.4))
 CROSSES = tile("BDOT KRZYŻE", [((3, 2), (3, 5)), ((2, 4), (4, 4))], (5, 3), (5, -3))
 GRASS = tile("BDOT TRAWA", [((3, 2), (3, 3.5)), ((4, 2), (4, 3.5))], (5, 5), (5, -5))
-STEPS = mc.HatchPattern("BDOT STOPNIE", [mc.HatchLine(90, (0, 0), (0, 1))])
-DOTS = mc.HatchPattern("BDOT KROPKI", [mc.HatchLine(0, (1, 1), (1, 1), (0, -2))])
+STEPS = pc.HatchPattern("BDOT STOPNIE", [pc.HatchLine(90, (0, 0), (0, 1))])
+DOTS = pc.HatchPattern("BDOT KROPKI", [pc.HatchLine(0, (1, 1), (1, 1), (0, -2))])
 
 
 def rings(upper, lower):
@@ -327,7 +327,7 @@ def rings(upper, lower):
         parts = [outline(dashed(2, 1))]
         for count, y in ((upper, 0.75), (lower, -0.75)):
             for i in range(count):
-                parts.append(mc.add_circle((MIDDLE[0] + 3.8 * (i - (count - 1) / 2), MIDDLE[1] + y), 1.5, layer="0"))
+                parts.append(pc.add_circle((MIDDLE[0] + 3.8 * (i - (count - 1) / 2), MIDDLE[1] + y), 1.5, layer="0"))
         return "area", parts
     return draw
 
@@ -335,17 +335,17 @@ def rings(upper, lower):
 def inside(code, *parts):
     """Obrys grubszą linią, a w środku znak linią 0,18 mm."""
     def draw():
-        thin = mc.layers.ensure(f"{code} znak", BLACK)
+        thin = pc.layers.ensure(f"{code} znak", BLACK)
         thin.lineweight = 0.18
         x, y = MIDDLE
         made_parts = [outline()]
         for kind, *numbers in parts:
             if kind == "line":
                 x1, y1, x2, y2 = numbers
-                made_parts.append(mc.add_line((x + x1, y + y1), (x + x2, y + y2), layer=thin))
+                made_parts.append(pc.add_line((x + x1, y + y1), (x + x2, y + y2), layer=thin))
             else:
                 cx, cy, radius, start, end = numbers
-                made_parts.append(mc.add_arc((x + cx, y + cy), radius, start, end, layer=thin))
+                made_parts.append(pc.add_arc((x + cx, y + cy), radius, start, end, layer=thin))
         return "area", made_parts
     return draw
 
@@ -525,12 +525,12 @@ COLUMNS = 8
 
 for index, (code, name, color, draw) in enumerate(SIGNS):
     row, column = divmod(index, COLUMNS)
-    place = mc.Point(column * 75, -row * 28)
-    layer = mc.layers.ensure(code, color=color)
+    place = pc.Point(column * 75, -row * 28)
+    layer = pc.layers.ensure(code, color=color)
     layer.lineweight = WIDER.get(code, 0.18)
     block = f"{code} {name}"
     kind, parts = draw()
-    mc.define_block(block, parts, sign=kind)
-    mc.insert_block(block, place, layer=layer)
-    mc.add_text(code, place - (0, 5), 1.5, layer="0")
+    pc.define_block(block, parts, sign=kind)
+    pc.insert_block(block, place, layer=layer)
+    pc.add_text(code, place - (0, 5), 1.5, layer="0")
 print(f"Gotowe znaki: {len(SIGNS)}")

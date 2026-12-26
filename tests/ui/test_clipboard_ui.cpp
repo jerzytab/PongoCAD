@@ -1,7 +1,7 @@
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/MainWindow.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/MainWindow.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -12,17 +12,17 @@
 #include <QResizeEvent>
 #include <QString>
 
-namespace geo = microcad::core::geometry;
-namespace model = microcad::core::model;
-using microcad::tools::ToolKind;
-using Mode = microcad::ui::CanvasWidget::PasteMode;
+namespace geo = pongocad::core::geometry;
+namespace model = pongocad::core::model;
+using pongocad::tools::ToolKind;
+using Mode = pongocad::ui::CanvasWidget::PasteMode;
 
 namespace {
 
 struct Drawing {
     model::Document doc;
-    microcad::core::commands::UndoStack undo;
-    microcad::ui::CanvasWidget canvas;
+    pongocad::core::commands::UndoStack undo;
+    pongocad::ui::CanvasWidget canvas;
 
     Drawing() {
         canvas.setDocumentAndUndoStack(&doc, &undo);
@@ -106,7 +106,7 @@ TEST_CASE("An array can be typed on the canvas", "[ui][clipboard]") {
 }
 
 TEST_CASE("The new commands work from the menus", "[ui][clipboard]") {
-    const microcad::ui::MainWindow window;
+    const pongocad::ui::MainWindow window;
     for (const char* name : {"ROZCIĄGNIJ", "UZGODNIJ", "SZYK", "WYTNIJ", "KOPIUJSCHOWEK", "KOPIUJBAZ", "WKLEJ",
                              "WKLEJBLOK", "WKLEJORYG"}) {
         INFO(name);

@@ -10,7 +10,7 @@
 #include <utility>
 #include <vector>
 
-namespace microcad::io::dxf {
+namespace pongocad::io::dxf {
 
 namespace {
 
@@ -158,4 +158,4 @@ std::string textsAsAttributes(const std::string& dxf) {
     return out;
 }
 
-} // namespace microcad::io::dxf
+} // namespace pongocad::io::dxf

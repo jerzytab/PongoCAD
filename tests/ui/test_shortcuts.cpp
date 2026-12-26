@@ -1,10 +1,10 @@
 // Shortcuts: the defaults, their changes in the settings and what they start.
 
-#include <microcad/tools/CommandCatalog.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/CommandLineDock.hpp>
-#include <microcad/ui/MainWindow.hpp>
-#include <microcad/ui/Shortcuts.hpp>
+#include <pongocad/tools/CommandCatalog.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/CommandLineDock.hpp>
+#include <pongocad/ui/MainWindow.hpp>
+#include <pongocad/ui/Shortcuts.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -23,7 +23,7 @@
 
 #include <set>
 
-using namespace microcad;
+using namespace pongocad;
 using ui::Shortcuts;
 
 namespace {
@@ -77,7 +77,7 @@ struct Desk {
     }
     QString menuKeys(const char* command) {
         for (const auto* action : window.findChildren<QAction*>()) {
-            if (action->property("mcadCommand") == QString::fromLatin1(command) && qobject_cast<QMenu*>(action->parent())) {
+            if (action->property("pongoCommand") == QString::fromLatin1(command) && qobject_cast<QMenu*>(action->parent())) {
                 return action->shortcut().toString();
             }
         }

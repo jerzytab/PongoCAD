@@ -1,12 +1,12 @@
 // MainWindow: menu bar, application menu and context menus.
 
-#include <microcad/ui/MainWindow.hpp>
+#include <pongocad/ui/MainWindow.hpp>
 
-#include <microcad/ui/CadIcons.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/CommandLineDock.hpp>
-#include <microcad/ui/Theme.hpp>
-#include <microcad/tools/CommandCatalog.hpp>
+#include <pongocad/ui/CadIcons.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/CommandLineDock.hpp>
+#include <pongocad/ui/Theme.hpp>
+#include <pongocad/tools/CommandCatalog.hpp>
 
 #include <QAction>
 #include <QActionGroup>
@@ -48,7 +48,7 @@
 #include "MainWindowShared.hpp"
 #include "Translated.hpp"
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 void MainWindow::configureToolbarContextMenu(QToolBar* toolbar) {
     if (!toolbar) {
@@ -240,7 +240,7 @@ void MainWindow::showHelpDropdownMenu() {
     menu.addSeparator();
     addItem(tl("Report a Bug"), QStringLiteral("REPORTBUG"));
     menu.addSeparator();
-    addItem(tl("About MicroCAD"), QStringLiteral("ABOUT"));
+    addItem(tl("About PongoCAD"), QStringLiteral("ABOUT"));
 
     if (helpDropdownButton_) {
         closeWithButton(menu, *helpDropdownButton_);
@@ -741,7 +741,7 @@ void MainWindow::setupMenuBar() {
     addMenuItem(menuParametric, tl("&Geometric Constraint"), QStringLiteral("GEOMCONSTRAINT"), CadIconId::BlockEditor);
     auto* kindsSub = menuParametric->addMenu(tl("&Kinds of Constraints"));
     addConstraintKinds(*kindsSub);
-    kindsSub->menuAction()->setProperty("mcadCommand", QStringLiteral("GEOMCONSTRAINT")); // needs a drawing too
+    kindsSub->menuAction()->setProperty("pongoCommand", QStringLiteral("GEOMCONSTRAINT")); // needs a drawing too
     kindsSub->menuAction()->setEnabled(isCommandUsable(QStringLiteral("GEOMCONSTRAINT")));
     addMenuItem(menuParametric, tl("&Automatic Constraints"), QStringLiteral("AUTOCONSTRAIN"), CadIconId::BlockEditor);
     addMenuItem(menuParametric, tl("&Show or Hide Signs"), QStringLiteral("CONSTRAINTBAR"));
@@ -868,7 +868,7 @@ void MainWindow::setupMenuBar() {
     helpDropdownButton_->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     helpDropdownButton_->setToolTip(formatRichToolTip(
         tl("Help"),
-        tl("MicroCAD help menu"),
+        tl("PongoCAD help menu"),
         tl("Descriptions of commands, language packs and the performance analyzer."),
         QStringLiteral("HELP")
     ));
@@ -894,4 +894,4 @@ bool MainWindow::nativeEvent(const QByteArray& type, void* message, qintptr* res
 }
 
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

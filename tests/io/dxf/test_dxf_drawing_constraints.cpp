@@ -1,8 +1,8 @@
-#include <microcad/core/commands/BlockCommands.hpp>
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/core/model/BlockTies.hpp>
-#include <microcad/core/model/Document.hpp>
-#include <microcad/io/dxf/DxfFactory.hpp>
+#include <pongocad/core/commands/BlockCommands.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/model/BlockTies.hpp>
+#include <pongocad/core/model/Document.hpp>
+#include <pongocad/io/dxf/DxfFactory.hpp>
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -15,8 +15,8 @@
 #include <utility>
 #include <vector>
 
-using namespace microcad;
-using namespace microcad::core;
+using namespace pongocad;
+using namespace pongocad::core;
 namespace geo = core::geometry;
 using Catch::Approx;
 using Kind = model::ConstraintKind;
@@ -26,7 +26,7 @@ using Spot = model::ConstraintSpot;
 namespace {
 
 std::filesystem::path testFile() {
-    return std::filesystem::temp_directory_path() / "microcad_dxf_drawing_constraints.dxf";
+    return std::filesystem::temp_directory_path() / "pongocad_dxf_drawing_constraints.dxf";
 }
 std::string written(const model::Document& doc) {
     REQUIRE(io::dxf::makeDxfWriter()->writeFile(doc, testFile()).has_value());
@@ -141,7 +141,7 @@ void checkPlate(model::Document doc) {
 }
 
 std::filesystem::path sample(const std::string& version) {
-    return std::filesystem::path{MICROCAD_TEST_DATA} / ("autocad_constraints_" + version + ".dxf");
+    return std::filesystem::path{PONGOCAD_TEST_DATA} / ("autocad_constraints_" + version + ".dxf");
 }
 
 } // namespace

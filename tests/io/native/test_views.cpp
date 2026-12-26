@@ -1,7 +1,7 @@
-// Named views in .mcad files.
+// Named views in .pongo files.
 
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/io/native/NativeSerializer.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/io/native/NativeSerializer.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -10,9 +10,9 @@
 #include <iterator>
 #include <string>
 
-namespace geo = microcad::core::geometry;
-namespace model = microcad::core::model;
-namespace native = microcad::io::native;
+namespace geo = pongocad::core::geometry;
+namespace model = pongocad::core::model;
+namespace native = pongocad::io::native;
 
 TEST_CASE("Named views are saved, but those of removed layouts are not", "[io][native][view]") {
     model::Document doc;
@@ -20,10 +20,10 @@ TEST_CASE("Named views are saved, but those of removed layouts are not", "[io][n
     doc.setLayouts({sheet});
     const model::NamedView hall{"Hala", {}, {{10, 20}, 400, 300, geo::Angle::fromDegrees(30.0)}};
     const model::NamedView title{"Tabelka", sheet.id, {{200, 30}, 150, 60, {}}};
-    microcad::core::commands::SetViewsCommand change{{hall, title, {"Stary", {99}, {{}, 1, 1, {}}}}};
+    pongocad::core::commands::SetViewsCommand change{{hall, title, {"Stary", {99}, {{}, 1, 1, {}}}}};
     change.execute(doc);
 
-    const auto path = std::filesystem::temp_directory_path() / "microcad_test_views.mcad";
+    const auto path = std::filesystem::temp_directory_path() / "pongocad_test_views.pongo";
     REQUIRE(native::saveFile(doc, path));
     const auto read = native::loadFile(path);
     REQUIRE(read);
@@ -47,7 +47,7 @@ TEST_CASE("Parts of the screen are saved, now and under names", "[io][native][vi
     CHECK(doc.revision() == before + 1);
     doc.setScreenParts({left, {right.frame, left.area}}); // looked around
     CHECK(doc.revision() == before + 1);
-    microcad::core::commands::SetNamedScreenPartsCommand change{{{"Całość i detal", {right, left}}, {"Jedna", {{{{0, 0}, {1, 1}}, right.area}}}}};
+    pongocad::core::commands::SetNamedScreenPartsCommand change{{{"Całość i detal", {right, left}}, {"Jedna", {{{{0, 0}, {1, 1}}, right.area}}}}};
     change.execute(doc);
 
     const auto text = native::serialize(doc);
@@ -80,7 +80,7 @@ TEST_CASE("Hyperlinks are saved", "[io][native][hyperlink]") {
     auto line = *doc.findEntity(doc.addEntity(geo::LineSegment{{0, 0}, {1, 1}}));
     line.hyperlink = std::make_shared<const model::Hyperlink>(model::Hyperlink{"https://example.com/ą?a=1&b=2", "Hala", "Opis"});
     doc.updateEntity(line);
-    const auto path = std::filesystem::temp_directory_path() / "microcad_test_links.mcad";
+    const auto path = std::filesystem::temp_directory_path() / "pongocad_test_links.pongo";
     REQUIRE(native::saveFile(doc, path));
     const auto read = native::loadFile(path);
     std::filesystem::remove(path);

@@ -1,13 +1,13 @@
 #pragma once
 
-#include <microcad/tools/CommandCatalog.hpp>
+#include <pongocad/tools/CommandCatalog.hpp>
 
 #include <QLocale>
 #include <QString>
 
 #include <string_view>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 /// The text of the program in its language; as given when there is no translation.
 [[nodiscard]] QString tl(const char* english);
@@ -19,4 +19,4 @@ namespace microcad::ui {
 /// Dates and decimal separators.
 [[nodiscard]] QLocale programLocale();
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

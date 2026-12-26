@@ -1,15 +1,15 @@
 // Packages of symbols and scripts: the library panel, installing and making.
 
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/DocumentFile.hpp>
-#include <microcad/ui/LibraryPanel.hpp>
-#include <microcad/ui/MainWindow.hpp>
-#include <microcad/ui/MakePackageDialog.hpp>
-#include <microcad/ui/MarketClient.hpp>
-#include <microcad/ui/MarketplaceDialog.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/DocumentFile.hpp>
+#include <pongocad/ui/LibraryPanel.hpp>
+#include <pongocad/ui/MainWindow.hpp>
+#include <pongocad/ui/MakePackageDialog.hpp>
+#include <pongocad/ui/MarketClient.hpp>
+#include <pongocad/ui/MarketplaceDialog.hpp>
 
-#include <microcad/core/commands/Paste.hpp>
-#include <microcad/core/commands/Signs.hpp>
+#include <pongocad/core/commands/Paste.hpp>
+#include <pongocad/core/commands/Signs.hpp>
 
 #include "MainWindowShared.hpp"
 #include "Translated.hpp"
@@ -25,7 +25,7 @@
 #include <array>
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace package = io::package;
 
@@ -35,7 +35,7 @@ const QString kMapScaleKey = QStringLiteral("library/mapScale");
 const QString kUnitKey = QStringLiteral("library/unitMillimetres");
 /// Asked for each time: the language is not known yet when the program loads.
 QString packageFilter() {
-    return tl("MicroCAD packages (*.mcpack)");
+    return tl("PongoCAD packages (*.pongopack)");
 }
 
 } // namespace
@@ -232,7 +232,7 @@ void MainWindow::makePackage() {
     }
     const auto made = dialog.package();
     const QString path = QFileDialog::getSaveFileName(
-        this, tl("Save Package"), QDir{startFolder()}.filePath(QString::fromStdString(made.id) + QStringLiteral(".mcpack")),
+        this, tl("Save Package"), QDir{startFolder()}.filePath(QString::fromStdString(made.id) + QStringLiteral(".pongopack")),
         packageFilter()
     );
     if (path.isEmpty()) {
@@ -248,4 +248,4 @@ void MainWindow::makePackage() {
     }
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

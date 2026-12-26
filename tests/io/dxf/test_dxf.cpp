@@ -1,10 +1,10 @@
 #include "../document_compare.hpp"
 
-#include <microcad/core/model/SlopeStrokes.hpp>
-#include <microcad/core/model/Block.hpp>
-#include <microcad/core/model/Associations.hpp>
-#include <microcad/core/model/HatchBoundary.hpp>
-#include <microcad/io/dxf/DxfFactory.hpp>
+#include <pongocad/core/model/SlopeStrokes.hpp>
+#include <pongocad/core/model/Block.hpp>
+#include <pongocad/core/model/Associations.hpp>
+#include <pongocad/core/model/HatchBoundary.hpp>
+#include <pongocad/io/dxf/DxfFactory.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -24,25 +24,25 @@
 
 namespace {
 
-namespace dxf = microcad::io::dxf;
-using microcad::test::Arc;
-using microcad::test::Circle;
-using microcad::core::model::Document;
-using microcad::core::model::Entity;
-namespace core = microcad::core;
-using microcad::test::ColorRgb;
-using microcad::test::isClose;
-using microcad::test::LineSegment;
-using microcad::test::makeSampleDrawing;
-using microcad::test::Polyline;
-using microcad::test::requireSameDrawing;
-using microcad::test::samePoint;
+namespace dxf = pongocad::io::dxf;
+using pongocad::test::Arc;
+using pongocad::test::Circle;
+using pongocad::core::model::Document;
+using pongocad::core::model::Entity;
+namespace core = pongocad::core;
+using pongocad::test::ColorRgb;
+using pongocad::test::isClose;
+using pongocad::test::LineSegment;
+using pongocad::test::makeSampleDrawing;
+using pongocad::test::Polyline;
+using pongocad::test::requireSameDrawing;
+using pongocad::test::samePoint;
 
 // DXF stores numbers as text with 16 significant digits and angles in degrees.
 constexpr double kDxfEps = 1e-9;
 
 std::filesystem::path tempPath(const std::u8string& name) {
-    return std::filesystem::temp_directory_path() / (u8"microcad_test_" + name);
+    return std::filesystem::temp_directory_path() / (u8"pongocad_test_" + name);
 }
 
 void writeText(const std::filesystem::path& path, const std::string& text) {
@@ -158,7 +158,7 @@ TEST_CASE("DXF import reads an AutoCAD R12 drawing", "[io][dxf]") {
         CHECK(imported->report.importedEntities == 6);
         CHECK(imported->report.skippedEntities == 0);
         REQUIRE(doc.blocks().size() == 1);
-        const auto& insert = std::get<microcad::core::model::Insert>(doc.entities()[4].geometry);
+        const auto& insert = std::get<pongocad::core::model::Insert>(doc.entities()[4].geometry);
         CHECK(insert.blockName() == "SRUBA");
         CHECK(isClose(insert.boundingBox().min.x, 3.0));
         CHECK(isClose(insert.boundingBox().max.x, 4.0));
@@ -167,7 +167,7 @@ TEST_CASE("DXF import reads an AutoCAD R12 drawing", "[io][dxf]") {
 
 TEST_CASE("DXF polylines keep bulges and the closed flag", "[io][dxf]") {
     const auto path = tempPath(u8"poly.dxf");
-    microcad::core::model::Document doc;
+    pongocad::core::model::Document doc;
     Polyline open;
     open.vertices = {{{0.0, 0.0}, 1.0}, {{4.0, 0.0}, 0.0}, {{4.0, 4.0}, -0.5}, {{8.0, 4.0}, 0.0}};
     doc.addEntity(open);
@@ -238,8 +238,8 @@ TEST_CASE("DXF import of dimensions written by other programs", "[io][dxf][dimen
     // The unused "Standard" stays out.
     REQUIRE(doc.dimensionStyles().styles.size() == 1);
 
-    using microcad::core::geometry::Dimension;
-    using microcad::core::geometry::DimensionArrow;
+    using pongocad::core::geometry::Dimension;
+    using pongocad::core::geometry::DimensionArrow;
     CHECK(std::get<Dimension>(doc.entities()[0].geometry).measuredText() == "45°");
     const auto& linear = std::get<Dimension>(doc.entities()[1].geometry);
     CHECK(linear.text.empty());
@@ -249,9 +249,9 @@ TEST_CASE("DXF import of dimensions written by other programs", "[io][dxf][dimen
 }
 
 TEST_CASE("DXF import of splines written by other programs", "[io][dxf][spline]") {
-    using microcad::core::geometry::Hatch;
-    using microcad::core::geometry::kPi;
-    using microcad::core::geometry::Spline;
+    using pongocad::core::geometry::Hatch;
+    using pongocad::core::geometry::kPi;
+    using pongocad::core::geometry::Spline;
     const auto path = tempPath(u8"obce_splajny.dxf");
     // Half a circle of radius 10 as a weighted curve.
     const std::string half = "40\n0.0\n40\n0.0\n40\n0.0\n40\n1.0\n40\n1.0\n40\n2.0\n40\n2.0\n40\n2.0\n";
@@ -292,7 +292,7 @@ TEST_CASE("DXF import of splines written by other programs", "[io][dxf][spline]"
 }
 
 TEST_CASE("DXF import of gradients written by other programs", "[io][dxf][hatch][gradient]") {
-    using namespace microcad::core::geometry;
+    using namespace pongocad::core::geometry;
     const auto path = tempPath(u8"obcy_gradient.dxf");
     const std::string head = "0\nHATCH\n8\n0\n100\nAcDbHatch\n10\n0.0\n20\n0.0\n30\n0.0\n210\n0.0\n220\n0.0\n230\n1.0\n"
         "2\nSOLID\n70\n1\n71\n0\n91\n1\n92\n3\n72\n0\n73\n1\n93\n3\n10\n0.0\n20\n0.0\n10\n9.0\n20\n0.0\n"
@@ -319,8 +319,8 @@ TEST_CASE("DXF import of gradients written by other programs", "[io][dxf][hatch]
 }
 
 TEST_CASE("DXF import of hatches written by other programs", "[io][dxf][hatch]") {
-    using microcad::core::geometry::Hatch;
-    using microcad::core::geometry::kPi;
+    using pongocad::core::geometry::Hatch;
+    using pongocad::core::geometry::kPi;
     const auto path = tempPath(u8"obce_kreski.dxf");
     const std::string head = "0\nHATCH\n8\n0\n100\nAcDbHatch\n10\n0.0\n20\n0.0\n30\n0.0\n210\n0.0\n220\n0.0\n230\n1.0\n";
     writeText(path, "0\nSECTION\n2\nENTITIES\n"
@@ -408,7 +408,7 @@ TEST_CASE("DXF block contents marked ByBlock take the look of the insert", "[io]
     const auto result = readText(blocksDxf(kUnitLine, "0 INSERT\n8 OPIS\n62 1\n2 ODCINEK\n10 5.0\n20 0.0\n"));
     const auto& doc = result.document;
     REQUIRE(doc.entityCount() == 1);
-    const auto parts = microcad::core::model::partsOf(doc.entities()[0]);
+    const auto parts = pongocad::core::model::partsOf(doc.entities()[0]);
     REQUIRE(parts.size() == 1);
     CHECK(doc.resolveEntityColor(parts[0]) == ColorRgb{255, 0, 0});
     CHECK(doc.findLayer(parts[0].layerId)->name == "OPIS");
@@ -425,13 +425,13 @@ TEST_CASE("DXF insert arrays, mirrored planes and attributes", "[io][dxf][block]
     ));
     const auto& doc = result.document;
     REQUIRE(doc.entityCount() == 7);
-    using microcad::core::model::Insert;
+    using pongocad::core::model::Insert;
     // Columns run along the turned x axis, rows across it.
     const auto& last = std::get<Insert>(doc.entities()[5].geometry);
     CHECK(isClose(last.position.x, 0.0));
     CHECK(isClose(last.position.y, 4.0));
 
-    const auto parts = microcad::core::model::partsOf(doc.entities()[6]);
+    const auto parts = pongocad::core::model::partsOf(doc.entities()[6]);
     const auto& line = std::get<LineSegment>(parts.at(0).geometry);
     CHECK(samePoint(line.start, {7.0, 2.0}, 1e-9));
     CHECK(samePoint(line.end, {8.0, 4.0}, 1e-9));
@@ -548,12 +548,12 @@ TEST_CASE("DXF layouts written by other programs", "[io][dxf][layout]") {
     CHECK(isClose(layout.height, 210.0));
     CHECK(layout.monochrome);
     REQUIRE(doc.entityCount() == 2);
-    CHECK(doc.computeExtents(microcad::core::model::SpaceId::model()).isValid() == false);
+    CHECK(doc.computeExtents(pongocad::core::model::SpaceId::model()).isValid() == false);
     const auto& line = std::get<LineSegment>(doc.entities()[0].geometry);
     // Turned a quarter counter-clockwise: its left edge is at the bottom of the paper.
     CHECK(samePoint(line.start, {7.0, 6.0}, 1e-9));
     CHECK(isClose(line.length(), 25.4));
-    const auto& view = std::get<microcad::core::model::SheetView>(doc.entities()[1].geometry);
+    const auto& view = std::get<pongocad::core::model::SheetView>(doc.entities()[1].geometry);
     CHECK(isClose(view.width, 6 * 25.4));
     CHECK(samePoint(view.viewCenter, {110.0, 50.0}, 1e-9));
     CHECK(isClose(view.scale, 4 * 25.4 / 200.0));
@@ -608,8 +608,8 @@ TEST_CASE("DXF attributes of AutoCAD are read", "[io][dxf][block][attribute]") {
         "0 ATTRIB\n8 0\n10 10.0\n20 0.0\n40 2.5\n1 A\n2 otwor\n70 0\n0 SEQEND\n8 0\n"
         "0 TEXT\n8 0\n10 0.0\n20 0.0\n40 2.5\n1 zwykly\n"
     ));
-    using microcad::core::geometry::Text;
-    using microcad::core::model::Insert;
+    using pongocad::core::geometry::Text;
+    using pongocad::core::model::Insert;
     const auto& doc = result.document;
     CHECK(result.report.skippedEntities == 0);
     REQUIRE(doc.entityCount() == 4);
@@ -622,14 +622,14 @@ TEST_CASE("DXF attributes of AutoCAD are read", "[io][dxf][block][attribute]") {
     CHECK(hole.attribute->prompt == "Podaj otwór:");
     CHECK(hole.attribute->defaultValue == "Ø5");
     CHECK_FALSE(hole.attribute->hidden);
-    CHECK(hole.alignV == microcad::core::geometry::TextAlignV::Middle);
+    CHECK(hole.alignV == pongocad::core::geometry::TextAlignV::Middle);
     CHECK(samePoint(hole.position, {4.0, 1.0}, 1e-9));
     const auto& norm = std::get<Text>(contents[1].geometry); // constant: an ordinary text
     CHECK(norm.content == "PN-EN");
     CHECK_FALSE(norm.attribute.has_value());
     CHECK(std::get<Text>(contents[2].geometry).attribute->hidden);
 
-    using Values = std::vector<microcad::core::model::AttributeValue>;
+    using Values = std::vector<pongocad::core::model::AttributeValue>;
     CHECK(std::get<Insert>(doc.entities()[0].geometry).attributes == Values{{"OTWOR", "Ø12"}, {"CENA", "15 zł"}});
     CHECK(std::get<Insert>(doc.entities()[1].geometry).attributes == Values{{"otwor", "A"}});
     CHECK(std::get<Insert>(doc.entities()[2].geometry).attributes == Values{{"otwor", "A"}}); // a whole array
@@ -648,9 +648,9 @@ TEST_CASE("DXF attributes in the code page of an old file", "[io][dxf][block][at
         );
     const auto result = readText(file);
     REQUIRE(result.document.entityCount() == 1);
-    const auto parts = microcad::core::model::partsOf(result.document.entities()[0]);
+    const auto parts = pongocad::core::model::partsOf(result.document.entities()[0]);
     REQUIRE(parts.size() == 1);
-    CHECK(std::get<microcad::core::geometry::Text>(parts[0].geometry).content == "Łazienka");
+    CHECK(std::get<pongocad::core::geometry::Text>(parts[0].geometry).content == "Łazienka");
 }
 
 TEST_CASE("DXF attributes are written the way AutoCAD wants them", "[io][dxf][block][attribute]") {
@@ -739,7 +739,7 @@ TEST_CASE("Tables of AutoCAD are read, others keep their picture", "[io][dxf][ta
             "301\nCELL_VALUE\n93\n0\n90\n2\n140\n12.5\n94\n0\n300\n%lu2\n302\n12.50\n304\nACVALUE_END\n"
             "0\nENDSEC\n0\nEOF\n";
         const auto stamp = std::random_device{}();
-        const auto path = std::filesystem::temp_directory_path() / std::format("microcad_test_table_{}.dxf", stamp);
+        const auto path = std::filesystem::temp_directory_path() / std::format("pongocad_test_table_{}.dxf", stamp);
         writeText(path, text);
         auto result = dxf::makeDxfReader()->readFile(path);
         std::filesystem::remove(path);
@@ -747,7 +747,7 @@ TEST_CASE("Tables of AutoCAD are read, others keep their picture", "[io][dxf][ta
         REQUIRE(result->document.entityCount() == 1);
         return std::move(*result);
     };
-    namespace geo = microcad::core::geometry;
+    namespace geo = pongocad::core::geometry;
     const auto read = fileWith("12.50", "1");
     const auto& entity = read.document.entities()[0];
     REQUIRE(std::holds_alternative<geo::Table>(entity.geometry));
@@ -765,14 +765,14 @@ TEST_CASE("Tables of AutoCAD are read, others keep their picture", "[io][dxf][ta
 
     // The picture says something else, or the merged cells make no sense.
     for (const auto& other : {fileWith("inne", "1"), fileWith("12.50", "2")}) {
-        CHECK(std::holds_alternative<microcad::core::model::Insert>(other.document.entities()[0].geometry));
+        CHECK(std::holds_alternative<pongocad::core::model::Insert>(other.document.entities()[0].geometry));
         CHECK(other.document.blocks().size() == 1);
     }
 }
 
 TEST_CASE("Tables of any size come back from DXF", "[io][dxf][table]") {
-    namespace geo = microcad::core::geometry;
-    microcad::core::model::Document doc;
+    namespace geo = pongocad::core::geometry;
+    pongocad::core::model::Document doc;
     auto table = geo::Table::make(12, 300, 30.0, 6.0);
     for (std::size_t i = 0; i < table.cells.size(); ++i) {
         table.cells[i] = std::format("Pozycja nr {} żółć", i);
@@ -785,7 +785,7 @@ TEST_CASE("Tables of any size come back from DXF", "[io][dxf][table]") {
     blank.style.borders = geo::TableBorders::None;
     blank.cell(250, 3) = "x";
     doc.addEntity(blank);
-    const auto path = std::filesystem::temp_directory_path() / std::format("microcad_test_table_{}.dxf", std::random_device{}());
+    const auto path = std::filesystem::temp_directory_path() / std::format("pongocad_test_table_{}.dxf", std::random_device{}());
     REQUIRE(dxf::makeDxfWriter()->writeFile(doc, path).has_value());
     // No object may carry more than 16 kB.
     std::ifstream in{path, std::ios::binary};
@@ -813,22 +813,28 @@ TEST_CASE("Tables of any size come back from DXF", "[io][dxf][table]") {
 }
 
 TEST_CASE("A table goes out as an insert of its picture", "[io][dxf][table]") {
-    namespace geo = microcad::core::geometry;
-    microcad::core::model::Document doc;
+    namespace geo = pongocad::core::geometry;
+    pongocad::core::model::Document doc;
     auto table = geo::Table::make(2, 2, 30.0, 6.0);
     table.cell(0, 1) = "koniec ze spacją ";
     doc.addEntity(table);
-    const auto path = std::filesystem::temp_directory_path() / std::format("microcad_test_table_{}.dxf", std::random_device{}());
+    const auto path = std::filesystem::temp_directory_path() / std::format("pongocad_test_table_{}.dxf", std::random_device{}());
     REQUIRE(dxf::makeDxfWriter()->writeFile(doc, path).has_value());
     std::ifstream in{path, std::ios::binary};
     std::string text{std::istreambuf_iterator<char>{in}, std::istreambuf_iterator<char>{}};
     in.close();
     CHECK(text.find('\x1e') == std::string::npos);
     CHECK(text.find("AcDbRegAppTableRecord") != std::string::npos);
-    CHECK(text.find("MICROCAD") != text.rfind("MICROCAD")); // registered and used
+    CHECK(text.find("PONGOCAD") != text.rfind("PONGOCAD")); // registered and used
     const auto again = dxf::makeDxfReader()->readFile(path);
     REQUIRE(again.has_value());
     CHECK(std::get<geo::Table>(again->document.entities()[0].geometry).cells == table.cells);
+    auto old = text; // from when the program was called MicroCAD
+    for (auto at = old.find("PONGOCAD"); at != std::string::npos; at = old.find("PONGOCAD")) {
+        old.replace(at, 8, "MICROCAD");
+    }
+    const auto fromOld = readText(old);
+    CHECK(std::get<geo::Table>(fromOld.document.entities()[0].geometry).cells == table.cells);
 
     // The picture changed elsewhere wins over the old cells.
     const auto shown = text.find("koniec"); // in the block, before the entities
@@ -837,12 +843,12 @@ TEST_CASE("A table goes out as an insert of its picture", "[io][dxf][table]") {
     const auto changed = dxf::makeDxfReader()->readFile(path);
     std::filesystem::remove(path);
     REQUIRE(changed.has_value());
-    CHECK(std::holds_alternative<microcad::core::model::Insert>(changed->document.entities()[0].geometry));
+    CHECK(std::holds_alternative<pongocad::core::model::Insert>(changed->document.entities()[0].geometry));
 }
 
 TEST_CASE("Dimensions and hatches still follow after DXF", "[io][dxf][links]") {
-    namespace model = microcad::core::model;
-    namespace geo = microcad::core::geometry;
+    namespace model = pongocad::core::model;
+    namespace geo = pongocad::core::geometry;
     model::Document doc;
     const auto add = [&](model::EntityGeometry g) {
         const auto id = doc.addEntity(std::move(g));
@@ -878,11 +884,11 @@ TEST_CASE("Dimensions and hatches still follow after DXF", "[io][dxf][links]") {
 
 TEST_CASE("DXF keeps a dimension style that replaced the default one", "[io][dxf][styles]") {
     const auto path = tempPath(u8"plan_style.dxf");
-    microcad::core::model::Document doc;
+    pongocad::core::model::Document doc;
     auto styles = doc.dimensionStyles();
     styles.styles[0].name = "Plan";
     doc.setDimensionStyles(styles, {{"ISO-25", "Plan"}});
-    microcad::core::geometry::Dimension dimension;
+    pongocad::core::geometry::Dimension dimension;
     dimension.second = {40.0, 0.0};
     dimension.linePoint = {20.0, 10.0};
     dimension.style = styles.styles[0];
@@ -897,8 +903,8 @@ TEST_CASE("DXF keeps a dimension style that replaced the default one", "[io][dxf
 }
 
 TEST_CASE("DXF construction lines", "[io][dxf]") {
-    using microcad::core::geometry::ConstructionLine;
-    microcad::core::model::Document doc;
+    using pongocad::core::geometry::ConstructionLine;
+    pongocad::core::model::Document doc;
     doc.addEntity(ConstructionLine{{5, 5}, {0.6, 0.8}, false});
     doc.addEntity(ConstructionLine{{1, 2}, {0, -1}, true});
     const auto path = tempPath(u8"prosta.dxf");
@@ -946,7 +952,7 @@ TEST_CASE("DXF layers refer to a plot style that is there", "[io][dxf]") {
 }
 
 TEST_CASE("DXF header: units as AutoCAD writes them", "[io][dxf][units]") {
-    using namespace microcad::core::model;
+    using namespace pongocad::core::model;
     const auto path = tempPath(u8"units.dxf");
     const auto read = [&](const std::string& header) {
         writeText(path, "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n" + header + "0\nENDSEC\n0\nEOF\n");
@@ -1033,7 +1039,7 @@ TEST_CASE("DXF import follows the SORTENTSTABLE of AutoCAD", "[io][dxf][draworde
 }
 
 TEST_CASE("DXF keeps the layers frozen in a sheet view", "[io][dxf][layout]") {
-    namespace model = microcad::core::model;
+    namespace model = pongocad::core::model;
     model::Document doc;
     const auto axes = doc.addLayer("Osie główne", {});
     const auto notes = doc.addLayer("Opisy", {});
@@ -1064,7 +1070,7 @@ TEST_CASE("DXF keeps the layers frozen in a sheet view", "[io][dxf][layout]") {
 }
 
 TEST_CASE("DXF keeps the looks of layers in sheet views", "[io][dxf][layout][layers]") {
-    namespace model = microcad::core::model;
+    namespace model = pongocad::core::model;
     const bool withStates = GENERATE(false, true);
     model::Document doc;
     const auto axes = doc.addLayer("Osie główne", {});
@@ -1121,7 +1127,7 @@ TEST_CASE("DXF keeps the looks of layers in sheet views", "[io][dxf][layout][lay
 }
 
 TEST_CASE("DXF keeps the saved states of layers", "[io][dxf][layers]") {
-    namespace model = microcad::core::model;
+    namespace model = pongocad::core::model;
     const bool withSheet = GENERATE(false, true);
     Document doc;
     const auto axes = doc.addLayer("Osie główne", {255, 0, 0});
@@ -1185,8 +1191,8 @@ TEST_CASE("DXF keeps the layers that are not printed", "[io][dxf][layers]") {
 }
 
 TEST_CASE("DXF dimensions measure the model from a sheet as in AutoCAD", "[io][dxf][dimension][layout]") {
-    namespace model = microcad::core::model;
-    namespace geo = microcad::core::geometry;
+    namespace model = pongocad::core::model;
+    namespace geo = pongocad::core::geometry;
     model::Document doc;
     auto styles = doc.dimensionStyles();
     styles.styles[0].lengthFactor = 0.1;
@@ -1241,8 +1247,8 @@ TEST_CASE("DXF dimensions measure the model from a sheet as in AutoCAD", "[io][d
 }
 
 TEST_CASE("DXF keeps what is said about blocks", "[io][dxf][block]") {
-    namespace model = microcad::core::model;
-    namespace geo = microcad::core::geometry;
+    namespace model = pongocad::core::model;
+    namespace geo = pongocad::core::geometry;
     model::Document doc;
     const model::BlockTraits traits{.description = "Śruba ^ M8\nz łbem", .insertUnit = 4, .uniformScale = true, .explodable = false};
     for (const auto& [name, its] : {std::pair{"Śruba", traits}, std::pair{"Zwykły", model::BlockTraits{}}}) {
@@ -1266,8 +1272,8 @@ TEST_CASE("DXF keeps what is said about blocks", "[io][dxf][block]") {
 }
 
 TEST_CASE("DXF keeps texts and symbols of linetypes, and shows both to others", "[io][dxf][linestyle]") {
-    namespace geo = microcad::core::geometry;
-    namespace model = microcad::core::model;
+    namespace geo = pongocad::core::geometry;
+    namespace model = pongocad::core::model;
     model::Document doc;
     const geo::LinePattern letters{.dashes = {20.0, -4.0}, .marks = {{.at = 22.0, .text = "wż", .height = 1.5}}};
     const geo::LinePattern posts{
@@ -1302,7 +1308,7 @@ TEST_CASE("DXF keeps texts and symbols of linetypes, and shows both to others", 
     }
     std::erase(text, '\r');
     CHECK(text.contains(" 74\n    10\n 75\n     0\n340\n"));
-    CHECK(text.contains("AcDbRegAppTableRecord\n  2\nMICROCAD\n")); // or AutoCAD refuses the file
+    CHECK(text.contains("AcDbRegAppTableRecord\n  2\nPONGOCAD\n")); // or AutoCAD refuses the file
     const auto countOf = [&](std::string_view what) {
         std::size_t count = 0;
         for (auto at = text.find(what); at != std::string::npos; at = text.find(what, at + 1)) {
@@ -1326,11 +1332,11 @@ TEST_CASE("DXF keeps texts and symbols of linetypes, and shows both to others", 
         INFO(name);
         const auto* linetype = imported->document.findLinetypeByName(name);
         REQUIRE(linetype != nullptr);
-        CHECK(microcad::test::samePattern(linetype->pattern, expected, 1e-9));
+        CHECK(pongocad::test::samePattern(linetype->pattern, expected, 1e-9));
     }
 
     // Written by another program: no data of ours.
-    for (auto at = text.find("1001\nMICROCAD\n1000\nLINETYPE"); at != std::string::npos; at = text.find("1001\nMICROCAD\n1000\nLINETYPE", at)) {
+    for (auto at = text.find("1001\nPONGOCAD\n1000\nLINETYPE"); at != std::string::npos; at = text.find("1001\nPONGOCAD\n1000\nLINETYPE", at)) {
         text.erase(at, text.find("\n  0\n", at) + 1 - at);
     }
     writeText(path, text);
@@ -1346,8 +1352,8 @@ TEST_CASE("DXF keeps texts and symbols of linetypes, and shows both to others", 
 }
 
 TEST_CASE("Strokes of a slope find their edges after DXF", "[io][dxf][links][slope]") {
-    namespace model = microcad::core::model;
-    namespace geo = microcad::core::geometry;
+    namespace model = pongocad::core::model;
+    namespace geo = pongocad::core::geometry;
     model::Document doc;
     const Circle top{{500'000.5, 5'700'000.25}, 20.0};
     const Circle foot{top.center, 31.0};
@@ -1366,7 +1372,7 @@ TEST_CASE("Strokes of a slope find their edges after DXF", "[io][dxf][links][slo
 }
 
 TEST_CASE("DXF keeps the order of layouts after they are moved", "[io][dxf][layout]") {
-    microcad::core::model::Document doc;
+    pongocad::core::model::Document doc;
     double length = 10.0;
     for (const char* name : {"A", "B", "C"}) {
         auto layout = doc.makeLayout();
@@ -1400,7 +1406,7 @@ TEST_CASE("DXF keeps the order of layouts after they are moved", "[io][dxf][layo
 
 TEST_CASE("DXF keeps the width of polylines", "[io][dxf][width]") {
     const auto path = tempPath(u8"width.dxf");
-    microcad::core::model::Document doc;
+    pongocad::core::model::Document doc;
     Polyline line;
     line.vertices = {{{0.0, 0.0}, 0.0, 2.0, 2.0}, {{4.0, 0.0}, 0.5, 2.0, 2.0}, {{8.0, 0.0}, 0.0, 2.0, 2.0}};
     doc.addEntity(line);

@@ -1,11 +1,11 @@
 // MainWindow: the tab with the settings (OPTIONS) and what they change.
 
-#include <microcad/ui/MainWindow.hpp>
+#include <pongocad/ui/MainWindow.hpp>
 
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/ChatPanel.hpp>
-#include <microcad/ui/CommandLineDock.hpp>
-#include <microcad/ui/SettingsPage.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/ChatPanel.hpp>
+#include <pongocad/ui/CommandLineDock.hpp>
+#include <pongocad/ui/SettingsPage.hpp>
 
 #include <QStackedWidget>
 #include <QTabBar>
@@ -17,7 +17,7 @@
 
 #include "Translated.hpp"
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 void MainWindow::setupSettings() {
     commandHandlers_.insert_or_assign("OPTIONS", [this] { openSettings(); });
@@ -133,4 +133,4 @@ void MainWindow::startAutosave() {
     }
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

@@ -2,15 +2,15 @@
 
 #include "BuiltinTools.hpp"
 
-#include <microcad/core/text/Language.hpp>
-#include <microcad/tools/SnapWords.hpp>
+#include <pongocad/core/text/Language.hpp>
+#include <pongocad/tools/SnapWords.hpp>
 
 #include <algorithm>
 #include <array>
 #include <ranges>
 #include <string>
 
-namespace microcad::tools::detail {
+namespace pongocad::tools::detail {
 
 namespace {
 
@@ -116,9 +116,9 @@ std::unique_ptr<Tool> makeObjectSnapTool() {
     return std::make_unique<ObjectSnapTool>();
 }
 
-} // namespace microcad::tools::detail
+} // namespace pongocad::tools::detail
 
-namespace microcad::tools {
+namespace pongocad::tools {
 
 std::optional<SnapFlag> snapOfWord(std::string_view typed) {
     const Message question{detail::kQuestion};
@@ -157,4 +157,4 @@ core::snap::SnapSettings onlySnap(SnapFlag flag, core::snap::SnapSettings usual)
     return usual;
 }
 
-} // namespace microcad::tools
+} // namespace pongocad::tools

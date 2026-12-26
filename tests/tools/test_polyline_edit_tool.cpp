@@ -2,15 +2,15 @@
 
 #include "fake_host.hpp"
 
-#include <microcad/tools/ToolInput.hpp>
+#include <pongocad/tools/ToolInput.hpp>
 
-using namespace microcad::test;
+using namespace pongocad::test;
 
 namespace {
 
 struct Editing {
     FakeHost host;
-    std::unique_ptr<microcad::tools::Tool> tool;
+    std::unique_ptr<pongocad::tools::Tool> tool;
 
     void begin() { tool = started(ToolKind::PolylineEdit, host); }
     void type(const char* text) { REQUIRE(applyTypedInput(*tool, host, text, {})); }

@@ -1,10 +1,10 @@
 // Groups of objects in both formats.
 
-#include <microcad/core/geometry/Leader.hpp>
-#include <microcad/core/geometry/Primitives.hpp>
-#include <microcad/core/model/Groups.hpp>
-#include <microcad/io/dxf/DxfFactory.hpp>
-#include <microcad/io/native/NativeSerializer.hpp>
+#include <pongocad/core/geometry/Leader.hpp>
+#include <pongocad/core/geometry/Primitives.hpp>
+#include <pongocad/core/model/Groups.hpp>
+#include <pongocad/io/dxf/DxfFactory.hpp>
+#include <pongocad/io/native/NativeSerializer.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -13,10 +13,10 @@
 #include <iterator>
 #include <string>
 
-namespace dxf = microcad::io::dxf;
-namespace geo = microcad::core::geometry;
-namespace model = microcad::core::model;
-namespace native = microcad::io::native;
+namespace dxf = pongocad::io::dxf;
+namespace geo = pongocad::core::geometry;
+namespace model = pongocad::core::model;
+namespace native = pongocad::io::native;
 
 namespace {
 
@@ -70,7 +70,7 @@ TEST_CASE("Groups are kept in the native format", "[io][native][group]") {
 }
 
 TEST_CASE("Groups are kept in DXF", "[io][dxf][group]") {
-    const auto path = fileFor("microcad_groups.dxf");
+    const auto path = fileFor("pongocad_groups.dxf");
     REQUIRE(dxf::makeDxfWriter()->writeFile(drawing(), path));
     const auto read = dxf::makeDxfReader()->readFile(path);
     REQUIRE(read);
@@ -79,7 +79,7 @@ TEST_CASE("Groups are kept in DXF", "[io][dxf][group]") {
 }
 
 TEST_CASE("Of groups within groups the outer one is read from DXF", "[io][dxf][group]") {
-    const auto path = fileFor("microcad_nested_groups.dxf");
+    const auto path = fileFor("pongocad_nested_groups.dxf");
     REQUIRE(dxf::makeDxfWriter()->writeFile(drawing(), path));
     std::string text;
     {

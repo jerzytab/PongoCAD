@@ -1,20 +1,20 @@
 // QUICKCALC: the calculator beside the drawing and the running command.
 
-#include <microcad/ui/MainWindow.hpp>
+#include <pongocad/ui/MainWindow.hpp>
 
 #include "Translated.hpp"
 
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/ui/CalculatorPanel.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/CommandLineDock.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/ui/CalculatorPanel.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/CommandLineDock.hpp>
 
 #include <QStackedWidget>
 
 #include <cmath>
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace geo = core::geometry;
 
@@ -125,4 +125,4 @@ void MainWindow::getForCalculator(int what) {
     giveKeyboardToDrawing();
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

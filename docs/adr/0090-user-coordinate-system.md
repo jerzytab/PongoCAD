@@ -5,12 +5,12 @@
 
 ## Context
 
-A building that stands askew on a map is hard to draw when lengths, angles and Ortho follow only the axes of the world. AutoCAD has the UCS for this. MicroCAD is 2D, so a UCS is only an origin and a direction of the X axis.
+A building that stands askew on a map is hard to draw when lengths, angles and Ortho follow only the axes of the world. AutoCAD has the UCS for this. PongoCAD is 2D, so a UCS is only an origin and a direction of the X axis.
 
 ## Decision
 
 1. Objects always keep world coordinates. The UCS changes how the user gives and reads them; tools get world points as before.
-2. The UCS belongs to the drawing (`Document::ucsState()`), is changed by a command that can be undone, and is saved in `.mcad` since schema 45. The last ten systems, for the option Previous, are not saved.
+2. The UCS belongs to the drawing (`Document::ucsState()`), is changed by a command that can be undone, and is saved in `.pongo` since schema 45. The last ten systems, for the option Previous, are not saved.
 3. `Document::ucs()` gives the system of the current space. Sheets have only the world system.
 4. Typed input is converted in one place, `applyTypedInput()`. `*x,y`, `@*dx,dy` and `@*d<a` are of the world.
 5. A typed direction is turned by the UCS before a tool gets it, so tools keep directions of the world too.

@@ -1,6 +1,6 @@
 #include "ModelPanes.hpp"
 
-#include <microcad/ui/Theme.hpp>
+#include <pongocad/ui/Theme.hpp>
 
 #include <QApplication>
 #include <QMouseEvent>
@@ -11,7 +11,7 @@
 #include <cmath>
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -317,4 +317,4 @@ void ModelPanes::mouseReleaseEvent(QMouseEvent* /*event*/) {
     }
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

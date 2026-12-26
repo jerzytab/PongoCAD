@@ -1,13 +1,13 @@
-#include <microcad/automation/ScriptTool.hpp>
+#include <pongocad/automation/ScriptTool.hpp>
 
-#include <microcad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
 
 #include <QJsonArray>
 
 #include <algorithm>
 #include <utility>
 
-namespace microcad::automation {
+namespace pongocad::automation {
 
 namespace geo = core::geometry;
 
@@ -142,4 +142,4 @@ tools::ToolPreview ScriptTool::preview(
     return out;
 }
 
-} // namespace microcad::automation
+} // namespace pongocad::automation

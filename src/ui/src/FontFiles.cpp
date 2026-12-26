@@ -14,7 +14,7 @@
 #include <type_traits>
 #endif
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 #ifdef Q_OS_WIN
 
@@ -94,4 +94,4 @@ FontFile fontFile(const QString& family, bool /*bold*/, bool /*italic*/) {
 
 #endif
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

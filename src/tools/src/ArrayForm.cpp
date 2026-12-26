@@ -1,12 +1,12 @@
-#include <microcad/tools/ArrayForm.hpp>
+#include <pongocad/tools/ArrayForm.hpp>
 
-#include <microcad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <utility>
 
-namespace microcad::tools {
+namespace pongocad::tools {
 
 namespace geo = core::geometry;
 namespace model = core::model;
@@ -174,4 +174,4 @@ void takePoints(ArrayForm& form, ArrayPick pick, std::span<const geo::Vec2> poin
     }
 }
 
-} // namespace microcad::tools
+} // namespace pongocad::tools

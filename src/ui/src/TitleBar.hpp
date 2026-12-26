@@ -7,7 +7,7 @@
 class QAbstractButton;
 class QMainWindow;
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 /// The upper edge of the main window, as in AutoCAD: quick tools, the title in
 /// the middle, the search and the buttons of the window.
@@ -38,4 +38,4 @@ private:
     QAbstractButton* maximize_{nullptr};
 };
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

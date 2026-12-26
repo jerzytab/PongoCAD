@@ -1,4 +1,4 @@
-add_library(microcad_core_model STATIC
+add_library(pongocad_core_model STATIC
     src/Annotations.cpp
     src/Associations.cpp
     src/DimensionBreaks.cpp
@@ -38,20 +38,20 @@ add_library(microcad_core_model STATIC
     src/Units.cpp
     src/View.cpp
 )
-add_library(MicroCAD::core_model ALIAS microcad_core_model)
+add_library(PongoCAD::core_model ALIAS pongocad_core_model)
 
-target_include_directories(microcad_core_model
+target_include_directories(pongocad_core_model
     PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
         $<INSTALL_INTERFACE:include>
 )
 
-target_link_libraries(microcad_core_model
+target_link_libraries(pongocad_core_model
     PUBLIC
-        MicroCAD::core_geometry
-        MicroCAD::core_index
+        PongoCAD::core_geometry
+        PongoCAD::core_index
     PRIVATE
-        MicroCAD::core_text
-        microcad_warnings
-        microcad_sanitizers
+        PongoCAD::core_text
+        pongocad_warnings
+        pongocad_sanitizers
 )

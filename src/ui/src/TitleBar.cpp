@@ -3,7 +3,7 @@
 #include "Translated.hpp"
 #include "WindowFrame.hpp"
 
-#include <microcad/ui/Theme.hpp>
+#include <pongocad/ui/Theme.hpp>
 
 #include <QAbstractButton>
 #include <QEvent>
@@ -14,7 +14,7 @@
 
 #include <algorithm>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -179,4 +179,4 @@ bool TitleBar::eventFilter(QObject* watched, QEvent* event) {
     return QWidget::eventFilter(watched, event);
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

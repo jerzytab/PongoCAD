@@ -3,10 +3,10 @@
 
 #include "BuiltinTools.hpp"
 
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/core/geometry/Leader.hpp>
-#include <microcad/core/geometry/Text.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/geometry/Leader.hpp>
+#include <pongocad/core/geometry/Text.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
 
 #include <algorithm>
 #include <array>
@@ -16,7 +16,7 @@
 #include <utility>
 #include <vector>
 
-namespace microcad::tools::detail {
+namespace pongocad::tools::detail {
 
 namespace {
 
@@ -301,4 +301,4 @@ std::unique_ptr<Tool> makeSelectedObjectsTool(ToolKind kind) {
     }
 }
 
-} // namespace microcad::tools::detail
+} // namespace pongocad::tools::detail

@@ -1,6 +1,6 @@
-#include <microcad/core/model/BlockTies.hpp>
+#include <pongocad/core/model/BlockTies.hpp>
 
-#include <microcad/core/model/BlockFormulas.hpp>
+#include <pongocad/core/model/BlockFormulas.hpp>
 
 #include <algorithm>
 #include <array>
@@ -9,7 +9,7 @@
 #include <numeric>
 #include <set>
 
-namespace microcad::core::model {
+namespace pongocad::core::model {
 
 namespace {
 
@@ -341,4 +341,4 @@ std::vector<BlockConstraint> constraintsFound(std::span<const Entity> entities, 
     return out;
 }
 
-} // namespace microcad::core::model
+} // namespace pongocad::core::model

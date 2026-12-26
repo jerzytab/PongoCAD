@@ -1,14 +1,14 @@
 #pragma once
 
-#include <microcad/core/snap/SnapEngine.hpp>
-#include <microcad/tools/SnapWords.hpp>
-#include <microcad/ui/CadIcons.hpp>
+#include <pongocad/core/snap/SnapEngine.hpp>
+#include <pongocad/tools/SnapWords.hpp>
+#include <pongocad/ui/CadIcons.hpp>
 
 #include <QString>
 
 #include <array>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 /// The kinds of points the cursor is drawn to, as they are listed for the user.
 struct OsnapMode {
@@ -40,4 +40,4 @@ inline constexpr std::array kOsnapModes{
 /// The steps offered for polar tracking, in degrees.
 inline constexpr std::array kPolarSteps{90, 45, 30, 23, 18, 15, 10, 5};
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

@@ -1,7 +1,7 @@
 #include "PlanarGraph.hpp"
 
-#include <microcad/core/geometry/Intersections.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/geometry/Intersections.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -10,7 +10,7 @@
 #include <unordered_map>
 #include <utility>
 
-namespace microcad::core::geometry {
+namespace pongocad::core::geometry {
 
 void addSides(std::vector<Side>& out, const Vec2& a, const Vec2& b, double bulge) {
     const Side side{a, b, bulge};
@@ -178,4 +178,4 @@ Graph makeGraph(const std::vector<Side>& sides) {
     return graph;
 }
 
-} // namespace microcad::core::geometry
+} // namespace pongocad::core::geometry

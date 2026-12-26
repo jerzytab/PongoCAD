@@ -1,6 +1,6 @@
 #pragma once
 
-#include <microcad/core/geometry/Text.hpp>
+#include <pongocad/core/geometry/Text.hpp>
 
 #include <QFrame>
 #include <QPoint>
@@ -13,7 +13,7 @@ class QDoubleSpinBox;
 class QHBoxLayout;
 class QToolButton;
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 /// "Text Formatting": the bar over a text being edited. It only asks for
 /// changes; the editor makes them and calls showState().
@@ -37,11 +37,11 @@ public:
     [[nodiscard]] bool isMoved() const noexcept { return moved_; }
 
 signals:
-    void formatChanged(const microcad::ui::TextFormatBar::FormatChange& change);
-    void styleChosen(const microcad::core::geometry::TextStyle& style);
-    void placeChosen(microcad::core::geometry::TextAlignH alignH, microcad::core::geometry::TextAlignV alignV);
-    void sideChosen(microcad::core::geometry::TextSide side);
-    void listChosen(microcad::core::geometry::TextList list);
+    void formatChanged(const pongocad::ui::TextFormatBar::FormatChange& change);
+    void styleChosen(const pongocad::core::geometry::TextStyle& style);
+    void placeChosen(pongocad::core::geometry::TextAlignH alignH, pongocad::core::geometry::TextAlignV alignV);
+    void sideChosen(pongocad::core::geometry::TextSide side);
+    void listChosen(pongocad::core::geometry::TextList list);
     void fractionRequested();
     void fieldRequested();
     void brushToggled(bool on);
@@ -99,4 +99,4 @@ private:
     QPoint grabbed_{};
 };
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

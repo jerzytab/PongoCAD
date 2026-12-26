@@ -1,13 +1,13 @@
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/snap/TouchingCircle.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/snap/TouchingCircle.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <cmath>
 #include <numbers>
 
-namespace geo = microcad::core::geometry;
-namespace snap = microcad::core::snap;
+namespace geo = pongocad::core::geometry;
+namespace snap = pongocad::core::snap;
 using geo::Vec2;
 
 namespace {

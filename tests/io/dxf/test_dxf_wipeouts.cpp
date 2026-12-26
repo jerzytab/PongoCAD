@@ -1,10 +1,10 @@
-// Wipeouts in DXF and .mcad files.
+// Wipeouts in DXF and .pongo files.
 
-#include <microcad/core/geometry/Hatch.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/Document.hpp>
-#include <microcad/io/dxf/DxfFactory.hpp>
-#include <microcad/io/native/NativeSerializer.hpp>
+#include <pongocad/core/geometry/Hatch.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/Document.hpp>
+#include <pongocad/io/dxf/DxfFactory.hpp>
+#include <pongocad/io/native/NativeSerializer.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -13,10 +13,10 @@
 #include <iterator>
 #include <string>
 
-namespace dxf = microcad::io::dxf;
-namespace geo = microcad::core::geometry;
-namespace model = microcad::core::model;
-namespace native = microcad::io::native;
+namespace dxf = pongocad::io::dxf;
+namespace geo = pongocad::core::geometry;
+namespace model = pongocad::core::model;
+namespace native = pongocad::io::native;
 
 namespace {
 
@@ -65,7 +65,7 @@ void checkCover(const model::Document& doc) {
 } // namespace
 
 TEST_CASE("DXF: wipeouts go out as such and come back", "[io][dxf][wipeout]") {
-    const auto path = std::filesystem::temp_directory_path() / "microcad_test_wipeout.dxf";
+    const auto path = std::filesystem::temp_directory_path() / "pongocad_test_wipeout.dxf";
     REQUIRE(dxf::makeDxfWriter()->writeFile(drawing(), path));
     const auto content = contentOf(path);
     CHECK(content.contains("AcDbWipeout"));
@@ -77,7 +77,7 @@ TEST_CASE("DXF: wipeouts go out as such and come back", "[io][dxf][wipeout]") {
     checkCover(result->document);
 }
 
-TEST_CASE("Wipeouts are kept in .mcad files", "[io][native][wipeout]") {
+TEST_CASE("Wipeouts are kept in .pongo files", "[io][native][wipeout]") {
     const auto bytes = native::serialize(drawing());
     CHECK(bytes.contains("\"schema_version\": 55"));
     const auto loaded = native::deserialize(bytes);

@@ -7,7 +7,7 @@ Accepted
 ## Context
 
 Work on a detail of a large drawing meant zooming in and out all the time. AutoCAD divides the model into tiled viewports
-(`VPORTS`), each with its own view. All of MicroCAD works on one canvas: tools, snaps, typing, the text editor.
+(`VPORTS`), each with its own view. All of PongoCAD works on one canvas: tools, snaps, typing, the text editor.
 
 ## Decision
 
@@ -22,7 +22,7 @@ Work on a detail of a large drawing meant zooming in and out all the time. AutoC
 - `VPORTS` and `VPORTS1` to `VPORTS4` do this in the model and add viewports to the sheet on a layout, with the same
   questions. A sheet always takes the whole space.
 - The division belongs to the drawing. It is kept while another tab, a layout or the block editor is shown, and saved with
-  the drawing (`.mcad` version 61): the frames in shares of the screen, and the area seen in each.
+  the drawing (`.pongo` version 61): the frames in shares of the screen, and the area seen in each.
 - Dividing the screen in another way is a change of the drawing, or it would be lost without a question. Looking around is
   not; what is seen is only noted when the drawing is saved. Neither can be undone.
 - `NAMEDVPORTS` keeps divisions under names. They are ordinary data of the drawing: changing them can be undone, and
@@ -33,7 +33,7 @@ Work on a detail of a large drawing meant zooming in and out all the time. AutoC
 ## Consequences
 
 - Divisions from DXF with a view from the side, more than 16 parts or parts that overlap are left out whole. The same
-  goes for a damaged one in a `.mcad` file; the drawing opens in one part.
+  goes for a damaged one in a `.pongo` file; the drawing opens in one part.
 - A drawing in one part still opens with all of it in view.
 - The turn of the view saved in the drawing is that of the part worked in, so a click in a part turned differently is a
   change of the drawing.

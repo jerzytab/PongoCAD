@@ -1,11 +1,11 @@
-#include <microcad/core/model/TouchingObjects.hpp>
+#include <pongocad/core/model/TouchingObjects.hpp>
 
-#include <microcad/core/model/Document.hpp>
-#include <microcad/core/model/EditGeometry.hpp>
+#include <pongocad/core/model/Document.hpp>
+#include <pongocad/core/model/EditGeometry.hpp>
 
 #include <set>
 
-namespace microcad::core::model {
+namespace pongocad::core::model {
 
 namespace {
 
@@ -42,4 +42,4 @@ std::vector<EntityId> withTouching(const Document& document, std::span<const Ent
     return {found.begin(), found.end()};
 }
 
-} // namespace microcad::core::model
+} // namespace pongocad::core::model

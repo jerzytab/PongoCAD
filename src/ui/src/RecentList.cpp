@@ -2,7 +2,7 @@
 
 #include "Translated.hpp"
 
-#include <microcad/ui/Theme.hpp>
+#include <pongocad/ui/Theme.hpp>
 
 #include <QActionGroup>
 #include <QDateTime>
@@ -20,7 +20,7 @@
 #include <functional>
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -250,4 +250,4 @@ void RecentList::fill() {
     }
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

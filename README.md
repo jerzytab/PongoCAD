@@ -1,9 +1,9 @@
 <div align="center">
-    <img src="src/ui/icons/logo/microcad_256.png"
-        title="MicroCAD" alt="MicroCAD logo" width="120" />
-    <h1>MicroCAD</h1>
+    <img src="src/ui/icons/logo/pongocad_256.png"
+        title="PongoCAD" alt="PongoCAD logo" width="120" />
+    <h1>PongoCAD</h1>
     <p>
-        MicroCAD is a user-friendly, free and open-source 2D CAD program for Windows, with a first version for Linux.
+        PongoCAD is a user-friendly, free and open-source 2D CAD program for Windows, with a first version for Linux.
     </p>
 </div>
 
@@ -15,20 +15,20 @@
 [![Languages: English and Polish](https://img.shields.io/badge/languages-English%20%7C%20Polski-3574F0.svg)](#made-to-feel-familiar)
 [![License: GPL v3 or later](https://img.shields.io/badge/license-GPL--3.0--or--later-green.svg)](LICENSE)
 
-![A flat drawn in MicroCAD: walls, doors, dimensions and a table of rooms](docs/images/microcad.png)
+![A flat drawn in PongoCAD: walls, doors, dimensions and a table of rooms](docs/images/pongocad.png)
 
 ## Introduction
 
-MicroCAD is for plans, details, diagrams and maps: everything that is drawn flat and to exact
+PongoCAD is for plans, details, diagrams and maps: everything that is drawn flat and to exact
 measurements. If you have used AutoCAD, much of it will feel familiar: the commands, their short names
 and the command line. If you have not, press <kbd>F1</kbd> and the help will explain the commands
 step by step.
 
 There is no account to create and nothing to pay for. Your drawings are ordinary files on your computer.
-[What MicroCAD keeps and sends](PRIVACY.md) is described on one page.
+[What PongoCAD keeps and sends](PRIVACY.md) is described on one page.
 
 - [What you can do](#what-you-can-do)
-- [Getting MicroCAD](#getting-microcad)
+- [Getting PongoCAD](#getting-pongocad)
 - [Your first drawing](#your-first-drawing)
 - [Project status](#project-status)
 - [Help and ideas](#help-and-ideas)
@@ -51,7 +51,7 @@ There is no account to create and nothing to pay for. Your drawings are ordinary
 ### Reuse your work
 - Blocks with attributes, adjustable sizes and several looks
 - Other drawings and images placed as a background
-- A library of symbols, with more to download from the [Marketplace](https://gitea.jerzytab.pl/jerzytab/MicroCAD-Marketplace)
+- A library of symbols, with more to download from the [Marketplace](https://gitea.jerzytab.pl/jerzytab/PongoCAD-Marketplace)
 
 ### Print and share
 - Sheets with views of the drawing, each in its own scale
@@ -68,10 +68,10 @@ There is no account to create and nothing to pay for. Your drawings are ordinary
 - English and Polish, including the names of commands: `LINE` or `LINIA`
 - Keyboard shortcuts you can change
 
-## Getting MicroCAD
+## Getting PongoCAD
 
 > [!NOTE]
-> There is no ready version to download yet. For now you have to build MicroCAD yourself:
+> There is no ready version to download yet. For now you have to build PongoCAD yourself:
 > [see the instructions](docs/BUILDING.md).
 
 ### Platforms
@@ -108,16 +108,16 @@ the shape instead of `C`.
 
 ## Project status
 
-MicroCAD is at version 0.1.0 and still being built. Some entries in the menu are greyed out because they
+PongoCAD is at version 0.1.0 and still being built. Some entries in the menu are greyed out because they
 are not ready.
 
 - Keep copies of important drawings.
 - **DWG** files cannot be opened yet. Save them as DXF first.
-- MicroCAD is made for 2D; 3D is not planned.
+- PongoCAD is made for 2D; 3D is not planned.
 
 ## Help and ideas
 
-Something does not work, or a tool is missing? [Open an issue](https://gitea.jerzytab.pl/jerzytab/MicroCAD/issues)
+Something does not work, or a tool is missing? [Open an issue](https://gitea.jerzytab.pl/jerzytab/PongoCAD/issues)
 and say what you did, what happened and what you expected. A small drawing that shows the problem helps a lot.
 
 [How to help](CONTRIBUTING.md), also without writing code. Everybody follows the [code of conduct](CODE_OF_CONDUCT.md).
@@ -128,14 +128,14 @@ Please report security problems [privately](SECURITY.md).
 - [Building the program](docs/BUILDING.md)
 - [How the code is organized](docs/architecture.md)
 - [Plan of the project](docs/PLAN.md) and [the reasons behind decisions](docs/adr)
-- [MicroCAD and the Digital Public Goods Standard](docs/DIGITAL_PUBLIC_GOOD.md)
+- [PongoCAD and the Digital Public Goods Standard](docs/DIGITAL_PUBLIC_GOOD.md)
 - [Example scripts](docs/skrypty) and [example packages of symbols](docs/paczki)
 
 ## License
 
 Copyright © 2026 Krzysztof Łągiewczyk and contributors.
 
-MicroCAD is free software under the [GNU General Public License, version 3 or later](LICENSE). You may use it,
+PongoCAD is free software under the [GNU General Public License, version 3 or later](LICENSE). You may use it,
 also at work, share it and change it. The licenses of the libraries it uses are in [licenses](licenses/README.md).
 
-MicroCAD is an independent project, not connected with Autodesk. AutoCAD and DWG are trademarks of Autodesk, Inc.
+PongoCAD is an independent project, not connected with Autodesk. AutoCAD and DWG are trademarks of Autodesk, Inc.

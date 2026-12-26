@@ -13,9 +13,9 @@ FetchContent_Declare(
     SOURCE_SUBDIR do-not-add-subdirectory
 )
 FetchContent_MakeAvailable(libdxfrw)
-set(MICROCAD_LIBDXFRW_SOURCE_DIR "${libdxfrw_SOURCE_DIR}" CACHE INTERNAL "for the source package")
+set(PONGOCAD_LIBDXFRW_SOURCE_DIR "${libdxfrw_SOURCE_DIR}" CACHE INTERNAL "for the source package")
 
-add_library(microcad_libdxfrw STATIC
+add_library(pongocad_libdxfrw STATIC
     ${libdxfrw_SOURCE_DIR}/src/intern/drw_dbg.cpp
     ${libdxfrw_SOURCE_DIR}/src/intern/drw_textcodec.cpp
     ${libdxfrw_SOURCE_DIR}/src/intern/dwgbuffer.cpp
@@ -37,15 +37,15 @@ add_library(microcad_libdxfrw STATIC
     ${libdxfrw_SOURCE_DIR}/src/libdwgr.cpp
     ${libdxfrw_SOURCE_DIR}/src/libdxfrw.cpp
 )
-set_target_properties(microcad_libdxfrw PROPERTIES
+set_target_properties(pongocad_libdxfrw PROPERTIES
     CXX_STANDARD 17
     CXX_STANDARD_REQUIRED ON
 )
 # Third-party code: our warning policy does not apply to it.
-target_compile_options(microcad_libdxfrw PRIVATE $<$<CXX_COMPILER_ID:GNU,Clang>:-w> $<$<CXX_COMPILER_ID:MSVC>:/w>)
-target_include_directories(microcad_libdxfrw SYSTEM PUBLIC ${libdxfrw_SOURCE_DIR}/src)
+target_compile_options(pongocad_libdxfrw PRIVATE $<$<CXX_COMPILER_ID:GNU,Clang>:-w> $<$<CXX_COMPILER_ID:MSVC>:/w>)
+target_include_directories(pongocad_libdxfrw SYSTEM PUBLIC ${libdxfrw_SOURCE_DIR}/src)
 
-add_library(microcad_io_dxf STATIC
+add_library(pongocad_io_dxf STATIC
     src/AciColors.cpp
     src/DxfAdapter.cpp
     src/DxfAnnotations.cpp
@@ -73,7 +73,7 @@ add_library(microcad_io_dxf STATIC
     src/DxfImages.hpp
     src/ReferencePath.cpp
 )
-add_library(MicroCAD::io_dxf ALIAS microcad_io_dxf)
+add_library(PongoCAD::io_dxf ALIAS pongocad_io_dxf)
 
 # DxfAdapter.cpp has more sections than a usual Windows object file can hold.
 if(MINGW)
@@ -82,18 +82,18 @@ elseif(MSVC)
     set_source_files_properties(src/DxfAdapter.cpp PROPERTIES COMPILE_OPTIONS "/bigobj")
 endif()
 
-target_include_directories(microcad_io_dxf
+target_include_directories(pongocad_io_dxf
     PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
         $<INSTALL_INTERFACE:include>
 )
 
-target_link_libraries(microcad_io_dxf
+target_link_libraries(pongocad_io_dxf
     PUBLIC
-        MicroCAD::core_model
+        PongoCAD::core_model
     PRIVATE
-        MicroCAD::core_text
-        microcad_libdxfrw
-        microcad_warnings
-        microcad_sanitizers
+        PongoCAD::core_text
+        pongocad_libdxfrw
+        pongocad_warnings
+        pongocad_sanitizers
 )

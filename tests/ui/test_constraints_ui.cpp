@@ -1,10 +1,10 @@
 // Constraints of the drawing itself in the main window.
 
-#include <microcad/core/model/Document.hpp>
-#include <microcad/io/native/NativeSerializer.hpp>
-#include <microcad/ui/BlockParametersDialog.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/MainWindow.hpp>
+#include <pongocad/core/model/Document.hpp>
+#include <pongocad/io/native/NativeSerializer.hpp>
+#include <pongocad/ui/BlockParametersDialog.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/MainWindow.hpp>
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -20,13 +20,13 @@
 
 #include <algorithm>
 
-namespace geo = microcad::core::geometry;
-namespace model = microcad::core::model;
-namespace native = microcad::io::native;
+namespace geo = pongocad::core::geometry;
+namespace model = pongocad::core::model;
+namespace native = pongocad::io::native;
 using Catch::Approx;
-using microcad::ui::BlockParametersDialog;
-using microcad::ui::CanvasWidget;
-using microcad::ui::MainWindow;
+using pongocad::ui::BlockParametersDialog;
+using pongocad::ui::CanvasWidget;
+using pongocad::ui::MainWindow;
 
 namespace {
 
@@ -38,7 +38,7 @@ struct Session {
 
     Session() {
         QSettings{}.remove(QStringLiteral("files/recent"));
-        path = std::filesystem::path{folder.path().toStdU16String()} / "wiazania.mcad";
+        path = std::filesystem::path{folder.path().toStdU16String()} / "wiazania.pongo";
         model::Document doc;
         doc.addEntity(geo::LineSegment{{0, 0}, {100, 0}});
         doc.addEntity(geo::LineSegment{{100, 0}, {100, 60}});
@@ -133,12 +133,12 @@ TEST_CASE("A dimension of a drawing is added, double-clicked and put in the wind
 
     // The dimension lies beside the line; look for it as the user would.
     const QPointF middle = s.canvas->worldToScreen(geo::midpoint(s.line(0).start, s.line(0).end));
-    for (int down = -60; down <= 60 && s.canvas->activeDrawTool() == microcad::ui::ActiveDrawTool::None; down += 6) {
+    for (int down = -60; down <= 60 && s.canvas->activeDrawTool() == pongocad::ui::ActiveDrawTool::None; down += 6) {
         const QPointF at = middle + QPointF{0.0, static_cast<double>(down)};
         QMouseEvent twice{QEvent::MouseButtonDblClick, at, s.canvas->mapToGlobal(at), Qt::LeftButton, Qt::LeftButton, Qt::NoModifier};
         QCoreApplication::sendEvent(s.canvas, &twice);
     }
-    REQUIRE(s.canvas->activeDrawTool() != microcad::ui::ActiveDrawTool::None);
+    REQUIRE(s.canvas->activeDrawTool() != pongocad::ui::ActiveDrawTool::None);
     REQUIRE(s.canvas->submitToolInput(QStringLiteral("120")));
     CHECK(s.line(0).length() == Approx(120));
 

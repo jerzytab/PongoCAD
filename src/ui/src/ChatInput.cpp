@@ -9,7 +9,7 @@
 
 #include <algorithm>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -74,4 +74,4 @@ void ChatInput::insertFromMimeData(const QMimeData* source) {
     }
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

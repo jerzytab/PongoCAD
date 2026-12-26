@@ -1,12 +1,12 @@
 #pragma once
 
-#include <microcad/core/geometry/Primitives.hpp>
-#include <microcad/core/model/Document.hpp>
+#include <pongocad/core/geometry/Primitives.hpp>
+#include <pongocad/core/model/Document.hpp>
 
 #include <utility>
 #include <vector>
 
-namespace microcad::core::commands::detail {
+namespace pongocad::core::commands::detail {
 
 /// The polyline beside `path`: to the left when `distance` is positive.
 [[nodiscard]] std::vector<geometry::Polyline> beside(const geometry::Polyline& path, double distance);
@@ -51,4 +51,4 @@ private:
     bool onCurrent_{false};
 };
 
-} // namespace microcad::core::commands::detail
+} // namespace pongocad::core::commands::detail

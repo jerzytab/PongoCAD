@@ -1,4 +1,4 @@
-#include <microcad/io/package/Marketplace.hpp>
+#include <pongocad/io/package/Marketplace.hpp>
 
 #include "Said.hpp"
 
@@ -12,7 +12,7 @@
 #include <array>
 #include <set>
 
-namespace microcad::io::package {
+namespace pongocad::io::package {
 
 namespace {
 
@@ -84,11 +84,11 @@ std::expected<MarketIndex, PackageError> readMarketIndex(std::string_view json) 
     QJsonParseError parse{};
     const auto root = QJsonDocument::fromJson(bytes(json), &parse).object();
     if (parse.error != QJsonParseError::NoError || root.value(QStringLiteral("format")).toString() != text(kMarketFormatName)) {
-        return fail(said("This is not a MicroCAD package list."));
+        return fail(said("This is not a PongoCAD package list."));
     }
     const int version = root.value(QStringLiteral("version")).toInt();
     if (version > kMarketVersion) {
-        return fail(said("The Marketplace needs a newer version of MicroCAD."));
+        return fail(said("The Marketplace needs a newer version of PongoCAD."));
     }
     const auto packages = root.value(QStringLiteral("packages")).toArray();
     if (version < 1 || packages.size() > kMostPackages) {
@@ -143,4 +143,4 @@ MarketState marketStateOf(const MarketEntry& entry, const Package* installed) {
     return compareVersions(installed->version, entry.version) < 0 ? MarketState::Outdated : MarketState::Installed;
 }
 
-} // namespace microcad::io::package
+} // namespace pongocad::io::package

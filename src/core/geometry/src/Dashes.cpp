@@ -1,6 +1,6 @@
-#include <microcad/core/geometry/Dashes.hpp>
+#include <pongocad/core/geometry/Dashes.hpp>
 
-#include <microcad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -8,7 +8,7 @@
 #include <numbers>
 #include <utility>
 
-namespace microcad::core::geometry {
+namespace pongocad::core::geometry {
 
 double patternLength(std::span<const double> pattern) noexcept {
     double sum = 0.0;
@@ -342,4 +342,4 @@ std::optional<Text> PlacedMark::text() const {
     return out;
 }
 
-} // namespace microcad::core::geometry
+} // namespace pongocad::core::geometry

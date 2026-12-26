@@ -1,13 +1,13 @@
 // FIELD: the dialog, the editor of texts and the cells of a table.
 
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/core/model/Fields.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/DocumentFile.hpp>
-#include <microcad/ui/FieldDialog.hpp>
-#include <microcad/ui/MainWindow.hpp>
-#include <microcad/ui/TableDialog.hpp>
-#include <microcad/ui/TextEditor.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/model/Fields.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/DocumentFile.hpp>
+#include <pongocad/ui/FieldDialog.hpp>
+#include <pongocad/ui/MainWindow.hpp>
+#include <pongocad/ui/TableDialog.hpp>
+#include <pongocad/ui/TextEditor.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -30,14 +30,14 @@
 
 namespace {
 
-namespace geo = microcad::core::geometry;
-namespace model = microcad::core::model;
-namespace ui = microcad::ui;
+namespace geo = pongocad::core::geometry;
+namespace model = pongocad::core::model;
+namespace ui = pongocad::ui;
 using Kind = geo::TextFieldKind;
 
 struct Desk {
     model::Document doc;
-    microcad::core::commands::UndoStack undo;
+    pongocad::core::commands::UndoStack undo;
     ui::CanvasWidget canvas;
     model::EntityId circle{doc.addEntity(geo::Circle{{100, 100}, 10.0})};
 
@@ -65,7 +65,7 @@ struct Desk {
 TEST_CASE("The field window offers what the object has", "[ui][field]") {
     Desk desk;
     model::FieldFacts facts;
-    facts.file = "C:\\a\\Plan.mcad";
+    facts.file = "C:\\a\\Plan.pongo";
     facts.now = {2026, 12, 24, 8, 0};
     ui::FieldDialog dialog{desk.doc, facts, desk.radius()};
     CHECK(dialog.field() == desk.radius());
@@ -80,8 +80,8 @@ TEST_CASE("The field window offers what the object has", "[ui][field]") {
     kinds->setCurrentRow(1);
     CHECK(dialog.letters() == "24.12.2026");
     kinds->setCurrentRow(3);
-    CHECK(dialog.letters() == "Plan.mcad");
-    CHECK(dialog.findChild<QLabel*>(QStringLiteral("fieldSample"))->text().endsWith(QStringLiteral("Plan.mcad")));
+    CHECK(dialog.letters() == "Plan.pongo");
+    CHECK(dialog.findChild<QLabel*>(QStringLiteral("fieldSample"))->text().endsWith(QStringLiteral("Plan.pongo")));
 
     ui::FieldDialog empty{desk.doc, facts, geo::TextField{Kind::Object}};
     empty.findChild<QPushButton*>(QStringLiteral("fieldPick"))->click();
@@ -125,7 +125,7 @@ TEST_CASE("A field in the text editor is one letter", "[ui][field][texteditor]")
     auto bigger = *desk.doc.findEntity(desk.circle);
     bigger.geometry = geo::Circle{{100, 100}, 15.0};
     desk.undo.executeAndPush(
-        std::make_unique<microcad::core::commands::ModifyEntitiesCommand>(
+        std::make_unique<pongocad::core::commands::ModifyEntitiesCommand>(
             std::vector{*desk.doc.findEntity(desk.circle)}, std::vector{bigger}, "CHANGE"
         ),
         desk.doc
@@ -158,7 +158,7 @@ TEST_CASE("An object is shown while a text is edited", "[ui][field]") {
     CHECK_FALSE(given[1]);
     CHECK(desk.canvas.isEditingText());
     ask();
-    desk.canvas.startDrawTool(microcad::tools::ToolKind::Line);
+    desk.canvas.startDrawTool(pongocad::tools::ToolKind::Line);
     CHECK(given.size() == 2); // something else began
 }
 
@@ -189,7 +189,7 @@ TEST_CASE("A cell of a table gets a field", "[ui][field][table]") {
 
 TEST_CASE("Opening and saving a drawing write its fields", "[ui][field][project]") {
     const QTemporaryDir folder;
-    const auto path = ui::toPath(folder.filePath(QStringLiteral("House.mcad")));
+    const auto path = ui::toPath(folder.filePath(QStringLiteral("House.pongo")));
     model::Document doc;
     const auto field = [&](const geo::TextField& what) {
         geo::Text text;
@@ -203,7 +203,7 @@ TEST_CASE("Opening and saving a drawing write its fields", "[ui][field][project]
     const auto saved = field({Kind::SaveDate, "yyyy"});
     REQUIRE(ui::saveDrawing(doc, path));
     ui::MainWindow window;
-    REQUIRE(window.openDrawingFile(folder.filePath(QStringLiteral("House.mcad"))));
+    REQUIRE(window.openDrawingFile(folder.filePath(QStringLiteral("House.pongo"))));
     CHECK_FALSE(window.isWindowModified()); // not a change of the user
     QMetaObject::invokeMethod(&window, "onCommandSubmitted", Q_ARG(QString, QStringLiteral("ZAPISZ")));
     const auto back = ui::loadDrawing(path);

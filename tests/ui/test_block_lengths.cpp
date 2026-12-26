@@ -1,13 +1,13 @@
 // Lengths of blocks in the main window: the block editor, the window with
 // limits, and the grips of inserts.
 
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/Block.hpp>
-#include <microcad/io/native/NativeSerializer.hpp>
-#include <microcad/ui/BlockChoiceDialog.hpp>
-#include <microcad/ui/BlockParametersDialog.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/MainWindow.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/Block.hpp>
+#include <pongocad/io/native/NativeSerializer.hpp>
+#include <pongocad/ui/BlockChoiceDialog.hpp>
+#include <pongocad/ui/BlockParametersDialog.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/MainWindow.hpp>
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -28,13 +28,13 @@
 #include <QTemporaryDir>
 #include <QTimer>
 
-namespace geo = microcad::core::geometry;
-namespace model = microcad::core::model;
-namespace native = microcad::io::native;
+namespace geo = pongocad::core::geometry;
+namespace model = pongocad::core::model;
+namespace native = pongocad::io::native;
 using Catch::Approx;
-using microcad::ui::BlockParametersDialog;
-using microcad::ui::CanvasWidget;
-using microcad::ui::MainWindow;
+using pongocad::ui::BlockParametersDialog;
+using pongocad::ui::CanvasWidget;
+using pongocad::ui::MainWindow;
 
 namespace {
 
@@ -47,7 +47,7 @@ struct Session {
 
     Session() {
         QSettings{}.remove(QStringLiteral("files/recent"));
-        path = std::filesystem::path{folder.path().toStdU16String()} / "rysunek.mcad";
+        path = std::filesystem::path{folder.path().toStdU16String()} / "rysunek.pongo";
         model::Document doc;
         model::Entity frame;
         frame.geometry = geo::Polyline::makeRectangle({0, 0}, {100, 20});
@@ -208,7 +208,7 @@ TEST_CASE("One click mirrors an insert and a menu sets its size", "[ui][block][l
     s.type({"Strona"});
     CHECK_FALSE(s.canvas->grab().isNull());
     QTimer::singleShot(0, [] {
-        auto* dialog = qobject_cast<microcad::ui::BlockChoiceDialog*>(QApplication::activeModalWidget());
+        auto* dialog = qobject_cast<pongocad::ui::BlockChoiceDialog*>(QApplication::activeModalWidget());
         REQUIRE(dialog != nullptr);
         dialog->findChild<QPushButton*>(QStringLiteral("addChoiceRow"))->click();
         dialog->findChild<QTableWidget*>(QStringLiteral("choiceRows"))->item(1, 1)->setText(QStringLiteral("60"));
@@ -267,7 +267,7 @@ TEST_CASE("The window of a list checks the sizes", "[ui][block][lengths]") {
     model::BlockParameter width{"Width", {0, 0}, {100, 0}};
     width.most = 200;
     const model::BlockParameter height{"Height", {0, 0}, {0, 50}};
-    microcad::ui::BlockChoiceDialog dialog{{{width, height}, {}}};
+    pongocad::ui::BlockChoiceDialog dialog{{{width, height}, {}}};
     auto* table = dialog.findChild<QTableWidget*>(QStringLiteral("choiceRows"));
     REQUIRE(table->rowCount() == 1);
     table->item(0, 1)->setText(QStringLiteral("300"));
@@ -288,7 +288,7 @@ TEST_CASE("The window of a table has angles, sides, looks and descriptions", "[u
     model::BlockParameter side{"Side", {0, 0}, {0, 100}};
     side.kind = model::BlockParameterKind::Flip;
     model::BlockBehavior behavior{{width, turn, side}, {}, {"Look", {}, {{"Plan", 1}, {"Front", 2}}}};
-    microcad::ui::BlockChoiceDialog dialog{behavior};
+    pongocad::ui::BlockChoiceDialog dialog{behavior};
     auto* table = dialog.findChild<QTableWidget*>(QStringLiteral("choiceRows"));
     CHECK(table->isColumnHidden(2)); // only lengths at first
     for (auto* box : dialog.findChildren<QCheckBox*>()) {
@@ -318,7 +318,7 @@ TEST_CASE("The window of a table has angles, sides, looks and descriptions", "[u
     CHECK(made.rows[1].values[1] == Approx(-0.7853982));
     CHECK(made.rows[1].values[2] == 1.0);
 
-    microcad::ui::BlockChoiceDialog again{dialog.behavior()};
+    pongocad::ui::BlockChoiceDialog again{dialog.behavior()};
     again.accept();
     CHECK(again.behavior() == dialog.behavior());
 }

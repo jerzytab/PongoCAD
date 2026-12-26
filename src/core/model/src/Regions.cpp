@@ -1,12 +1,12 @@
-#include <microcad/core/model/Regions.hpp>
+#include <pongocad/core/model/Regions.hpp>
 
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/HatchBoundary.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/HatchBoundary.hpp>
 
 #include <algorithm>
 #include <utility>
 
-namespace microcad::core::model {
+namespace pongocad::core::model {
 
 namespace {
 
@@ -93,4 +93,4 @@ NewRegions makeRegions(const Document& document, std::span<const EntityId> ids) 
     return out;
 }
 
-} // namespace microcad::core::model
+} // namespace pongocad::core::model

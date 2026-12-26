@@ -1,6 +1,6 @@
 # Run by CPack for every package; only the source package has directories.
 if(CPACK_INSTALLED_DIRECTORIES)
-    file(INSTALL "@MICROCAD_LIBDXFRW_SOURCE_DIR@/"
+    file(INSTALL "@PONGOCAD_LIBDXFRW_SOURCE_DIR@/"
         DESTINATION "${CMAKE_INSTALL_PREFIX}/third_party/libdxfrw"
         PATTERN .git EXCLUDE
     )

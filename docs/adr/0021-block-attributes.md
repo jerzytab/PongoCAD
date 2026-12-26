@@ -21,7 +21,7 @@ of them.
 4. **In DXF an attribute passes through libdxfrw as a TEXT** with the name, prompt and value packed
    in the contents (`DxfAttributes`). The file is reworked before reading and after writing. So
    libdxfrw still translates code pages and assigns handles.
-5. **The `.mcad` format has version 10.** Older files have no attributes.
+5. **The `.pongo` format has version 10.** Older files have no attributes.
 
 ## Consequences
 - A value stands where the definition does. An ATTRIB moved or formatted separately in AutoCAD

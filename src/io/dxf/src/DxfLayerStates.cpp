@@ -2,8 +2,8 @@
 
 #include "DxfRecords.hpp"
 
-#include <microcad/io/dxf/AciColors.hpp>
-#include <microcad/io/dxf/DxfText.hpp>
+#include <pongocad/io/dxf/AciColors.hpp>
+#include <pongocad/io/dxf/DxfText.hpp>
 
 #include <cstdlib>
 #include <format>
@@ -11,7 +11,7 @@
 #include <span>
 #include <utility>
 
-namespace microcad::io::dxf {
+namespace pongocad::io::dxf {
 
 namespace {
 
@@ -157,4 +157,4 @@ std::string layerStateObjects(
     return out;
 }
 
-} // namespace microcad::io::dxf
+} // namespace pongocad::io::dxf

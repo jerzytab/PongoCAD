@@ -1,4 +1,4 @@
-#include <microcad/ui/Theme.hpp>
+#include <pongocad/ui/Theme.hpp>
 #include "LooksButton.hpp"
 
 #include "Translated.hpp"
@@ -9,7 +9,7 @@
 
 #include <algorithm>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 LooksButton::LooksButton(const core::model::BlockLooks& looks, std::uint32_t offIn, QWidget* parent) : QToolButton{parent} {
     setPopupMode(QToolButton::InstantPopup);
@@ -53,4 +53,4 @@ void LooksButton::showNames() {
                                                                          : tl("%1 of %2").arg(names.size()).arg(all));
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

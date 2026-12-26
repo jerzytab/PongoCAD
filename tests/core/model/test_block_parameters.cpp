@@ -1,10 +1,10 @@
 // Parts of blocks that turn, are mirrored, move and are repeated, and lists of
 // sizes.
 
-#include <microcad/core/commands/BlockCommands.hpp>
-#include <microcad/core/model/Block.hpp>
-#include <microcad/core/model/BlockAlignment.hpp>
-#include <microcad/core/model/BlockParameters.hpp>
+#include <pongocad/core/commands/BlockCommands.hpp>
+#include <pongocad/core/model/Block.hpp>
+#include <pongocad/core/model/BlockAlignment.hpp>
+#include <pongocad/core/model/BlockParameters.hpp>
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -14,7 +14,7 @@
 #include <variant>
 #include <vector>
 
-using namespace microcad::core;
+using namespace pongocad::core;
 using Catch::Approx;
 using geometry::Vec2;
 using Kind = model::BlockParameterKind;
@@ -237,7 +237,7 @@ TEST_CASE("Objects grow with a length", "[model][blocks][parameters]") {
         CHECK(near(std::get<geometry::Circle>(fixed->entities[0].geometry).center, {-10, 0}));
 
         model::Document drawing;
-        const auto contents = microcad::core::commands::blockContents(drawing, *model::makeBlock("Nut", {5, 0}, block->entities, traits));
+        const auto contents = pongocad::core::commands::blockContents(drawing, *model::makeBlock("Nut", {5, 0}, block->entities, traits));
         CHECK(near(*contents.blockBehavior()->parameters[0].actions[0].base, {0, 0}));
     }
 }
@@ -334,7 +334,7 @@ TEST_CASE("What a length scales it does not stretch too", "[model][blocks][param
     CHECK(std::get<geometry::Arc>(apart->entities[0].geometry).radius == Approx(120));
     CHECK(near(lineOf(*apart, 1).end, {90, -5}));
     model::Document drawing;
-    const auto contents = microcad::core::commands::blockContents(drawing, *model::makeBlock("Door", {5, 0}, block->entities, traits));
+    const auto contents = pongocad::core::commands::blockContents(drawing, *model::makeBlock("Door", {5, 0}, block->entities, traits));
     CHECK(near(contents.blockBehavior()->parameters[0].actions[0].spared[0].min, {-5, -5}));
 }
 

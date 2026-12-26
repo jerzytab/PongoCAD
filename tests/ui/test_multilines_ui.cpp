@@ -1,12 +1,12 @@
 // The windows of multilines and how they are painted.
 
-#include <microcad/io/native/NativeSerializer.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/DocumentFile.hpp>
-#include <microcad/ui/MainWindow.hpp>
-#include <microcad/ui/MultilineEditDialog.hpp>
-#include <microcad/ui/MultilineStyleDialog.hpp>
-#include <microcad/ui/Plot.hpp>
+#include <pongocad/io/native/NativeSerializer.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/DocumentFile.hpp>
+#include <pongocad/ui/MainWindow.hpp>
+#include <pongocad/ui/MultilineEditDialog.hpp>
+#include <pongocad/ui/MultilineStyleDialog.hpp>
+#include <pongocad/ui/Plot.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -21,8 +21,8 @@
 #include <QTimer>
 #include <QToolButton>
 
-using namespace microcad;
-using namespace microcad::ui;
+using namespace pongocad;
+using namespace pongocad::ui;
 namespace geo = core::geometry;
 namespace model = core::model;
 
@@ -73,7 +73,7 @@ TEST_CASE("MLEDIT is chosen from pictures and cuts a gap", "[ui][multiline]") {
     model::Document doc;
     doc.addEntity(wall());
     QTemporaryDir folder;
-    const auto path = folder.filePath(QStringLiteral("walls.mcad"));
+    const auto path = folder.filePath(QStringLiteral("walls.pongo"));
     REQUIRE(io::native::saveFile(doc, toPath(path)));
     MainWindow window;
     REQUIRE(window.openDrawingFile(path));

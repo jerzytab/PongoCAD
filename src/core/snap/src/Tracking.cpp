@@ -1,9 +1,9 @@
-#include <microcad/core/snap/Tracking.hpp>
+#include <pongocad/core/snap/Tracking.hpp>
 
-#include <microcad/core/geometry/Intersections.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/Block.hpp>
-#include <microcad/core/model/SeenThrough.hpp>
+#include <pongocad/core/geometry/Intersections.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/Block.hpp>
+#include <pongocad/core/model/SeenThrough.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -11,7 +11,7 @@
 #include <utility>
 #include <variant>
 
-namespace microcad::core::snap {
+namespace pongocad::core::snap {
 
 namespace geo = geometry;
 using geo::Vec2;
@@ -331,4 +331,4 @@ std::optional<TrackingHit> findApparentIntersection(std::span<const HeldCurve> c
     return best;
 }
 
-} // namespace microcad::core::snap
+} // namespace pongocad::core::snap

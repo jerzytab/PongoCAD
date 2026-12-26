@@ -1,4 +1,4 @@
-# MicroCAD - rules of the project
+# PongoCAD - rules of the project
 
 ## Context
 - Full plan: docs/PLAN.md. Work only on the current stage.

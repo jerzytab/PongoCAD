@@ -5,7 +5,7 @@
 class QFrame;
 class QLabel;
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 /// A canvas with the name of its drawing above, shown when two are seen at once.
 class DrawingPane final : public QWidget {
@@ -26,4 +26,4 @@ private:
     QLabel* name_{nullptr};
 };
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

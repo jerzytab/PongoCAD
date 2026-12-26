@@ -3,8 +3,8 @@
 // Of pictures, what libdxfrw skips: the outline of what is seen of them, and
 // the classes without which AutoCAD would not know them.
 
-#include <microcad/core/model/ImageSettings.hpp>
-#include <microcad/core/model/RasterImage.hpp>
+#include <pongocad/core/model/ImageSettings.hpp>
+#include <pongocad/core/model/RasterImage.hpp>
 
 #include <cstddef>
 #include <cstdint>
@@ -12,7 +12,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace microcad::io::dxf {
+namespace pongocad::io::dxf {
 
 /// Clips by the handles of their pictures, in places of the picture, but for
 /// those that show all of it and for outlines we could not use.
@@ -29,4 +29,4 @@ namespace microcad::io::dxf {
 [[nodiscard]] std::string imageVariables(const core::model::ImageSettings& settings, const std::string& handle);
 [[nodiscard]] std::string imageVariablesClass();
 
-} // namespace microcad::io::dxf
+} // namespace pongocad::io::dxf

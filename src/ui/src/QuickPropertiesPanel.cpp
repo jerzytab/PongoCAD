@@ -1,7 +1,7 @@
-#include <microcad/ui/QuickPropertiesPanel.hpp>
+#include <pongocad/ui/QuickPropertiesPanel.hpp>
 
-#include <microcad/ui/CadIcons.hpp>
-#include <microcad/ui/Theme.hpp>
+#include <pongocad/ui/CadIcons.hpp>
+#include <pongocad/ui/Theme.hpp>
 
 #include "Translated.hpp"
 
@@ -18,7 +18,7 @@
 #include <algorithm>
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -144,4 +144,4 @@ void QuickPropertiesPanel::close() {
     emit closed();
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

@@ -1,11 +1,11 @@
-#include <microcad/ui/CommandPrompt.hpp>
+#include <pongocad/ui/CommandPrompt.hpp>
 
 #include <QRegularExpression>
 #include <QStringList>
 
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -117,4 +117,4 @@ std::vector<PromptOption> CommandPrompt::options() const {
     return out;
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

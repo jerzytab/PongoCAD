@@ -1,8 +1,8 @@
-#include <microcad/ui/PointStyleDialog.hpp>
+#include <pongocad/ui/PointStyleDialog.hpp>
 
 #include "Translated.hpp"
 
-#include <microcad/ui/EntityPainter.hpp>
+#include <pongocad/ui/EntityPainter.hpp>
 
 #include <QButtonGroup>
 #include <QComboBox>
@@ -19,7 +19,7 @@
 #include <array>
 #include <cmath>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 using core::model::PointStyle;
 
@@ -105,4 +105,4 @@ void PointStyleDialog::onUnitChanged() {
     size_->setValue(5.0);
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

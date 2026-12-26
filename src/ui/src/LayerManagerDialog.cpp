@@ -1,11 +1,11 @@
-#include <microcad/ui/LayerManagerDialog.hpp>
-#include <microcad/ui/Theme.hpp>
+#include <pongocad/ui/LayerManagerDialog.hpp>
+#include <pongocad/ui/Theme.hpp>
 
-#include <microcad/core/model/References.hpp>
+#include <pongocad/core/model/References.hpp>
 
-#include <microcad/core/commands/LayerCommands.hpp>
+#include <pongocad/core/commands/LayerCommands.hpp>
 
-#include <microcad/ui/CadIcons.hpp>
+#include <pongocad/ui/CadIcons.hpp>
 
 #include "LayerIcons.hpp"
 #include "LineStyleWidgets.hpp"
@@ -31,7 +31,7 @@
 #include <cmath>
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -902,4 +902,4 @@ void LayerManagerDialog::applyChanges() {
     showInfo(tl("Layer changes applied."));
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

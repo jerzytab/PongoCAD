@@ -2,8 +2,8 @@
 
 #include "DxfObjects.hpp"
 
-#include <microcad/core/model/Groups.hpp>
-#include <microcad/io/dxf/DxfText.hpp>
+#include <pongocad/core/model/Groups.hpp>
+#include <pongocad/io/dxf/DxfText.hpp>
 
 #include <algorithm>
 #include <map>
@@ -11,7 +11,7 @@
 #include <string_view>
 #include <unordered_map>
 
-namespace microcad::io::dxf {
+namespace pongocad::io::dxf {
 
 namespace model = core::model;
 
@@ -137,4 +137,4 @@ std::string withGroups(std::string dxf, const model::Document& document) {
     return out;
 }
 
-} // namespace microcad::io::dxf
+} // namespace pongocad::io::dxf

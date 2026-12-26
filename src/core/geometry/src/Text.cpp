@@ -1,14 +1,14 @@
-#include <microcad/core/geometry/Text.hpp>
+#include <pongocad/core/geometry/Text.hpp>
 
 #include "FontWidths.hpp"
 
-#include <microcad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 
-namespace microcad::core::geometry {
+namespace pongocad::core::geometry {
 
 namespace {
 
@@ -764,4 +764,4 @@ double Text::distanceToPoint(const Vec2& point) const {
     return closestPoint(point).distanceTo(point);
 }
 
-} // namespace microcad::core::geometry
+} // namespace pongocad::core::geometry

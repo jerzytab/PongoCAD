@@ -1,26 +1,26 @@
 """Wszystkie rysunki z folderu do plików PDF.
 
-Przeciągnij ten plik na okno MicroCAD-a, a potem wpisz FOLDERPDF. Pliki PDF
+Przeciągnij ten plik na okno PongoCAD-a, a potem wpisz FOLDERPDF. Pliki PDF
 trafią do podfolderu „pdf”. Rysunki zostają bez zmian.
 """
 
-import microcad as mc
+import pongocad as pc
 
 
-@mc.command("FOLDERPDF", title="Folder rysunków do PDF", labels={"black": "Wszystko na czarno"})
+@pc.command("FOLDERPDF", title="Folder rysunków do PDF", labels={"black": "Wszystko na czarno"})
 def folder_to_pdf(black: bool = True):
-    folder = mc.ask_folder("Folder z rysunkami")
-    paths = sorted(path for path in folder.iterdir() if path.suffix.lower() in (".mcad", ".dxf"))
+    folder = pc.ask_folder("Folder z rysunkami")
+    paths = sorted(path for path in folder.iterdir() if path.suffix.lower() in (".pongo", ".dxf"))
     out = folder / "pdf"
     out.mkdir(exist_ok=True)
 
     done = 0
     for path in paths:
         try:
-            with mc.open_drawing(path) as drawing:
+            with pc.open_drawing(path) as drawing:
                 # Każdy arkusz na osobnej stronie, a bez arkuszy cały model.
                 drawing.export_pdf(out / f"{path.name}.pdf", monochrome=black)
-        except mc.Error as error:
+        except pc.Error as error:
             print(f"Pominięto {error}")
         else:
             done += 1

@@ -1,9 +1,9 @@
-#include <microcad/ui/DocumentFile.hpp>
+#include <pongocad/ui/DocumentFile.hpp>
 
-#include <microcad/core/model/References.hpp>
-#include <microcad/io/dxf/DxfFactory.hpp>
-#include <microcad/io/dxf/ReferencePath.hpp>
-#include <microcad/io/native/NativeSerializer.hpp>
+#include <pongocad/core/model/References.hpp>
+#include <pongocad/io/dxf/DxfFactory.hpp>
+#include <pongocad/io/dxf/ReferencePath.hpp>
+#include <pongocad/io/native/NativeSerializer.hpp>
 
 #include <QDir>
 #include <QFileInfo>
@@ -17,7 +17,7 @@
 
 #include "Translated.hpp"
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -29,9 +29,9 @@ std::string lowerExtension(const std::filesystem::path& path) {
 
 QString unsupportedFormat(const std::filesystem::path& path) {
     if (io::dxf::isDwg(path)) {
-        return tl("MicroCAD does not read DWG files. Save this drawing in AutoCAD as DXF in the same folder and under the same name");
+        return tl("PongoCAD does not read DWG files. Save this drawing in AutoCAD as DXF in the same folder and under the same name");
     }
-    return tl("Unsupported file type: %1 (MicroCAD opens .mcad and .dxf files)")
+    return tl("Unsupported file type: %1 (PongoCAD opens .pongo and .dxf files)")
         .arg(toQString(path.filename()));
 }
 
@@ -47,7 +47,7 @@ bool samePath(const QString& a, const QString& b) {
 
 std::optional<FileFormat> formatForPath(const std::filesystem::path& path) {
     const auto ext = lowerExtension(path);
-    if (ext == io::native::kFileExtension) {
+    if (ext == io::native::kFileExtension || ext == io::native::kOldFileExtension) {
         return FileFormat::Native;
     }
     if (ext == ".dxf") {
@@ -192,7 +192,7 @@ QString describeSkipped(const io::dxf::ImportReport& report) {
     for (const auto& [type, count] : report.skippedByType) {
         parts << QStringLiteral("%1 %2").arg(QString::fromStdString(type)).arg(count);
     }
-    return tl("Objects not supported by MicroCAD yet were left out (%1): %2")
+    return tl("Objects not supported by PongoCAD yet were left out (%1): %2")
         .arg(report.skippedEntities)
         .arg(parts.join(QStringLiteral(", ")));
 }
@@ -252,4 +252,4 @@ std::filesystem::path toPath(const QString& path) {
     return std::filesystem::path{path.toStdU16String()};
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

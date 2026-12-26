@@ -17,7 +17,7 @@ Publish had no commands.
   options shows the recent drawings.
 - Only what works in 2D is listed. There are no DWF, DGN, 3D, sheet set or e-mail entries.
 - The search lists commands with their description from the help.
-- New commands: `IMPORT` pastes the model of a `.mcad` or `.dxf` file where it is there, in the units of the drawing;
+- New commands: `IMPORT` pastes the model of a `.pongo` or `.dxf` file where it is there, in the units of the drawing;
   `EXPORTDXF` saves a copy and leaves the drawing with its own file, unlike `SAVEAS`; `PUBLISH` writes all layouts to
   one PDF.
 

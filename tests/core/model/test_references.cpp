@@ -1,21 +1,21 @@
 // External references: a block whose contents come from another drawing.
 
-#include <microcad/core/commands/BlockCommands.hpp>
-#include <microcad/core/commands/LayerCommands.hpp>
-#include <microcad/core/commands/References.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/DrawOrder.hpp>
-#include <microcad/core/model/References.hpp>
-#include <microcad/core/snap/SnapEngine.hpp>
+#include <pongocad/core/commands/BlockCommands.hpp>
+#include <pongocad/core/commands/LayerCommands.hpp>
+#include <pongocad/core/commands/References.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/DrawOrder.hpp>
+#include <pongocad/core/model/References.hpp>
+#include <pongocad/core/snap/SnapEngine.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
 #include <memory>
 
-using namespace microcad::core;
-using namespace microcad::core::model;
-namespace geo = microcad::core::geometry;
+using namespace pongocad::core;
+using namespace pongocad::core::model;
+namespace geo = pongocad::core::geometry;
 using commands::AttachReferenceCommand;
 using commands::SetReferenceCommand;
 using geo::Vec2;
@@ -60,7 +60,7 @@ TEST_CASE("Attached drawing lies under the others on a locked layer", "[model][r
     Document document;
     const auto own = document.addEntity(geo::Circle{{}, 5.0});
     const auto layersBefore = document.layers().size();
-    AttachReferenceCommand attach{"mapa", "C:/mapy/mapa.mcad", shared(map()), {{10.0, 0.0}, 2.0, {}, true}};
+    AttachReferenceCommand attach{"mapa", "C:/mapy/mapa.pongo", shared(map()), {{10.0, 0.0}, 2.0, {}, true}};
     attach.execute(document);
 
     const auto block = document.findBlock("mapa");
@@ -101,7 +101,7 @@ TEST_CASE("Reference keeps its styles and blocks apart from those of the drawing
     Entity square;
     square.geometry = geo::LineSegment{{}, {1.0, 1.0}};
     document.defineBlock(makeBlock("Studnia", {}, {square}));
-    REQUIRE(putReference(document, map(), "mapa", "mapa.mcad"));
+    REQUIRE(putReference(document, map(), "mapa", "mapa.pongo"));
     const auto contents = document.findBlock("mapa")->entities;
     const auto& well = std::get<Insert>(contents[3].geometry);
     CHECK(std::holds_alternative<geo::Circle>(well.block->entities.front().geometry));
@@ -118,7 +118,7 @@ TEST_CASE("Reference keeps its styles and blocks apart from those of the drawing
 
 TEST_CASE("Reloaded reference shows the new contents and keeps the layers as set here", "[model][reference]") {
     Document document;
-    AttachReferenceCommand{"mapa", "mapa.mcad", shared(map()), {}}.execute(document);
+    AttachReferenceCommand{"mapa", "mapa.pongo", shared(map()), {}}.execute(document);
     auto roads = *document.findLayerByName("mapa|DROGI");
     roads.visible = false;
     document.updateLayer(roads);
@@ -126,10 +126,10 @@ TEST_CASE("Reloaded reference shows the new contents and keeps the layers as set
     auto changed = map(1000.0);
     changed.addLayer("RZEKI", {0, 0, 255, false});
     changed.addEntity(geo::LineSegment{{}, {1.0, 1.0}}, changed.findLayerByName("RZEKI")->id);
-    SetReferenceCommand reload{"mapa", "inna.mcad", shared(std::move(changed))};
+    SetReferenceCommand reload{"mapa", "inna.pongo", shared(std::move(changed))};
     reload.execute(document);
     CHECK(insertIn(document).block->entities.size() == 6);
-    CHECK(insertIn(document).block->traits.file == "inna.mcad");
+    CHECK(insertIn(document).block->traits.file == "inna.pongo");
     CHECK(insertIn(document).boundingBox().max.x > 1000.0);
     CHECK_FALSE(document.findLayerByName("mapa|DROGI")->visible);
     CHECK(document.findLayerByName("mapa|RZEKI") != nullptr);
@@ -138,7 +138,7 @@ TEST_CASE("Reloaded reference shows the new contents and keeps the layers as set
     CHECK(insertIn(document).block->entities.size() == 5);
     CHECK(document.findLayerByName("mapa|RZEKI") == nullptr);
 
-    putMissingReference(document, "mapa", "mapa.mcad");
+    putMissingReference(document, "mapa", "mapa.pongo");
     CHECK(insertIn(document).block->traits.fileMissing);
     CHECK(insertIn(document).block->entities.size() == 1);
     CHECK(document.findLayerByName("mapa|DROGI") != nullptr);
@@ -146,8 +146,8 @@ TEST_CASE("Reloaded reference shows the new contents and keeps the layers as set
 
 TEST_CASE("Detached reference takes its inserts and layers with it", "[model][reference]") {
     Document document;
-    AttachReferenceCommand{"mapa", "mapa.mcad", shared(map()), {}}.execute(document);
-    AttachReferenceCommand{"mapa", "mapa.mcad", shared(map()), {{500.0, 0.0}, 1.0, {}, false}}.execute(document);
+    AttachReferenceCommand{"mapa", "mapa.pongo", shared(map()), {}}.execute(document);
+    AttachReferenceCommand{"mapa", "mapa.pongo", shared(map()), {{500.0, 0.0}, 1.0, {}, false}}.execute(document);
     document.addEntity(geo::Circle{{}, 5.0});
     auto detach = commands::detachReference(document, "mapa");
     REQUIRE(detach);
@@ -168,7 +168,7 @@ TEST_CASE("Detached reference takes its inserts and layers with it", "[model][re
 
 TEST_CASE("Commands for blocks and layers leave references alone", "[model][reference]") {
     Document document;
-    AttachReferenceCommand{"mapa", "mapa.mcad", shared(map()), {}}.execute(document);
+    AttachReferenceCommand{"mapa", "mapa.pongo", shared(map()), {}}.execute(document);
     const auto roads = document.findLayerByName("mapa|DROGI")->id;
     const auto line = document.addEntity(geo::LineSegment{{}, {1.0, 0.0}});
     CHECK_FALSE(commands::deleteLayers(document, {roads}));
@@ -191,7 +191,7 @@ TEST_CASE("Reference becomes blocks of the drawing for files that go elsewhere",
     Entity square;
     square.geometry = geo::LineSegment{{}, {1.0, 1.0}};
     document.defineBlock(makeBlock("Studnia", {}, {square}));
-    AttachReferenceCommand{"mapa", "mapa.mcad", shared(map()), {}}.execute(document);
+    AttachReferenceCommand{"mapa", "mapa.pongo", shared(map()), {}}.execute(document);
     const auto own = withOwnReferences(document);
     REQUIRE(own);
     CHECK(own->findLayerByName("mapa$0$DROGI") != nullptr);
@@ -253,7 +253,7 @@ TEST_CASE("Parts of a large block near a place are the same as all of them there
 
 TEST_CASE("Points of an underlay can be snapped to", "[model][reference][snap]") {
     Document document;
-    AttachReferenceCommand{"mapa", "mapa.mcad", shared(map()), {{1000.0, 0.0}, 1.0, {}, true}}.execute(document);
+    AttachReferenceCommand{"mapa", "mapa.pongo", shared(map()), {{1000.0, 0.0}, 1.0, {}, true}}.execute(document);
     const snap::SnapEngine engine;
     const auto found = engine.findBestSnap(document, {1100.5, 10.4}, 2.0);
     REQUIRE(found.type == snap::SnapType::Endpoint);
@@ -262,7 +262,7 @@ TEST_CASE("Points of an underlay can be snapped to", "[model][reference][snap]")
 
 TEST_CASE("A bound reference is a block of the drawing", "[model][reference]") {
     Document document;
-    AttachReferenceCommand{"mapa", "mapa.mcad", shared(map()), {{}, 1.0, {}, false}}.execute(document);
+    AttachReferenceCommand{"mapa", "mapa.pongo", shared(map()), {{}, 1.0, {}, false}}.execute(document);
     document.addLayer("mapa$0$inna", {}); // $0$ is taken
     const auto roads = document.findLayerByName("mapa|DROGI")->id;
     commands::UndoStack undo;
@@ -284,6 +284,6 @@ TEST_CASE("A bound reference is a block of the drawing", "[model][reference]") {
 
 TEST_CASE("A reference without its file cannot be bound", "[model][reference]") {
     Document document;
-    putMissingReference(document, "mapa", "mapa.mcad");
+    putMissingReference(document, "mapa", "mapa.pongo");
     CHECK_FALSE(commands::bindReference(document, "mapa"));
 }

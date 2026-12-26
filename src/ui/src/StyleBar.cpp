@@ -11,7 +11,7 @@
 
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 StyleBar::StyleBar(const QString& listName, const QString& kind, Actions actions, QWidget* parent)
     : QWidget{parent}
@@ -74,4 +74,4 @@ void StyleBar::ask(
     }
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

@@ -1,9 +1,9 @@
-#include <microcad/core/text/Language.hpp>
+#include <pongocad/core/text/Language.hpp>
 
 #include <atomic>
 #include <unordered_map>
 
-namespace microcad::core::text {
+namespace pongocad::core::text {
 
 namespace {
 
@@ -58,4 +58,4 @@ std::string shown(std::string_view english, std::string_view value) {
     return out;
 }
 
-} // namespace microcad::core::text
+} // namespace pongocad::core::text

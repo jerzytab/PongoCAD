@@ -1,8 +1,8 @@
-#include <microcad/ui/BlockChoiceDialog.hpp>
-#include <microcad/ui/Theme.hpp>
+#include <pongocad/ui/BlockChoiceDialog.hpp>
+#include <pongocad/ui/Theme.hpp>
 
-#include <microcad/core/geometry/Angle.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/geometry/Angle.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
 
 #include "LooksButton.hpp"
 #include "Translated.hpp"
@@ -27,7 +27,7 @@
 #include <numbers>
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace model = core::model;
 using Kind = model::BlockParameterKind;
@@ -399,4 +399,4 @@ void BlockChoiceDialog::accept() {
     QDialog::accept();
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

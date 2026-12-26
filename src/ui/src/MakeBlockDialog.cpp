@@ -1,12 +1,12 @@
-#include <microcad/ui/MakeBlockDialog.hpp>
+#include <pongocad/ui/MakeBlockDialog.hpp>
 
 #include "Translated.hpp"
 
-#include <microcad/core/model/References.hpp>
+#include <pongocad/core/model/References.hpp>
 
-#include <microcad/tools/QuickSelect.hpp>
-#include <microcad/ui/CadIcons.hpp>
-#include <microcad/ui/QuickSelectDialog.hpp>
+#include <pongocad/tools/QuickSelect.hpp>
+#include <pongocad/ui/CadIcons.hpp>
+#include <pongocad/ui/QuickSelectDialog.hpp>
 
 #include <QButtonGroup>
 #include <QCheckBox>
@@ -28,7 +28,7 @@
 #include <algorithm>
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -348,4 +348,4 @@ void MakeBlockDialog::refreshPreview() {
     picture_->setPixmap(preview_(block, kPictureSize));
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

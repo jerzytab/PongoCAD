@@ -2,13 +2,13 @@
 
 // Groups of objects: GROUP objects in the dictionary ACAD_GROUP.
 
-#include <microcad/core/model/Document.hpp>
+#include <pongocad/core/model/Document.hpp>
 
 #include <cstdint>
 #include <string>
 #include <vector>
 
-namespace microcad::io::dxf {
+namespace pongocad::io::dxf {
 
 struct RawGroup {
     std::string name; ///< as in the file; empty when it has none
@@ -24,4 +24,4 @@ struct RawGroup {
 /// Last of all, as it needs the handles the objects end up with.
 [[nodiscard]] std::string withGroups(std::string dxf, const core::model::Document& document);
 
-} // namespace microcad::io::dxf
+} // namespace pongocad::io::dxf

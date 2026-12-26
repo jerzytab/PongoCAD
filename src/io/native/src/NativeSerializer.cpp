@@ -1,14 +1,14 @@
-#include <microcad/io/native/NativeSerializer.hpp>
+#include <pongocad/io/native/NativeSerializer.hpp>
 
-#include <microcad/core/geometry/Outline.hpp>
-#include <microcad/core/geometry/Primitives.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/geometry/WidePolyline.hpp>
-#include <microcad/core/model/BlockTies.hpp>
-#include <microcad/core/model/Fields.hpp>
-#include <microcad/core/model/Groups.hpp>
-#include <microcad/core/model/Associations.hpp>
-#include <microcad/core/model/References.hpp>
+#include <pongocad/core/geometry/Outline.hpp>
+#include <pongocad/core/geometry/Primitives.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/geometry/WidePolyline.hpp>
+#include <pongocad/core/model/BlockTies.hpp>
+#include <pongocad/core/model/Fields.hpp>
+#include <pongocad/core/model/Groups.hpp>
+#include <pongocad/core/model/Associations.hpp>
+#include <pongocad/core/model/References.hpp>
 
 #include "Said.hpp"
 
@@ -36,7 +36,7 @@
 #include <variant>
 #include <vector>
 
-namespace microcad::io::native {
+namespace pongocad::io::native {
 
 namespace {
 
@@ -3004,15 +3004,16 @@ Result<void> readLayerStates(const QJsonObject& root, model::Document& document)
 }
 
 Result<model::Document> readDocument(const QJsonObject& root, const std::filesystem::path& folder) {
-    if (root.value(QStringLiteral("format")).toString() != qstr(kFormatName)) {
-        return fail(said("This is not a MicroCAD drawing"));
+    if (const auto format = root.value(QStringLiteral("format")).toString();
+        format != qstr(kFormatName) && format != qstr(kOldFormatName)) {
+        return fail(said("This is not a PongoCAD drawing"));
     }
     auto version = number(root, "schema_version", said("file"));
     if (!version) {
         return std::unexpected{version.error()};
     }
     if (*version > static_cast<double>(kCurrentSchemaVersion)) {
-        return fail(said("The file was saved by a newer version of MicroCAD (format %1, supported %2)")
+        return fail(said("The file was saved by a newer version of PongoCAD (format %1, supported %2)")
                         .arg(*version)
                         .arg(kCurrentSchemaVersion));
     }
@@ -3652,7 +3653,9 @@ QJsonObject drawingObject(const model::Document& document, const std::filesystem
 
 /// Before a compressed drawing; older files are plain JSON. The line ends show
 /// when something has sent the file as text, as in PNG.
-constexpr std::string_view kCompressed{"MCAD\r\n\x1a\n"};
+constexpr std::string_view kCompressed{"PONG\r\n\x1a\n"};
+constexpr std::string_view kOldCompressed{"MCAD\r\n\x1a\n"};
+static_assert(kOldCompressed.size() == kCompressed.size());
 constexpr qsizetype kLengthBytes = 4; ///< qCompress writes the length first
 constexpr quint64 kMostTimes = 1032;  ///< zlib cannot make anything smaller than this
 
@@ -3691,7 +3694,7 @@ std::expected<model::Document, NativeError> deserialize(std::string_view json, c
                         .arg(parseError.errorString()));
     }
     if (!parsed.isObject()) {
-        return fail(said("This is not a MicroCAD drawing"));
+        return fail(said("This is not a PongoCAD drawing"));
     }
     return readDocument(parsed.object(), folder);
 }
@@ -3719,7 +3722,7 @@ std::expected<model::Document, NativeError> loadFile(const std::filesystem::path
         return fail(said("The file cannot be opened: %1").arg(file.errorString()));
     }
     QByteArray content = file.readAll();
-    if (content.startsWith(kCompressed)) {
+    if (content.startsWith(kCompressed) || content.startsWith(kOldCompressed)) {
         content = unpacked(content);
         if (content.isEmpty()) {
             return fail(said("The file is damaged and cannot be read"));
@@ -3731,4 +3734,4 @@ std::expected<model::Document, NativeError> loadFile(const std::filesystem::path
     );
 }
 
-} // namespace microcad::io::native
+} // namespace pongocad::io::native

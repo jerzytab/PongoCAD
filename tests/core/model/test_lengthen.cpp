@@ -1,16 +1,16 @@
 // LENGTHEN: objects with another length, or with their end elsewhere.
 
-#include <microcad/core/geometry/Spline.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/EditGeometry.hpp>
-#include <microcad/core/model/Measure.hpp>
+#include <pongocad/core/geometry/Spline.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/EditGeometry.hpp>
+#include <pongocad/core/model/Measure.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <numbers>
 
-namespace geo = microcad::core::geometry;
-using namespace microcad::core::model;
+namespace geo = pongocad::core::geometry;
+using namespace pongocad::core::model;
 using geo::Vec2;
 
 namespace {

@@ -3,7 +3,7 @@
 ## Reporting a problem
 
 Please do not describe a security problem in a public issue. An e-mail address for such reports is being set up. Until
-then, open an [issue](https://gitea.jerzytab.pl/jerzytab/MicroCAD/issues) that only asks for contact, without
+then, open an [issue](https://gitea.jerzytab.pl/jerzytab/PongoCAD/issues) that only asks for contact, without
 any details. Later say what version you use, what to do to see the problem and what it allows. A file that shows it helps.
 
 You should get an answer within 7 days. When the problem is confirmed, it is fixed on the `main` branch, and you are
@@ -11,9 +11,9 @@ named in the description of the change if you wish.
 
 ## Supported versions
 
-MicroCAD is at version 0.1.0 and still being built. Only the newest state of the `main` branch is supported.
+PongoCAD is at version 0.1.0 and still being built. Only the newest state of the `main` branch is supported.
 
-## How MicroCAD protects you
+## How PongoCAD protects you
 
 - **Drawings are only data.** Nothing in a drawing starts by itself. A link opens only after a click.
 - **Scripts need your consent**, and again after their contents change. A script can do whatever your other programs can,

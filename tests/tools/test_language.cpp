@@ -2,13 +2,13 @@
 
 #include "fake_host.hpp"
 
-#include <microcad/core/geometry/Hatch.hpp>
-#include <microcad/core/model/Units.hpp>
-#include <microcad/core/text/Language.hpp>
-#include <microcad/tools/CommandCatalog.hpp>
-#include <microcad/tools/EntityProperties.hpp>
-#include <microcad/tools/Message.hpp>
-#include <microcad/tools/ToolInput.hpp>
+#include <pongocad/core/geometry/Hatch.hpp>
+#include <pongocad/core/model/Units.hpp>
+#include <pongocad/core/text/Language.hpp>
+#include <pongocad/tools/CommandCatalog.hpp>
+#include <pongocad/tools/EntityProperties.hpp>
+#include <pongocad/tools/Message.hpp>
+#include <pongocad/tools/ToolInput.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -19,8 +19,8 @@
 #include <set>
 #include <sstream>
 
-using namespace microcad;
-using namespace microcad::test;
+using namespace pongocad;
+using namespace pongocad::test;
 using core::text::Language;
 
 namespace {
@@ -255,7 +255,7 @@ TEST_CASE("Translations have the same values and choices", "[language]") {
 
 TEST_CASE("Everything the tools say is translated", "[language]") {
     int sentences = 0;
-    for (const auto& file : std::filesystem::directory_iterator{MICROCAD_TOOLS_SOURCE}) {
+    for (const auto& file : std::filesystem::directory_iterator{PONGOCAD_TOOLS_SOURCE}) {
         const auto name = file.path().filename().string();
         // The catalog has the English names.
         if (!name.ends_with(".cpp") || name == "CommandCatalog.cpp" || name == "Message.cpp") {
@@ -275,7 +275,7 @@ TEST_CASE("Everything the tools say is translated", "[language]") {
 TEST_CASE("Everything the window says in the console is translated", "[language]") {
     static const std::string kCall = "tl(\"";
     int found = 0;
-    for (const auto& file : std::filesystem::directory_iterator{MICROCAD_UI_SOURCE}) {
+    for (const auto& file : std::filesystem::directory_iterator{PONGOCAD_UI_SOURCE}) {
         const auto code = readFile(file.path());
         for (auto at = code.find(kCall); at != std::string::npos; at = code.find(kCall, at + 1)) {
             const auto text = literalsOf(code.substr(at, 1000)).front();
@@ -290,7 +290,7 @@ TEST_CASE("Everything the window says in the console is translated", "[language]
 TEST_CASE("Texts of windows are translated and asked for", "[language]") {
     static const std::regex kRaw{R"re(QStringLiteral\(\s*("(?:[^"\\\n]|\\.)*"(?:\s*"(?:[^"\\\n]|\\.)*")*)\s*\))re"};
     std::vector<std::filesystem::path> files;
-    for (const char* folder : {MICROCAD_UI_SOURCE, MICROCAD_UI_HEADERS}) {
+    for (const char* folder : {PONGOCAD_UI_SOURCE, PONGOCAD_UI_HEADERS}) {
         for (const auto& file : std::filesystem::directory_iterator{folder}) {
             files.push_back(file.path());
         }
@@ -310,9 +310,9 @@ TEST_CASE("Texts of windows are translated and asked for", "[language]") {
 TEST_CASE("Errors of files, packages and scripts are translated", "[language]") {
     // Asked for by said(), shown() or, in Python, say(); joined with the text before the quote.
     static const std::regex kAsked{R"re(\b(?:_?say|said|shown)\(\s*("(?:[^"\\\n]|\\.)*"))re"};
-    const std::filesystem::path source{MICROCAD_SOURCE};
+    const std::filesystem::path source{PONGOCAD_SOURCE};
     int asked = 0;
-    for (const char* folder : {"automation/src", "automation/python/microcad", "io/native/src", "io/package/src", "io/dxf/src"}) {
+    for (const char* folder : {"automation/src", "automation/python/pongocad", "io/native/src", "io/package/src", "io/dxf/src"}) {
         for (const auto& file : std::filesystem::directory_iterator{source / folder}) {
             if (!file.is_regular_file()) {
                 continue;
@@ -369,7 +369,7 @@ TEST_CASE("The code knows commands by their English names", "[language]") {
             polish.emplace(info.polishName);
         }
     }
-    for (const auto& file : std::filesystem::recursive_directory_iterator{MICROCAD_SOURCE}) {
+    for (const auto& file : std::filesystem::recursive_directory_iterator{PONGOCAD_SOURCE}) {
         const auto name = file.path().filename().string();
         if (file.path().extension() != ".cpp" || name == "CommandCatalog.cpp" || name == "TableFormula.cpp"
             || name == "PolishWindows.cpp") { // "LUW" is also the name of a toolbar
@@ -391,7 +391,7 @@ TEST_CASE("Texts in the code are in English", "[language]") {
         "Podkład",            // a layer name that is the same in every language
         "AaBb Żółć Ø20 ±0,1", // the sample of a font
     };
-    for (const auto& file : std::filesystem::recursive_directory_iterator{MICROCAD_SOURCE}) {
+    for (const auto& file : std::filesystem::recursive_directory_iterator{PONGOCAD_SOURCE}) {
         const auto extension = file.path().extension();
         const auto name = file.path().filename().string();
         // The dictionary, and the letters whose widths are known.

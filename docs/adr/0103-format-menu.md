@@ -20,7 +20,7 @@ look different from the dimensions around it. Points had one look, and the list 
 - `RENAME` goes through one function of the core, `commands::rename()`. Each name is changed at once and is one step to
   undo. Links to layouts and views follow. Layer 0, the Standard text and table styles and what belongs to an underlay
   keep their names.
-- All of this is saved in `.mcad` since schema 54. Leaders of older files get leader styles made of the dimension styles
+- All of this is saved in `.pongo` since schema 54. Leaders of older files get leader styles made of the dimension styles
   they had. A drawing that has none of the new things still opens in older programs.
 - In DXF a leader stays a `LEADER` with an `MTEXT`, which every program reads. Its style is written as a dimension style
   with the prefix `MLEADER `, and becomes a leader style again when the file is opened here.

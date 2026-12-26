@@ -1,12 +1,12 @@
-#include <microcad/core/geometry/Outline.hpp>
+#include <pongocad/core/geometry/Outline.hpp>
 
-#include <microcad/core/geometry/Primitives.hpp>
+#include <pongocad/core/geometry/Primitives.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
 
-namespace microcad::core::geometry {
+namespace pongocad::core::geometry {
 
 namespace {
 
@@ -110,4 +110,4 @@ bool outlineTouchesBox(std::span<const Vec2> outline, const BoundingBox& box) no
     return isInsideOutline(outline, within);
 }
 
-} // namespace microcad::core::geometry
+} // namespace pongocad::core::geometry

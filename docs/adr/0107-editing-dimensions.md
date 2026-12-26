@@ -22,7 +22,7 @@ The Dimension menu still had ten greyed out entries, all for changing dimensions
 - `DIMREASSOCIATE` only changes the points. The links are found by them, as for a new dimension.
 - In DXF a slant is group 52, which libdxfrw writes in a place AutoCAD refuses, so it is added after writing, and a turned
   text is group 53. Breaks are AutoCAD's `BREAKDATA` objects (`DxfDimensionBreaks`), at fixed points.
-- Schema 57 of .mcad files adds the three fields, only when one is used.
+- Schema 57 of .pongo files adds the three fields, only when one is used.
 
 ## Consequences
 

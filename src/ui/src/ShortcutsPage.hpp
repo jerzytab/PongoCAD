@@ -1,7 +1,7 @@
 #pragma once
 
-#include <microcad/ui/SettingsPage.hpp>
-#include <microcad/ui/Shortcuts.hpp>
+#include <pongocad/ui/SettingsPage.hpp>
+#include <pongocad/ui/Shortcuts.hpp>
 
 #include <QWidget>
 
@@ -14,7 +14,7 @@ class QLineEdit;
 class QPushButton;
 class QTreeWidget;
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 /// The list of actions with their keys, and a row to change the keys of the
 /// chosen one.
@@ -28,7 +28,7 @@ public:
     void setValue(const Shortcuts& shortcuts);
 
 signals:
-    void edited(const microcad::ui::Shortcuts& shortcuts);
+    void edited(const pongocad::ui::Shortcuts& shortcuts);
 
 private:
     [[nodiscard]] const KeyActionRow* chosen() const;
@@ -53,4 +53,4 @@ private:
     QLabel* note_{nullptr};
 };
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

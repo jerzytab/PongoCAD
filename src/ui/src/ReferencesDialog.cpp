@@ -1,14 +1,14 @@
-#include <microcad/ui/ReferencesDialog.hpp>
+#include <pongocad/ui/ReferencesDialog.hpp>
 
 #include "AngleSpinBox.hpp"
 #include "Translated.hpp"
 
-#include <microcad/core/commands/BlockCommands.hpp>
-#include <microcad/core/commands/Images.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/io/dxf/ReferencePath.hpp>
-#include <microcad/ui/DocumentFile.hpp>
-#include <microcad/ui/ImageStore.hpp>
+#include <pongocad/core/commands/BlockCommands.hpp>
+#include <pongocad/core/commands/Images.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/io/dxf/ReferencePath.hpp>
+#include <pongocad/ui/DocumentFile.hpp>
+#include <pongocad/ui/ImageStore.hpp>
 
 #include <QCheckBox>
 #include <QDialogButtonBox>
@@ -29,7 +29,7 @@
 #include <utility>
 #include <vector>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace model = core::model;
 
@@ -174,7 +174,7 @@ void ReferencesDialog::fill(const std::string& chosen) {
     status_->setText(
         list_->topLevelItemCount() == 0
             ? tl(
-                "No file is attached to this drawing yet. An attached .mcad or .dxf drawing or an image is shown as "
+                "No file is attached to this drawing yet. An attached .pongo or .dxf drawing or an image is shown as "
                 "an underlay, and Reload loads the changes in its file.")
             : QString{}
     );
@@ -280,7 +280,7 @@ void ReferencesDialog::changeFile(const QString& file) {
 
 void ReferencesDialog::askForFile() {
     const QString file = QFileDialog::getOpenFileName(
-        this, tl("Change Underlay File"), chosenFile(), isImageChosen() ? imageFilter() : tl("Drawings (*.mcad *.dxf)")
+        this, tl("Change Underlay File"), chosenFile(), isImageChosen() ? imageFilter() : tl("Drawings (*.pongo *.mcad *.dxf)")
     );
     if (!file.isEmpty()) {
         changeFile(QDir::cleanPath(file));
@@ -369,4 +369,4 @@ bool AttachReferenceDialog::pickPosition() const {
     return pick_->isChecked();
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

@@ -20,7 +20,7 @@ to drawings of machine parts, and overrides of a style are covered by the Proper
 - `QDIM` makes ordinary linear dimensions, which can then be edited one by one. `DIMCENTER` draws ordinary lines.
 - In DXF they are what AutoCAD has: `ARC_DIMENSION`, `LARGE_RADIAL_DIMENSION` and a `DIMENSION` of type 6. libdxfrw knows
   only the last, so `DxfRoundDimensions` changes the records before reading and after writing.
-- Schema 56 of .mcad files adds the three kinds, only when there is one.
+- Schema 56 of .pongo files adds the three kinds, only when there is one.
 
 ## Consequences
 

@@ -2,18 +2,18 @@
 
 #include "Service.hpp"
 
-#include <microcad/assistant/ClaudeClient.hpp>
-#include <microcad/assistant/GeminiClient.hpp>
-#include <microcad/assistant/OllamaClient.hpp>
-#include <microcad/assistant/OpenAiClient.hpp>
-#include <microcad/core/text/Language.hpp>
+#include <pongocad/assistant/ClaudeClient.hpp>
+#include <pongocad/assistant/GeminiClient.hpp>
+#include <pongocad/assistant/OllamaClient.hpp>
+#include <pongocad/assistant/OpenAiClient.hpp>
+#include <pongocad/core/text/Language.hpp>
 
 #include <QJsonArray>
 
 #include <array>
 
-using namespace microcad::assistant;
-using namespace microcad::assistant::testing;
+using namespace pongocad::assistant;
+using namespace pongocad::assistant::testing;
 
 namespace {
 
@@ -23,10 +23,10 @@ QByteArray data(const QByteArray& json) { return "data: " + json + "\r\n\r\n"; }
 
 /// Problems are compared in English.
 struct InEnglish {
-    InEnglish() { microcad::core::text::setLanguage(microcad::core::text::Language::English); }
+    InEnglish() { pongocad::core::text::setLanguage(pongocad::core::text::Language::English); }
     InEnglish(const InEnglish&) = delete;
     InEnglish& operator=(const InEnglish&) = delete;
-    ~InEnglish() { microcad::core::text::setLanguage(microcad::core::text::Language::Polish); }
+    ~InEnglish() { pongocad::core::text::setLanguage(pongocad::core::text::Language::Polish); }
 };
 
 QString problemOf(ChatProvider& client) {

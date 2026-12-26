@@ -1,13 +1,13 @@
-# Contributing to MicroCAD
+# Contributing to PongoCAD
 
 Thank you for wanting to help. You do not have to write code.
 
 ## Without code
 
-- **Report a problem** in [the issues](https://gitea.jerzytab.pl/jerzytab/MicroCAD/issues): what you did, what happened,
+- **Report a problem** in [the issues](https://gitea.jerzytab.pl/jerzytab/PongoCAD/issues): what you did, what happened,
   what you expected, and a small drawing that shows it. Remove personal data from the drawing first.
-- **Tell how you use MicroCAD**, at school, at work or in your community. It helps to decide what comes next.
-- **Share symbols** in the [Marketplace](https://gitea.jerzytab.pl/jerzytab/MicroCAD-Marketplace).
+- **Tell how you use PongoCAD**, at school, at work or in your community. It helps to decide what comes next.
+- **Share symbols** in the [Marketplace](https://gitea.jerzytab.pl/jerzytab/PongoCAD-Marketplace).
 - **Correct texts** of the program or the documents, in English or Polish.
 
 Security problems go [a different way](SECURITY.md).
@@ -32,7 +32,7 @@ You keep the copyright to what you add, and you share it under the license of th
 
 ## Who decides
 
-MicroCAD is owned and maintained by Krzysztof Łągiewczyk, who accepts changes and decides on the direction. Reasons are
+PongoCAD is owned and maintained by Krzysztof Łągiewczyk, who accepts changes and decides on the direction. Reasons are
 given in the pull request or the issue. The license lets anybody continue the program on their own, whatever happens to
 the project.
 

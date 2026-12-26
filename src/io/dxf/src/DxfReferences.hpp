@@ -3,7 +3,7 @@
 // Of blocks, what libdxfrw skips: the drawing an external reference comes from
 // and the clips of inserts (SPATIAL_FILTER objects in their dictionaries).
 
-#include <microcad/core/model/Insert.hpp>
+#include <pongocad/core/model/Insert.hpp>
 
 #include <cstdint>
 #include <string>
@@ -12,7 +12,7 @@
 #include <utility>
 #include <vector>
 
-namespace microcad::io::dxf {
+namespace pongocad::io::dxf {
 
 /// Name and path of every external reference, in the encoding of the file.
 [[nodiscard]] std::vector<std::pair<std::string, std::string>> referencesIn(const std::string& dxf);
@@ -36,4 +36,4 @@ inline constexpr std::uint64_t kClipHandles = 3;
 /// For the CLASSES section, when there are clips.
 [[nodiscard]] std::string clipClass(std::size_t clips);
 
-} // namespace microcad::io::dxf
+} // namespace pongocad::io::dxf

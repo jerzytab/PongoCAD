@@ -1,11 +1,11 @@
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/core/geometry/Region.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/Block.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/InsertBlockDialog.hpp>
-#include <microcad/ui/MainWindow.hpp>
-#include <microcad/ui/MakeBlockDialog.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/geometry/Region.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/Block.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/InsertBlockDialog.hpp>
+#include <pongocad/ui/MainWindow.hpp>
+#include <pongocad/ui/MakeBlockDialog.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -32,16 +32,16 @@
 #include <array>
 #include <vector>
 
-namespace geo = microcad::core::geometry;
-namespace model = microcad::core::model;
-using microcad::tools::ToolKind;
+namespace geo = pongocad::core::geometry;
+namespace model = pongocad::core::model;
+using pongocad::tools::ToolKind;
 
 namespace {
 
 struct View {
     model::Document doc;
-    microcad::core::commands::UndoStack undo;
-    microcad::ui::CanvasWidget canvas;
+    pongocad::core::commands::UndoStack undo;
+    pongocad::ui::CanvasWidget canvas;
 
     View() {
         canvas.setDocumentAndUndoStack(&doc, &undo);
@@ -71,16 +71,16 @@ struct View {
 } // namespace
 
 TEST_CASE("Block commands and the insert dialog", "[ui][block]") {
-    const microcad::ui::MainWindow window;
+    const pongocad::ui::MainWindow window;
     CHECK(window.isCommandAvailable(QStringLiteral("BLOK")));
     CHECK(window.isCommandAvailable(QStringLiteral("W")));
 
     const std::array blocks{model::makeBlock("Zawór", {}, {}), model::makeBlock("*U1", {}, {}), model::makeBlock("Drzwi", {}, {})};
-    microcad::tools::ToolSettings settings;
+    pongocad::tools::ToolSettings settings;
     settings.insertBlock = "Zawór";
     settings.offsetDistance = 7.0;
     const auto preview = [](const model::BlockPtr&, const QSize& size) { return QPixmap{size}; };
-    microcad::ui::InsertBlockDialog dialog{blocks, settings, preview};
+    pongocad::ui::InsertBlockDialog dialog{blocks, settings, preview};
     auto* list = dialog.findChild<QListWidget*>();
     CHECK(list->count() == 2);
     CHECK(dialog.settings().insertBlock == "Zawór");
@@ -103,10 +103,10 @@ TEST_CASE("Making, inserting and exploding a block through the real canvas", "[u
     fill.pattern = *geo::findHatchPattern("SOLID");
     fill.loops = {geo::Polyline::makeRectangle({5, 5}, {35, 35})};
     const auto filled = v.doc.addEntity(fill);
-    microcad::core::commands::BlockRequest request;
+    pongocad::core::commands::BlockRequest request;
     request.name = "Płytka";
     request.objects = {plate, filled};
-    auto change = microcad::core::commands::makeBlockCommand(v.doc, request);
+    auto change = pongocad::core::commands::makeBlockCommand(v.doc, request);
     REQUIRE(change);
     v.undo.executeAndPush(std::move(*change), v.doc);
     v.canvas.toolSettings().insertBlock = "Płytka";
@@ -160,7 +160,7 @@ TEST_CASE("Parts of a block on a hidden layer are not drawn", "[ui][block]") {
 
 TEST_CASE("Attributes from the definition to a changed value", "[ui][block][attribute]") {
     { // it takes the keys of the whole program while it exists
-        const microcad::ui::MainWindow window;
+        const pongocad::ui::MainWindow window;
         CHECK(window.isCommandAvailable(QStringLiteral("DEFATR")));
         CHECK(window.isCommandAvailable(QStringLiteral("ATR")));
     }
@@ -223,10 +223,10 @@ QPixmap noPicture(const model::BlockPtr&, const QSize& size) {
 } // namespace
 
 TEST_CASE("Definicja bloku takes everything that BLOK needs", "[ui][block]") {
-    using microcad::ui::MakeBlockDialog;
+    using pongocad::ui::MakeBlockDialog;
     model::Document doc;
     REQUIRE(doc.defineBlock(model::makeBlock("Drzwi", {}, {}, {.description = "Lewe", .insertUnit = 5, .explodable = false})));
-    microcad::ui::BlockForm start;
+    pongocad::ui::BlockForm start;
     start.request.objects = {doc.addEntity(geo::Circle{{0, 0}, 1.0}), doc.addEntity(model::SheetView{})};
     start.request.base = {1.0 / 3.0, 2.0};
     start.request.traits.insertUnit = 4;
@@ -250,7 +250,7 @@ TEST_CASE("Definicja bloku takes everything that BLOK needs", "[ui][block]") {
     CHECK(request.name == "Okno");
     CHECK(request.base.x == 1.0 / 3.0); // more digits than shown
     CHECK(request.base.y == 7.0);
-    CHECK(request.afterwards == microcad::core::commands::BlockRequest::Objects::Keep);
+    CHECK(request.afterwards == pongocad::core::commands::BlockRequest::Objects::Keep);
     CHECK(request.traits == model::BlockTraits{"Dwa\nwiersze", 4, true, true});
 
     // What is left to the drawing is not asked for here.
@@ -277,10 +277,10 @@ TEST_CASE("Definicja bloku takes everything that BLOK needs", "[ui][block]") {
 }
 
 TEST_CASE("BLOK goes from its window to the drawing and back", "[ui][block]") {
-    using microcad::ui::MakeBlockDialog;
-    microcad::ui::MainWindow window;
+    using pongocad::ui::MakeBlockDialog;
+    pongocad::ui::MainWindow window;
     QMetaObject::invokeMethod(&window, "onCommandSubmitted", Q_ARG(QString, QStringLiteral("NOWY")));
-    auto* canvas = window.findChild<microcad::ui::CanvasWidget*>();
+    auto* canvas = window.findChild<pongocad::ui::CanvasWidget*>();
     REQUIRE(canvas != nullptr);
     QMetaObject::invokeMethod(&window, "onCommandSubmitted", Q_ARG(QString, QStringLiteral("LINIA")));
     canvas->submitToolInput(QStringLiteral("0,0"));

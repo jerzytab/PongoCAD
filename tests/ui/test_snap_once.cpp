@@ -1,9 +1,9 @@
 // Snapping chosen for one point only, typed or from the menu.
 
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/snap/SnapEngine.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/snap/SnapEngine.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -11,23 +11,23 @@
 #include <QContextMenuEvent>
 #include <QMouseEvent>
 
-namespace geo = microcad::core::geometry;
-using microcad::core::model::Document;
-using microcad::core::snap::SnapSettings;
-using microcad::tools::ToolKind;
-using microcad::ui::CanvasWidget;
+namespace geo = pongocad::core::geometry;
+using pongocad::core::model::Document;
+using pongocad::core::snap::SnapSettings;
+using pongocad::tools::ToolKind;
+using pongocad::ui::CanvasWidget;
 
 namespace {
 
 /// One line from (0,0) to (100,0) and nothing switched on.
 struct Desk {
     Document doc;
-    microcad::core::commands::UndoStack undo;
+    pongocad::core::commands::UndoStack undo;
     CanvasWidget canvas;
     QString said;
 
     Desk() {
-        doc.addEntity(geo::LineSegment{{0.0, 0.0}, {100.0, 0.0}}, microcad::core::model::LayerId{1});
+        doc.addEntity(geo::LineSegment{{0.0, 0.0}, {100.0, 0.0}}, pongocad::core::model::LayerId{1});
         canvas.setDocumentAndUndoStack(&doc, &undo);
         canvas.resize(1000, 700);
         canvas.setPolarTrackingEnabled(false);
@@ -170,7 +170,7 @@ TEST_CASE("A circle tangent to objects takes only objects", "[ui][snap][once]") 
     Desk desk;
     desk.doc.addEntity(geo::LineSegment{{0.0, 0.0}, {0.0, 75.0}}, desk.doc.activeLayerId());
     desk.canvas.startDrawTool(ToolKind::Circle);
-    desk.canvas.toolSettings().circleWay = microcad::tools::CircleWay::TwoTangents;
+    desk.canvas.toolSettings().circleWay = pongocad::tools::CircleWay::TwoTangents;
     desk.canvas.startDrawTool(ToolKind::Circle);
     desk.click({60.0, 60.0});
     CHECK(desk.said.contains(QStringLiteral("Nie ma tu linii")));
@@ -200,8 +200,8 @@ TEST_CASE("Undo in the middle of a line goes back by one point", "[ui][undo]") {
 
 TEST_CASE("Tangent switched on works for both ends of a line", "[ui][snap][tangent]") {
     Desk desk;
-    desk.doc.addEntity(geo::Circle{{0.0, 150.0}, 40.0}, microcad::core::model::LayerId{1});
-    desk.doc.addEntity(geo::Circle{{200.0, 150.0}, 40.0}, microcad::core::model::LayerId{1});
+    desk.doc.addEntity(geo::Circle{{0.0, 150.0}, 40.0}, pongocad::core::model::LayerId{1});
+    desk.doc.addEntity(geo::Circle{{200.0, 150.0}, 40.0}, pongocad::core::model::LayerId{1});
     SnapSettings only{};
     only.endpoint = only.midpoint = only.center = only.intersection = false;
     only.tangent = only.osnapEnabled = true;
@@ -216,7 +216,7 @@ TEST_CASE("Tangent switched on works for both ends of a line", "[ui][snap][tange
 
 TEST_CASE("TRIM fades the part that a click takes away", "[ui][trim]") {
     Desk desk;
-    desk.doc.addEntity(geo::LineSegment{{50.0, -40.0}, {50.0, 40.0}}, microcad::core::model::LayerId{1});
+    desk.doc.addEntity(geo::LineSegment{{50.0, -40.0}, {50.0, 40.0}}, pongocad::core::model::LayerId{1});
     desk.canvas.setGridVisible(false);
     (void)desk.canvas.grab(); // a widget that is not shown gets its size only now
     desk.canvas.startDrawTool(ToolKind::Trim);

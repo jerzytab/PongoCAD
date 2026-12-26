@@ -3,16 +3,16 @@
 // Curves cut where they meet: the ground for finding areas, joining regions and
 // offsetting polylines. Only for the sources of this library.
 
-#include <microcad/core/geometry/BoundingBox.hpp>
-#include <microcad/core/geometry/Primitives.hpp>
-#include <microcad/core/geometry/Vec2.hpp>
+#include <pongocad/core/geometry/BoundingBox.hpp>
+#include <pongocad/core/geometry/Primitives.hpp>
+#include <pongocad/core/geometry/Vec2.hpp>
 
 #include <cmath>
 #include <cstddef>
 #include <optional>
 #include <vector>
 
-namespace microcad::core::geometry {
+namespace pongocad::core::geometry {
 
 inline constexpr double kJoinDistance = 1e-6;
 
@@ -76,4 +76,4 @@ struct Graph {
 /// one another only the first is there.
 [[nodiscard]] Graph makeGraph(const std::vector<Side>& sides);
 
-} // namespace microcad::core::geometry
+} // namespace pongocad::core::geometry

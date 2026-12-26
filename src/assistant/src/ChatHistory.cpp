@@ -1,4 +1,4 @@
-#include <microcad/assistant/ChatHistory.hpp>
+#include <pongocad/assistant/ChatHistory.hpp>
 
 #include <QCryptographicHash>
 #include <QDir>
@@ -13,7 +13,7 @@
 #include <functional>
 #include <utility>
 
-namespace microcad::assistant {
+namespace pongocad::assistant {
 
 namespace {
 
@@ -103,4 +103,4 @@ bool ChatHistory::removeAll() const {
     return std::ranges::all_of(entries(), [this](const ChatEntry& entry) { return remove(entry.id); });
 }
 
-} // namespace microcad::assistant
+} // namespace pongocad::assistant

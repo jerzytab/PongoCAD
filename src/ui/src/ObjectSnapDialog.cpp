@@ -1,4 +1,4 @@
-#include <microcad/ui/ObjectSnapDialog.hpp>
+#include <pongocad/ui/ObjectSnapDialog.hpp>
 
 #include "OsnapModes.hpp"
 #include "Translated.hpp"
@@ -10,7 +10,7 @@
 #include <QPushButton>
 #include <QVBoxLayout>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 ObjectSnapDialog::ObjectSnapDialog(const core::snap::SnapSettings& settings, QWidget* parent) : QDialog{parent}, settings_{settings} {
     setWindowTitle(tl("Object Snap Settings"));
@@ -80,4 +80,4 @@ void ObjectSnapDialog::checkAll(bool checked) {
     }
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

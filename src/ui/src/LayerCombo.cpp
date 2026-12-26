@@ -1,6 +1,6 @@
-#include <microcad/ui/Theme.hpp>
+#include <pongocad/ui/Theme.hpp>
 
-#include <microcad/ui/LayerCombo.hpp>
+#include <pongocad/ui/LayerCombo.hpp>
 
 #include "LayerIcons.hpp"
 #include "Translated.hpp"
@@ -17,7 +17,7 @@
 #include <array>
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -266,4 +266,4 @@ bool LayerCombo::eventFilter(QObject* watched, QEvent* event) {
     return QComboBox::eventFilter(watched, event);
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

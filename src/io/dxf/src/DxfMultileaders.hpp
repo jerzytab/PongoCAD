@@ -2,7 +2,7 @@
 
 // MULTILEADER, which libdxfrw does not know.
 
-#include <microcad/core/geometry/Vec2.hpp>
+#include <pongocad/core/geometry/Vec2.hpp>
 
 #include <cstddef>
 #include <optional>
@@ -11,7 +11,7 @@
 #include <utility>
 #include <vector>
 
-namespace microcad::io::dxf {
+namespace pongocad::io::dxf {
 
 /// One arrow of a multileader.
 struct MultileaderLine {
@@ -48,4 +48,4 @@ struct Multileader {
 /// Which multileader the text stands for.
 [[nodiscard]] std::optional<std::size_t> multileaderIndex(std::string_view text);
 
-} // namespace microcad::io::dxf
+} // namespace pongocad::io::dxf

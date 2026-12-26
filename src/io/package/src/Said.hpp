@@ -1,10 +1,10 @@
 #pragma once
 
-#include <microcad/core/text/Language.hpp>
+#include <pongocad/core/text/Language.hpp>
 
 #include <QString>
 
-namespace microcad::io::package {
+namespace pongocad::io::package {
 
 /// A message in the language of the program.
 [[nodiscard]] inline QString said(const char* english) {
@@ -12,4 +12,4 @@ namespace microcad::io::package {
     return QString::fromUtf8(text.data(), static_cast<qsizetype>(text.size()));
 }
 
-} // namespace microcad::io::package
+} // namespace pongocad::io::package

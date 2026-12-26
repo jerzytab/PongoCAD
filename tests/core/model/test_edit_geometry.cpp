@@ -1,7 +1,7 @@
-#include <microcad/core/model/EditGeometry.hpp>
+#include <pongocad/core/model/EditGeometry.hpp>
 
-#include <microcad/core/geometry/Angle.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/geometry/Angle.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -11,9 +11,9 @@
 
 namespace {
 
-namespace geo = microcad::core::geometry;
-using microcad::core::model::EntityGeometry;
-using namespace microcad::core::model;
+namespace geo = pongocad::core::geometry;
+using pongocad::core::model::EntityGeometry;
+using namespace pongocad::core::model;
 using geo::Vec2;
 
 constexpr double kEps = 1e-9;

@@ -1,12 +1,12 @@
 // Layout tabs, page setup and printing.
 
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/CommandLineDock.hpp>
-#include <microcad/ui/MainWindow.hpp>
-#include <microcad/ui/PageSetupDialog.hpp>
-#include <microcad/ui/Plot.hpp>
-#include <microcad/ui/PlotDialog.hpp>
-#include <microcad/ui/Theme.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/CommandLineDock.hpp>
+#include <pongocad/ui/MainWindow.hpp>
+#include <pongocad/ui/PageSetupDialog.hpp>
+#include <pongocad/ui/Plot.hpp>
+#include <pongocad/ui/PlotDialog.hpp>
+#include <pongocad/ui/Theme.hpp>
 
 #include "LayoutTabButton.hpp"
 #include "MainWindowShared.hpp"
@@ -25,7 +25,7 @@
 #include <utility>
 #include <vector>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 void MainWindow::registerLayoutCommands() {
     const auto on = [this](std::string_view name, std::function<void()> handler) {
@@ -457,4 +457,4 @@ void MainWindow::plot(bool toPdf) {
     appendHistory(message);
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

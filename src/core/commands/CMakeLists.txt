@@ -1,4 +1,4 @@
-add_library(microcad_core_commands STATIC
+add_library(pongocad_core_commands STATIC
     src/Command.cpp
     src/Audit.cpp
     src/BlockAttributes.cpp
@@ -18,19 +18,19 @@ add_library(microcad_core_commands STATIC
     src/Signs.cpp
     src/Slopes.cpp
 )
-add_library(MicroCAD::core_commands ALIAS microcad_core_commands)
+add_library(PongoCAD::core_commands ALIAS pongocad_core_commands)
 
-target_include_directories(microcad_core_commands
+target_include_directories(pongocad_core_commands
     PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
         $<INSTALL_INTERFACE:include>
 )
 
-target_link_libraries(microcad_core_commands
+target_link_libraries(pongocad_core_commands
     PUBLIC
-        MicroCAD::core_model
+        PongoCAD::core_model
     PRIVATE
-        MicroCAD::core_text
-        microcad_warnings
-        microcad_sanitizers
+        PongoCAD::core_text
+        pongocad_warnings
+        pongocad_sanitizers
 )

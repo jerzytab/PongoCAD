@@ -1,7 +1,7 @@
-#include <microcad/core/snap/TouchingCircle.hpp>
+#include <pongocad/core/snap/TouchingCircle.hpp>
 
-#include <microcad/core/geometry/Intersections.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/geometry/Intersections.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -10,7 +10,7 @@
 #include <variant>
 #include <vector>
 
-namespace microcad::core::snap {
+namespace pongocad::core::snap {
 
 namespace geo = geometry;
 using geo::Vec2;
@@ -225,4 +225,4 @@ std::optional<geo::Circle> touchingCircle(const HeldCurve& a, const HeldCurve& b
     return nearest.found();
 }
 
-} // namespace microcad::core::snap
+} // namespace pongocad::core::snap

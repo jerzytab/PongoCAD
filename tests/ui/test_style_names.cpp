@@ -1,18 +1,18 @@
 // The buttons of the style dialogs that rename and remove styles.
 
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/ui/DimensionStyleDialog.hpp>
-#include <microcad/ui/TableStyleDialog.hpp>
-#include <microcad/ui/TextStyleDialog.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/ui/DimensionStyleDialog.hpp>
+#include <pongocad/ui/TableStyleDialog.hpp>
+#include <pongocad/ui/TextStyleDialog.hpp>
 
 #include <QComboBox>
 #include <QPushButton>
 
 #include <catch2/catch_test_macros.hpp>
 
-namespace geo = microcad::core::geometry;
-namespace model = microcad::core::model;
-using namespace microcad::ui;
+namespace geo = pongocad::core::geometry;
+namespace model = pongocad::core::model;
+using namespace pongocad::ui;
 
 namespace {
 
@@ -70,7 +70,7 @@ TEST_CASE("Style dialog renames styles of the drawing", "[ui][styles]") {
     REQUIRE(dialog.renameStyle(QStringLiteral("Nowy"))); // new to the drawing: nothing to follow
     CHECK(dialog.renames() == model::StyleRenames{{"Uzywany", "Żelbet"}});
 
-    microcad::core::commands::SetDimensionStylesCommand command{dialog.styles(), "STYLWYM", dialog.renames()};
+    pongocad::core::commands::SetDimensionStylesCommand command{dialog.styles(), "STYLWYM", dialog.renames()};
     command.execute(doc);
     CHECK(std::get<geo::Dimension>(doc.entities()[0].geometry).style.name == "Żelbet");
     CHECK(doc.dimensionStyles().styles.size() == 4);

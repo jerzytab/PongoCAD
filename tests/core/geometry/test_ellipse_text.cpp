@@ -1,12 +1,12 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include <microcad/core/geometry/Ellipse.hpp>
-#include <microcad/core/geometry/Text.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/geometry/Ellipse.hpp>
+#include <pongocad/core/geometry/Text.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
 
 #include <cmath>
 
-using namespace microcad::core::geometry;
+using namespace pongocad::core::geometry;
 
 namespace {
 

@@ -14,7 +14,7 @@
 #include <shellapi.h>
 #endif
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 bool hasOwnFrame() {
     return QGuiApplication::platformName() == QLatin1String{"windows"};
@@ -96,4 +96,4 @@ std::optional<qintptr> frameAnswer(const QWidget&, void*, const std::function<bo
 
 #endif
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

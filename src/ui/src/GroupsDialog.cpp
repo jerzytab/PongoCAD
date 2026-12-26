@@ -1,9 +1,9 @@
-#include <microcad/ui/GroupsDialog.hpp>
+#include <pongocad/ui/GroupsDialog.hpp>
 
 #include "Translated.hpp"
 
-#include <microcad/core/model/Block.hpp>
-#include <microcad/core/model/Names.hpp>
+#include <pongocad/core/model/Block.hpp>
+#include <pongocad/core/model/Names.hpp>
 
 #include <QDialogButtonBox>
 #include <QHBoxLayout>
@@ -16,7 +16,7 @@
 #include <algorithm>
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -190,4 +190,4 @@ void GroupsDialog::choose() {
     }
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

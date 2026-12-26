@@ -1,13 +1,13 @@
 #include "ChatNumbers.hpp"
 
-#include <microcad/core/model/Calculator.hpp>
+#include <pongocad/core/model/Calculator.hpp>
 
 #include <QJsonArray>
 
 #include <algorithm>
 #include <array>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -99,4 +99,4 @@ std::expected<QJsonObject, QString> withNumbers(QJsonObject fields) {
     return fields;
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

@@ -19,7 +19,7 @@ layer only in the current viewport.
 4. **The layer list** got a fourth icon. Changes come in after the list is closed, like the others (ADR 0039).
    Choosing a layer name inside an open viewport changes only the current layer and does not move the viewport
    itself.
-5. **MCAD**: the field `frozen_layers`, schema 20 only when needed. Numbers of deleted layers are skipped when
+5. **PONGO**: the field `frozen_layers`, schema 20 only when needed. Numbers of deleted layers are skipped when
    reading, and a new layer does not get them.
 6. **DXF**: groups 331 of the VIEWPORT object with handles of layers, before group 90.
 

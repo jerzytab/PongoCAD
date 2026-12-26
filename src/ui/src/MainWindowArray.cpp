@@ -1,16 +1,16 @@
 // ARRAYCLASSIC: the window of arrays and what it lets the user show in the drawing.
 
-#include <microcad/ui/MainWindow.hpp>
+#include <pongocad/ui/MainWindow.hpp>
 
-#include <microcad/ui/ArrayDialog.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/ArrayDialog.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
 
 #include "Translated.hpp"
 
 #include <algorithm>
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 using tools::ArrayPick;
 
@@ -142,4 +142,4 @@ void MainWindow::arrayPickEnded(tools::ToolKind kind) {
     }, Qt::QueuedConnection);
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

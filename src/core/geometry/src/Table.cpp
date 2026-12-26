@@ -1,9 +1,9 @@
-#include <microcad/core/geometry/Table.hpp>
+#include <pongocad/core/geometry/Table.hpp>
 
-#include <microcad/core/geometry/TableFormula.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/geometry/TableFormula.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
 
-#include <microcad/core/text/Language.hpp>
+#include <pongocad/core/text/Language.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -12,7 +12,7 @@
 #include <numeric>
 #include <utility>
 
-namespace microcad::core::geometry {
+namespace pongocad::core::geometry {
 
 namespace {
 
@@ -584,4 +584,4 @@ double Table::distanceToPoint(const Vec2& point) const {
     return closestPoint(point).distanceTo(point);
 }
 
-} // namespace microcad::core::geometry
+} // namespace pongocad::core::geometry

@@ -1,8 +1,8 @@
 // The index of the Marketplace and the check of what was downloaded.
 
-#include <microcad/io/package/Marketplace.hpp>
+#include <pongocad/io/package/Marketplace.hpp>
 
-#include <microcad/core/model/Block.hpp>
+#include <pongocad/core/model/Block.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -12,7 +12,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 
-using namespace microcad;
+using namespace pongocad;
 namespace geo = core::geometry;
 namespace model = core::model;
 namespace package = io::package;
@@ -44,7 +44,7 @@ QJsonObject entryObject() {
     };
 }
 
-std::string indexOf(const QJsonArray& packages, int version = 1, const char* format = "microcad-marketplace") {
+std::string indexOf(const QJsonArray& packages, int version = 1, const char* format = "pongocad-marketplace") {
     return QJsonDocument{QJsonObject{{"format", format}, {"version", version}, {"packages", packages}}}.toJson().toStdString();
 }
 
@@ -63,7 +63,7 @@ TEST_CASE("Marketplace index is read", "[package][marketplace]") {
     CHECK(read.author == "Ktoś");
     CHECK(read.symbols == std::vector<std::string>{"SUWH hydrant"});
     CHECK(read.scripts.empty());
-    CHECK(package::marketPathOf(read) == "packages/znaki.mcpack");
+    CHECK(package::marketPathOf(read) == "packages/znaki.pongopack");
 }
 
 TEST_CASE("Broken entries of the index are left out, the rest stays", "[package][marketplace]") {
@@ -83,7 +83,7 @@ TEST_CASE("Broken entries of the index are left out, the rest stays", "[package]
 
 TEST_CASE("What is not an index is refused", "[package][marketplace]") {
     CHECK_FALSE(package::readMarketIndex("<html>"));
-    CHECK_FALSE(package::readMarketIndex(indexOf({}, 1, "microcad-package")));
+    CHECK_FALSE(package::readMarketIndex(indexOf({}, 1, "pongocad-package")));
     CHECK_FALSE(package::readMarketIndex(indexOf({}, 0)));
     const auto newer = package::readMarketIndex(indexOf({}, 2));
     REQUIRE_FALSE(newer);

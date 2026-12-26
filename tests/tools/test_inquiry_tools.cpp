@@ -2,14 +2,14 @@
 
 #include "fake_host.hpp"
 
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/Block.hpp>
-#include <microcad/tools/ToolInput.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/Block.hpp>
+#include <pongocad/tools/ToolInput.hpp>
 
 #include <algorithm>
 #include <string>
 
-using namespace microcad::test;
+using namespace pongocad::test;
 using geo::Vec2;
 
 namespace {
@@ -273,7 +273,7 @@ TEST_CASE("One command measures again and again", "[tools][inquiry][measuregeom]
 }
 
 TEST_CASE("A quick look at the sizes around the cursor", "[tools][inquiry][measuregeom]") {
-    using Kind = microcad::tools::PreviewMeasure::Kind;
+    using Kind = pongocad::tools::PreviewMeasure::Kind;
     FakeHost host;
     const auto tool = started(ToolKind::MeasureGeometry, host);
     const auto texts = [&](const Vec2& at, Kind kind) {

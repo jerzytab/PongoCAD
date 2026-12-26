@@ -15,11 +15,11 @@ accepts an ACAD_TABLE written by us, and a file with a wrong object might not op
 2. **Editing in a window with a grid** (`TableDialog`). TABLE opens it before the place is picked,
    TABLEDIT and a double click open it for an existing table. `\P` starts a new line.
 3. **To DXF a table goes as an INSERT of a block `*T…` with its picture**, which every program
-   shows. The cells go in the extended data of the MICROCAD application.
+   shows. The cells go in the extended data of the PONGOCAD application.
 4. **When reading**, ACAD_TABLE and our INSERT become a table if the texts and the frame agree with
    the block. Otherwise the block with the picture stays. `DxfTables` reworks the file before
    reading and after writing, like `DxfAttributes`.
-5. **The `.mcad` format has version 12.** Older files have no tables.
+5. **The `.pongo` format has version 12.** Older files have no tables.
 
 ## Consequences
 - In AutoCAD our table is a block: it is visible, but its cells are not edited as in a table.

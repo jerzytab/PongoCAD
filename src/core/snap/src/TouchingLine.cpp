@@ -1,13 +1,13 @@
-#include <microcad/core/snap/TouchingLine.hpp>
+#include <pongocad/core/snap/TouchingLine.hpp>
 
-#include <microcad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <utility>
 #include <vector>
 
-namespace microcad::core::snap {
+namespace pongocad::core::snap {
 
 namespace geo = geometry;
 using geo::Vec2;
@@ -148,4 +148,4 @@ std::optional<geo::LineSegment> touchingLine(const Touch& from, const std::varia
     return best != lines.end() ? std::optional{*best} : std::nullopt;
 }
 
-} // namespace microcad::core::snap
+} // namespace pongocad::core::snap

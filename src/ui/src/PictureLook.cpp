@@ -1,6 +1,6 @@
 #include "PictureLook.hpp"
 
-#include <microcad/core/model/RasterImage.hpp>
+#include <pongocad/core/model/RasterImage.hpp>
 
 #include <QColor>
 #include <QPainter>
@@ -8,7 +8,7 @@
 #include <algorithm>
 #include <array>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -52,4 +52,4 @@ QImage onWhite(const QImage& picture) {
     return out;
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

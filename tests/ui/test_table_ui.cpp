@@ -1,9 +1,9 @@
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/MainWindow.hpp>
-#include <microcad/ui/TableDialog.hpp>
-#include <microcad/ui/TableStyleDialog.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/MainWindow.hpp>
+#include <pongocad/ui/TableDialog.hpp>
+#include <pongocad/ui/TableStyleDialog.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -17,9 +17,9 @@
 #include <QResizeEvent>
 #include <QTableWidget>
 
-namespace geo = microcad::core::geometry;
-namespace model = microcad::core::model;
-using microcad::ui::TableDialog;
+namespace geo = pongocad::core::geometry;
+namespace model = pongocad::core::model;
+using pongocad::ui::TableDialog;
 
 TEST_CASE("The table window edits cells, rows, columns and sizes", "[ui][table]") {
     model::Document doc;
@@ -72,21 +72,21 @@ TEST_CASE("The table window edits cells, rows, columns and sizes", "[ui][table]"
 
 TEST_CASE("Double-clicking a table asks to edit it", "[ui][table]") {
     {
-        const microcad::ui::MainWindow window;
+        const pongocad::ui::MainWindow window;
         CHECK(window.isCommandAvailable(QStringLiteral("TABELA")));
         CHECK(window.isCommandAvailable(QStringLiteral("TABLEDIT")));
     }
     model::Document doc;
-    microcad::core::commands::UndoStack undo;
+    pongocad::core::commands::UndoStack undo;
     const auto id = doc.addEntity(geo::Table::make(2, 2, 40.0, 30.0));
-    microcad::ui::CanvasWidget canvas;
+    pongocad::ui::CanvasWidget canvas;
     canvas.setDocumentAndUndoStack(&doc, &undo);
     canvas.resize(400, 300);
     QResizeEvent resize{QSize{400, 300}, QSize{}};
     QCoreApplication::sendEvent(&canvas, &resize);
     canvas.zoomExtents();
     std::vector<model::EntityId> asked;
-    QObject::connect(&canvas, &microcad::ui::CanvasWidget::tableEditRequested, &canvas, [&](model::EntityId which) {
+    QObject::connect(&canvas, &pongocad::ui::CanvasWidget::tableEditRequested, &canvas, [&](model::EntityId which) {
         asked.push_back(which);
     });
     const QPointF at = canvas.worldToScreen({40, -10}); // the line between the columns
@@ -97,7 +97,7 @@ TEST_CASE("Double-clicking a table asks to edit it", "[ui][table]") {
 
 TEST_CASE("The table style window edits and copies styles", "[ui][table][style]") {
     model::Document doc;
-    microcad::ui::TableStyleDialog dialog{doc};
+    pongocad::ui::TableStyleDialog dialog{doc};
     CHECK(dialog.styles() == doc.tableStyles()); // opening changes nothing
     CHECK_FALSE(dialog.addStyle(QStringLiteral("standard")));
     REQUIRE(dialog.addStyle(QStringLiteral("Wykaz")));
@@ -109,6 +109,6 @@ TEST_CASE("The table style window edits and copies styles", "[ui][table][style]"
     CHECK(dialog.styles().styles[0] == geo::TableStyle{});
     CHECK_FALSE(dialog.grab().isNull());
 
-    const microcad::ui::MainWindow window;
+    const pongocad::ui::MainWindow window;
     CHECK(window.isCommandAvailable(QStringLiteral("STYLTABELI")));
 }

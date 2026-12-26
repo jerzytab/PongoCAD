@@ -3,11 +3,11 @@
 
 #include "BuiltinTools.hpp"
 
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/core/geometry/Text.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/Annotations.hpp>
-#include <microcad/core/model/Block.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/geometry/Text.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/Annotations.hpp>
+#include <pongocad/core/model/Block.hpp>
 
 #include <algorithm>
 #include <array>
@@ -15,7 +15,7 @@
 #include <string>
 #include <utility>
 
-namespace microcad::tools::detail {
+namespace pongocad::tools::detail {
 
 namespace {
 
@@ -536,4 +536,4 @@ std::unique_ptr<Tool> makeTextTool(ToolKind kind) {
     return std::make_unique<TextTool>(kind);
 }
 
-} // namespace microcad::tools::detail
+} // namespace pongocad::tools::detail

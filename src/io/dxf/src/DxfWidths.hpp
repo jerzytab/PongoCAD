@@ -5,7 +5,7 @@
 #include <string>
 #include <string_view>
 
-namespace microcad::io::dxf {
+namespace pongocad::io::dxf {
 
 /// An old POLYLINE has widths for those of its VERTEX records that name none.
 /// libdxfrw cannot tell such a vertex from one with the width 0, so here they
@@ -24,4 +24,4 @@ private:
     bool hasStart_{false};
 };
 
-} // namespace microcad::io::dxf
+} // namespace pongocad::io::dxf

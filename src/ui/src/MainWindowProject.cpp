@@ -1,12 +1,12 @@
 // MainWindow: properties of the project.
 
-#include <microcad/ui/MainWindow.hpp>
+#include <pongocad/ui/MainWindow.hpp>
 
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/core/model/References.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/DocumentFile.hpp>
-#include <microcad/ui/ProjectDialog.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/model/References.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/DocumentFile.hpp>
+#include <pongocad/ui/ProjectDialog.hpp>
 
 #include <QDateTime>
 #include <QDir>
@@ -17,7 +17,7 @@
 
 #include "Translated.hpp"
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -69,4 +69,4 @@ void MainWindow::openProjectDialog() {
     }
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

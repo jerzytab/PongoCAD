@@ -1,10 +1,10 @@
-# Licenses of the parts of MicroCAD
+# Licenses of the parts of PongoCAD
 
-MicroCAD is free software under the **GNU GPL version 3 or later** (the file `LICENSE`).
+PongoCAD is free software under the **GNU GPL version 3 or later** (the file `LICENSE`).
 The program is distributed WITHOUT ANY WARRANTY.
 
-The source code of this version is in the file `MicroCAD-<version>-source.zip`, released together
-with the program, and in the repository <https://gitea.jerzytab.pl/jerzytab/MicroCAD>.
+The source code of this version is in the file `PongoCAD-<version>-source.zip`, released together
+with the program, and in the repository <https://gitea.jerzytab.pl/jerzytab/PongoCAD>.
 
 | Part | What it is for | License | Text | Source code |
 | --- | --- | --- | --- | --- |
@@ -17,4 +17,4 @@ The Qt libraries can be replaced with an own, compatible version: it is enough t
 in the folder of the program. The package for Linux has no Qt nor GCC libraries: it uses those of the system. Qt also contains parts by other authors, listed at
 <https://doc.qt.io/qt-6/licenses-used-in-qt.html>.
 
-The icons of the program are its own and have the same license as MicroCAD.
+The icons of the program are its own and have the same license as PongoCAD.

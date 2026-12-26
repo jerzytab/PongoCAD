@@ -1,13 +1,13 @@
 // MainWindow: sending a drawing with its files and looking for faults and texts in it.
 
-#include <microcad/ui/MainWindow.hpp>
+#include <pongocad/ui/MainWindow.hpp>
 
-#include <microcad/core/commands/Audit.hpp>
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/DocumentFile.hpp>
-#include <microcad/ui/FindDialog.hpp>
-#include <microcad/ui/TransmitDialog.hpp>
+#include <pongocad/core/commands/Audit.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/DocumentFile.hpp>
+#include <pongocad/ui/FindDialog.hpp>
+#include <pongocad/ui/TransmitDialog.hpp>
 
 #include "MainWindowShared.hpp"
 #include "Translated.hpp"
@@ -24,7 +24,7 @@
 #include <span>
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 void MainWindow::registerUtilityCommands() {
     const auto on = [this](std::string_view name, std::function<void()> handler) {
@@ -181,4 +181,4 @@ void MainWindow::auditDrawing() {
     appendHistory(tl("AUDIT Deleted objects: %1. UNDO brings them back.").arg(count));
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

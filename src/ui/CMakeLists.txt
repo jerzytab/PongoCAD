@@ -1,77 +1,77 @@
-add_library(microcad_ui STATIC
-    include/microcad/ui/AboutDialog.hpp
-    include/microcad/ui/CadIcons.hpp
-    include/microcad/ui/CanvasWidget.hpp
-    include/microcad/ui/ModelDivision.hpp
-    include/microcad/ui/CommandLineDock.hpp
-    include/microcad/ui/CommandPrompt.hpp
-    include/microcad/ui/DocumentFile.hpp
-    include/microcad/ui/LayerCombo.hpp
-    include/microcad/ui/CalculatorPanel.hpp
-    include/microcad/ui/ChatPanel.hpp
-    include/microcad/ui/ChatTools.hpp
-    include/microcad/ui/DrawingDraft.hpp
-    include/microcad/ui/LibraryPanel.hpp
-    include/microcad/ui/MakePackageDialog.hpp
-    include/microcad/ui/MarketClient.hpp
-    include/microcad/ui/MarketplaceDialog.hpp
-    include/microcad/ui/LayerManagerDialog.hpp
-    include/microcad/ui/LayerStateDialog.hpp
-    include/microcad/ui/NamedUcsDialog.hpp
-    include/microcad/ui/CurrentColorDialog.hpp
-    include/microcad/ui/DataExtractionDialog.hpp
-    include/microcad/ui/HyperlinkDialog.hpp
-    include/microcad/ui/LeaderStyleDialog.hpp
-    include/microcad/ui/MultilineEditDialog.hpp
-    include/microcad/ui/MultilineStyleDialog.hpp
-    include/microcad/ui/PointStyleDialog.hpp
-    include/microcad/ui/RenameDialog.hpp
-    include/microcad/ui/ScaleListDialog.hpp
-    include/microcad/ui/HyperlinkTarget.hpp
-    include/microcad/ui/GroupsDialog.hpp
-    include/microcad/ui/NamedViewsDialog.hpp
-    include/microcad/ui/LayerWalkDialog.hpp
-    include/microcad/ui/DimensionStyleDialog.hpp
-    include/microcad/ui/TextEditor.hpp
-    include/microcad/ui/TextStyleDialog.hpp
-    include/microcad/ui/EntityPainter.hpp
-    include/microcad/ui/GlyphPainter.hpp
-    include/microcad/ui/PageSetupDialog.hpp
-    include/microcad/ui/Plot.hpp
-    include/microcad/ui/PlotDialog.hpp
-    include/microcad/ui/CanvasColors.hpp
-    include/microcad/ui/GradientDialog.hpp
-    include/microcad/ui/ObjectScaleDialog.hpp
-    include/microcad/ui/ObjectSnapDialog.hpp
-    include/microcad/ui/FieldDialog.hpp
-    include/microcad/ui/HelpView.hpp
-    include/microcad/ui/ProjectDialog.hpp
-    include/microcad/ui/HatchDialog.hpp
-    include/microcad/ui/InsertBlockDialog.hpp
-    include/microcad/ui/TableDialog.hpp
-    include/microcad/ui/TableStyleDialog.hpp
-    include/microcad/ui/StyleTableEdit.hpp
-    include/microcad/ui/BlockChoiceDialog.hpp
-    include/microcad/ui/BlockLooksDialog.hpp
-    include/microcad/ui/BlockParametersDialog.hpp
-    include/microcad/ui/BlockManagerDialog.hpp
-    include/microcad/ui/PurgeDialog.hpp
-    include/microcad/ui/FindDialog.hpp
-    include/microcad/ui/Transmit.hpp
-    include/microcad/ui/TransmitDialog.hpp
-    include/microcad/ui/ReferencesDialog.hpp
-    include/microcad/ui/ArrayDialog.hpp
-    include/microcad/ui/SplashScreen.hpp
-    include/microcad/ui/MakeBlockDialog.hpp
-    include/microcad/ui/LinetypeDialog.hpp
-    include/microcad/ui/UnitsDialog.hpp
-    include/microcad/ui/PropertiesPanel.hpp
-    include/microcad/ui/QuickSelectDialog.hpp
-    include/microcad/ui/FilterDialog.hpp
-    include/microcad/ui/QuickPropertiesPanel.hpp
-    include/microcad/ui/MainWindow.hpp
-    include/microcad/ui/Theme.hpp
-    include/microcad/ui/Viewport.hpp
+add_library(pongocad_ui STATIC
+    include/pongocad/ui/AboutDialog.hpp
+    include/pongocad/ui/CadIcons.hpp
+    include/pongocad/ui/CanvasWidget.hpp
+    include/pongocad/ui/ModelDivision.hpp
+    include/pongocad/ui/CommandLineDock.hpp
+    include/pongocad/ui/CommandPrompt.hpp
+    include/pongocad/ui/DocumentFile.hpp
+    include/pongocad/ui/LayerCombo.hpp
+    include/pongocad/ui/CalculatorPanel.hpp
+    include/pongocad/ui/ChatPanel.hpp
+    include/pongocad/ui/ChatTools.hpp
+    include/pongocad/ui/DrawingDraft.hpp
+    include/pongocad/ui/LibraryPanel.hpp
+    include/pongocad/ui/MakePackageDialog.hpp
+    include/pongocad/ui/MarketClient.hpp
+    include/pongocad/ui/MarketplaceDialog.hpp
+    include/pongocad/ui/LayerManagerDialog.hpp
+    include/pongocad/ui/LayerStateDialog.hpp
+    include/pongocad/ui/NamedUcsDialog.hpp
+    include/pongocad/ui/CurrentColorDialog.hpp
+    include/pongocad/ui/DataExtractionDialog.hpp
+    include/pongocad/ui/HyperlinkDialog.hpp
+    include/pongocad/ui/LeaderStyleDialog.hpp
+    include/pongocad/ui/MultilineEditDialog.hpp
+    include/pongocad/ui/MultilineStyleDialog.hpp
+    include/pongocad/ui/PointStyleDialog.hpp
+    include/pongocad/ui/RenameDialog.hpp
+    include/pongocad/ui/ScaleListDialog.hpp
+    include/pongocad/ui/HyperlinkTarget.hpp
+    include/pongocad/ui/GroupsDialog.hpp
+    include/pongocad/ui/NamedViewsDialog.hpp
+    include/pongocad/ui/LayerWalkDialog.hpp
+    include/pongocad/ui/DimensionStyleDialog.hpp
+    include/pongocad/ui/TextEditor.hpp
+    include/pongocad/ui/TextStyleDialog.hpp
+    include/pongocad/ui/EntityPainter.hpp
+    include/pongocad/ui/GlyphPainter.hpp
+    include/pongocad/ui/PageSetupDialog.hpp
+    include/pongocad/ui/Plot.hpp
+    include/pongocad/ui/PlotDialog.hpp
+    include/pongocad/ui/CanvasColors.hpp
+    include/pongocad/ui/GradientDialog.hpp
+    include/pongocad/ui/ObjectScaleDialog.hpp
+    include/pongocad/ui/ObjectSnapDialog.hpp
+    include/pongocad/ui/FieldDialog.hpp
+    include/pongocad/ui/HelpView.hpp
+    include/pongocad/ui/ProjectDialog.hpp
+    include/pongocad/ui/HatchDialog.hpp
+    include/pongocad/ui/InsertBlockDialog.hpp
+    include/pongocad/ui/TableDialog.hpp
+    include/pongocad/ui/TableStyleDialog.hpp
+    include/pongocad/ui/StyleTableEdit.hpp
+    include/pongocad/ui/BlockChoiceDialog.hpp
+    include/pongocad/ui/BlockLooksDialog.hpp
+    include/pongocad/ui/BlockParametersDialog.hpp
+    include/pongocad/ui/BlockManagerDialog.hpp
+    include/pongocad/ui/PurgeDialog.hpp
+    include/pongocad/ui/FindDialog.hpp
+    include/pongocad/ui/Transmit.hpp
+    include/pongocad/ui/TransmitDialog.hpp
+    include/pongocad/ui/ReferencesDialog.hpp
+    include/pongocad/ui/ArrayDialog.hpp
+    include/pongocad/ui/SplashScreen.hpp
+    include/pongocad/ui/MakeBlockDialog.hpp
+    include/pongocad/ui/LinetypeDialog.hpp
+    include/pongocad/ui/UnitsDialog.hpp
+    include/pongocad/ui/PropertiesPanel.hpp
+    include/pongocad/ui/QuickSelectDialog.hpp
+    include/pongocad/ui/FilterDialog.hpp
+    include/pongocad/ui/QuickPropertiesPanel.hpp
+    include/pongocad/ui/MainWindow.hpp
+    include/pongocad/ui/Theme.hpp
+    include/pongocad/ui/Viewport.hpp
     src/AboutDialog.cpp
     src/CadIcons.cpp
     src/CanvasWidget.cpp
@@ -161,15 +161,15 @@ add_library(microcad_ui STATIC
     src/Plot.cpp
     src/PlotDialog.cpp
     src/CanvasColors.cpp
-    include/microcad/ui/CanvasPreferences.hpp
+    include/pongocad/ui/CanvasPreferences.hpp
     src/CanvasPreferences.cpp
-    include/microcad/ui/ProgramSettings.hpp
+    include/pongocad/ui/ProgramSettings.hpp
     src/ProgramSettings.cpp
-    include/microcad/ui/Shortcuts.hpp
+    include/pongocad/ui/Shortcuts.hpp
     src/Shortcuts.cpp
     src/ShortcutsPage.hpp
     src/ShortcutsPage.cpp
-    include/microcad/ui/SettingsPage.hpp
+    include/pongocad/ui/SettingsPage.hpp
     src/SettingsPage.cpp
     src/MainWindowSettings.cpp
     src/MainWindowShortcuts.cpp
@@ -218,13 +218,13 @@ add_library(microcad_ui STATIC
     src/MainWindowChat.cpp
     src/MainWindowReferences.cpp
     src/ReferencesDialog.cpp
-    include/microcad/ui/ImageStore.hpp
-    include/microcad/ui/AttachImageDialog.hpp
+    include/pongocad/ui/ImageStore.hpp
+    include/pongocad/ui/AttachImageDialog.hpp
     src/AttachImageDialog.cpp
-    include/microcad/ui/ImageAdjustDialog.hpp
+    include/pongocad/ui/ImageAdjustDialog.hpp
     src/ImageAdjustDialog.cpp
     src/PictureLook.cpp
-    include/microcad/ui/AttributeDialogs.hpp
+    include/pongocad/ui/AttributeDialogs.hpp
     src/AttributeDialogs.cpp
     src/ImageStore.cpp
     src/MainWindowFields.cpp
@@ -262,32 +262,32 @@ add_library(microcad_ui STATIC
     src/Theme.cpp
     src/Viewport.cpp
 )
-add_library(MicroCAD::ui ALIAS microcad_ui)
+add_library(PongoCAD::ui ALIAS pongocad_ui)
 
-set_target_properties(microcad_ui PROPERTIES
+set_target_properties(pongocad_ui PROPERTIES
     AUTOMOC ON
 )
 
-target_include_directories(microcad_ui
+target_include_directories(pongocad_ui
     PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
         $<INSTALL_INTERFACE:include>
 )
 
-target_link_libraries(microcad_ui
+target_link_libraries(pongocad_ui
     PUBLIC
-        MicroCAD::core_geometry
-        MicroCAD::core_model
-        MicroCAD::core_commands
-        MicroCAD::core_snap
-        MicroCAD::core_text
-        MicroCAD::tools
-        MicroCAD::io_native
-        MicroCAD::io_dxf
-        MicroCAD::io_package
-        MicroCAD::io_patterns
-        MicroCAD::assistant
-        MicroCAD::automation
+        PongoCAD::core_geometry
+        PongoCAD::core_model
+        PongoCAD::core_commands
+        PongoCAD::core_snap
+        PongoCAD::core_text
+        PongoCAD::tools
+        PongoCAD::io_native
+        PongoCAD::io_dxf
+        PongoCAD::io_package
+        PongoCAD::io_patterns
+        PongoCAD::assistant
+        PongoCAD::automation
         Qt6::Core
         Qt6::Gui
         Qt6::Widgets
@@ -295,28 +295,28 @@ target_link_libraries(microcad_ui
         Qt6::Svg
     PRIVATE
         Qt6::Network
-        microcad_warnings
-        microcad_sanitizers
+        pongocad_warnings
+        pongocad_sanitizers
 )
 
 if(WIN32)
-    target_link_libraries(microcad_ui PRIVATE windowscodecs ole32 uuid)
+    target_link_libraries(pongocad_ui PRIVATE windowscodecs ole32 uuid)
 endif()
 
 # Hand-drawn CAD icons (16 px grid, JetBrains New UI style), compiled in as
 # Qt resources under :/icons/cad/. CadIcons falls back to painted icons for
 # ids that have no SVG yet.
-file(GLOB MICROCAD_CAD_ICON_FILES CONFIGURE_DEPENDS
+file(GLOB PONGOCAD_CAD_ICON_FILES CONFIGURE_DEPENDS
     RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}"
     "${CMAKE_CURRENT_SOURCE_DIR}/icons/cad/*.svg"
 )
-qt_add_resources(microcad_ui "cad_icons"
+qt_add_resources(pongocad_ui "cad_icons"
     PREFIX "/"
-    FILES ${MICROCAD_CAD_ICON_FILES}
+    FILES ${PONGOCAD_CAD_ICON_FILES}
 )
 
 # Arrows and marks of lists, fields and check boxes; they are seen on both looks of the program.
-qt_add_resources(microcad_ui "controls"
+qt_add_resources(pongocad_ui "controls"
     PREFIX "/"
     FILES
         icons/controls/arrow_down.svg
@@ -327,11 +327,11 @@ qt_add_resources(microcad_ui "controls"
 )
 
 # The logo of the program; the .ico of the executable has the same pictures.
-qt_add_resources(microcad_ui "logo"
+qt_add_resources(pongocad_ui "logo"
     PREFIX "/"
     FILES
-        icons/logo/microcad_16.png
-        icons/logo/microcad_24.png
-        icons/logo/microcad_48.png
-        icons/logo/microcad_256.png
+        icons/logo/pongocad_16.png
+        icons/logo/pongocad_24.png
+        icons/logo/pongocad_48.png
+        icons/logo/pongocad_256.png
 )

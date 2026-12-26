@@ -1,4 +1,4 @@
-#include <microcad/io/package/PackageLibrary.hpp>
+#include <pongocad/io/package/PackageLibrary.hpp>
 
 #include "Said.hpp"
 
@@ -9,7 +9,7 @@
 #include <system_error>
 #include <utility>
 
-namespace microcad::io::package {
+namespace pongocad::io::package {
 
 namespace fs = std::filesystem;
 
@@ -123,4 +123,4 @@ std::vector<fs::path> PackageLibrary::scriptFiles(std::string_view id) const {
     return out;
 }
 
-} // namespace microcad::io::package
+} // namespace pongocad::io::package

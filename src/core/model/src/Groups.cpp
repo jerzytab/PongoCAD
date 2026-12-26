@@ -1,11 +1,11 @@
-#include <microcad/core/model/Groups.hpp>
-#include <microcad/core/model/Names.hpp>
+#include <pongocad/core/model/Groups.hpp>
+#include <pongocad/core/model/Names.hpp>
 
 #include <algorithm>
 #include <map>
 #include <set>
 
-namespace microcad::core::model {
+namespace pongocad::core::model {
 
 std::vector<GroupMembers> groupsOf(const Document& document) {
     std::vector<GroupMembers> out;
@@ -65,4 +65,4 @@ void groupCopies(Document& target, const Document& source, std::span<const CopyM
     }
 }
 
-} // namespace microcad::core::model
+} // namespace pongocad::core::model

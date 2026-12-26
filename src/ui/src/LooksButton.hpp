@@ -1,6 +1,6 @@
 #pragma once
 
-#include <microcad/core/model/BlockParameters.hpp>
+#include <pongocad/core/model/BlockParameters.hpp>
 
 #include <QToolButton>
 
@@ -9,7 +9,7 @@
 
 class QCheckBox;
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 /// Tells the looks something of a block works in, and opens a list to choose them.
 class LooksButton final : public QToolButton {
@@ -26,4 +26,4 @@ private:
     std::vector<std::uint32_t> bits_;
 };
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

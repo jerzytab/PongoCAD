@@ -1,10 +1,10 @@
-#include <microcad/ui/LeaderStyleDialog.hpp>
+#include <pongocad/ui/LeaderStyleDialog.hpp>
 
 #include "StyleBar.hpp"
 #include "Translated.hpp"
 
-#include <microcad/core/geometry/Leader.hpp>
-#include <microcad/ui/GlyphPainter.hpp>
+#include <pongocad/core/geometry/Leader.hpp>
+#include <pongocad/ui/GlyphPainter.hpp>
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -21,7 +21,7 @@
 #include <functional>
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 using core::geometry::LeaderStyle;
 
@@ -188,4 +188,4 @@ bool LeaderStyleDialog::removeStyle() {
     return refreshed(edit_.remove());
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

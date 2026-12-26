@@ -1,11 +1,11 @@
-#include <microcad/core/geometry/Annotation.hpp>
+#include <pongocad/core/geometry/Annotation.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <functional>
 #include <utility>
 
-namespace microcad::core::geometry {
+namespace pongocad::core::geometry {
 
 bool isSameScale(double a, double b) noexcept {
     return std::abs(a - b) <= 1e-6 * std::max(std::abs(a), std::abs(b));
@@ -35,4 +35,4 @@ bool Annotation::operator==(const Annotation& other) const noexcept {
     return std::ranges::equal(scales, other.scales, isSameScale) && (!isOn() || isSameScale(shown, other.shown));
 }
 
-} // namespace microcad::core::geometry
+} // namespace pongocad::core::geometry

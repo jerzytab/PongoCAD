@@ -3,10 +3,10 @@
 
 #include "fake_host.hpp"
 
-#include <microcad/core/commands/Command.hpp>
-#include <microcad/core/model/LayerHistory.hpp>
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/model/LayerHistory.hpp>
 
-using namespace microcad::test;
+using namespace pongocad::test;
 
 namespace {
 

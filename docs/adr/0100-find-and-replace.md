@@ -6,7 +6,7 @@ Accepted
 
 ## Context
 
-The Edit menu had FIND greyed out, besides links and OLE objects of other programs, which MicroCAD does not have.
+The Edit menu had FIND greyed out, besides links and OLE objects of other programs, which PongoCAD does not have.
 
 ## Decision
 

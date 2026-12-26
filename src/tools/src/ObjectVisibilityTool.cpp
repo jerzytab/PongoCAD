@@ -5,7 +5,7 @@
 #include <algorithm>
 #include <vector>
 
-namespace microcad::tools::detail {
+namespace pongocad::tools::detail {
 
 namespace {
 
@@ -69,4 +69,4 @@ std::unique_ptr<Tool> makeObjectVisibilityTool(ToolKind kind) {
     return std::make_unique<ObjectVisibilityTool>(kind);
 }
 
-} // namespace microcad::tools::detail
+} // namespace pongocad::tools::detail

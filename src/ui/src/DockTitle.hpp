@@ -5,7 +5,7 @@
 class QDockWidget;
 class QToolButton;
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 /// The title bar of a panel, the same whether it is docked or not: the one
 /// Windows gives to a floating panel has no way back. Dragging it is left to
@@ -29,4 +29,4 @@ private:
     QToolButton* place_{nullptr};
 };
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

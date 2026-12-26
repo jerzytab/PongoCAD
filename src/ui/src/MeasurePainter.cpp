@@ -1,7 +1,7 @@
 #include "MeasurePainter.hpp"
 
-#include <microcad/ui/CanvasColors.hpp>
-#include <microcad/ui/Theme.hpp>
+#include <pongocad/ui/CanvasColors.hpp>
+#include <pongocad/ui/Theme.hpp>
 
 #include <QFont>
 #include <QFontMetricsF>
@@ -18,7 +18,7 @@
 #include <utility>
 #include <vector>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -207,4 +207,4 @@ void drawMeasures(
     painter.restore();
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

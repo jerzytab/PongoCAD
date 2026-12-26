@@ -1,6 +1,6 @@
-#include <microcad/automation/ScriptLibrary.hpp>
+#include <pongocad/automation/ScriptLibrary.hpp>
 
-#include <microcad/automation/PythonFinder.hpp>
+#include <pongocad/automation/PythonFinder.hpp>
 
 #include "Said.hpp"
 
@@ -16,7 +16,7 @@
 #include <algorithm>
 #include <utility>
 
-namespace microcad::automation {
+namespace pongocad::automation {
 
 namespace {
 
@@ -158,7 +158,7 @@ void ScriptLibrary::inspect(std::vector<ScriptSource> sources, std::function<voi
     });
     if (!startEngine(*process, *python, {{QStringLiteral("job"), QStringLiteral("scan")}, {QStringLiteral("files"), sent}})) {
         delete process;
-        refuse(std::move(files), said("the microcad library for Python could not be prepared."));
+        refuse(std::move(files), said("the pongocad library for Python could not be prepared."));
     }
 }
 
@@ -167,7 +167,7 @@ QString ScriptLibrary::trouble(const ScriptFile& file, const QString& name) cons
         return said("“%1” cannot be the name of a command: a single word of letters and digits is needed.").arg(name);
     }
     if (builtIn_(name)) {
-        return said("the name %1 belongs to a command of MicroCAD. Give the command in the script another one.").arg(name);
+        return said("the name %1 belongs to a command of PongoCAD. Give the command in the script another one.").arg(name);
     }
     if (const auto other = find(name)) {
         const QString its = QFileInfo{other->source.path}.fileName();
@@ -238,4 +238,4 @@ std::vector<ScriptCommand> ScriptLibrary::commands() const {
     return out;
 }
 
-} // namespace microcad::automation
+} // namespace pongocad::automation

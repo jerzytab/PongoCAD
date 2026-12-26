@@ -1,11 +1,11 @@
 #include "fake_host.hpp"
 
-#include <microcad/core/geometry/Hatch.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/tools/EntityProperties.hpp>
-#include <microcad/tools/ToolInput.hpp>
+#include <pongocad/core/geometry/Hatch.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/tools/EntityProperties.hpp>
+#include <pongocad/tools/ToolInput.hpp>
 
-using namespace microcad::test;
+using namespace pongocad::test;
 
 namespace {
 
@@ -138,7 +138,7 @@ TEST_CASE("GRADIENT fills areas with two colours", "[tools][hatch][gradient]") {
 }
 
 TEST_CASE("Properties of a gradient", "[tools][properties][gradient]") {
-    using microcad::core::model::ColorRgb;
+    using pongocad::core::model::ColorRgb;
     FakeHost host;
     geo::Hatch h;
     h.loops = {geo::Polyline::makeRectangle({0, 0}, {10, 10})};

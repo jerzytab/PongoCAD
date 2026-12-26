@@ -1,8 +1,8 @@
-#include <microcad/ui/LayerWalkDialog.hpp>
+#include <pongocad/ui/LayerWalkDialog.hpp>
 
 #include "Translated.hpp"
 
-#include <microcad/ui/CadIcons.hpp>
+#include <pongocad/ui/CadIcons.hpp>
 
 #include <QCheckBox>
 #include <QDialogButtonBox>
@@ -13,7 +13,7 @@
 #include <QVBoxLayout>
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 LayerWalkDialog::LayerWalkDialog(
     const core::model::Document& document, std::function<void(const Layers&)> show, QWidget* parent
@@ -75,4 +75,4 @@ void LayerWalkDialog::onSelectionChanged() {
     show_(layers);
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

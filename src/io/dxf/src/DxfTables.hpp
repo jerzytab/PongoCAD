@@ -7,17 +7,22 @@
 // ACAD_TABLEs of AutoCAD both become a text after the INSERT, which passes
 // through libdxfrw.
 
-#include <microcad/core/geometry/Table.hpp>
+#include <pongocad/core/geometry/Table.hpp>
 
 #include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
-namespace microcad::io::dxf {
+namespace pongocad::io::dxf {
 
 /// The application whose extended data it is.
-inline constexpr std::string_view kTableApplication = "MICROCAD";
+inline constexpr std::string_view kTableApplication = "PONGOCAD";
+/// Its name in older files.
+inline constexpr std::string_view kOldTableApplication = "MICROCAD";
+[[nodiscard]] constexpr bool isOurApplication(std::string_view name) noexcept {
+    return name == kTableApplication || name == kOldTableApplication;
+}
 
 struct PackedTable {
     /// Without a position. The cells are MTEXT; of the text style there is
@@ -35,4 +40,4 @@ struct PackedTable {
 /// The other way, for a file written by libdxfrw.
 [[nodiscard]] std::string textsAsTables(const std::string& dxf);
 
-} // namespace microcad::io::dxf
+} // namespace pongocad::io::dxf

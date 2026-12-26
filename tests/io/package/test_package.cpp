@@ -1,9 +1,9 @@
-// The .mcpack file and the folder of installed packages.
+// The .pongopack file and the folder of installed packages.
 
-#include <microcad/io/package/PackageLibrary.hpp>
+#include <pongocad/io/package/PackageLibrary.hpp>
 
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/Block.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/Block.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -16,7 +16,7 @@
 
 #include <array>
 
-using namespace microcad;
+using namespace pongocad;
 namespace geo = core::geometry;
 namespace model = core::model;
 namespace package = io::package;
@@ -164,7 +164,7 @@ TEST_CASE("Library installs, replaces and removes packages", "[package]") {
     CHECK(old->version == "0.1.0"); // still whole for who holds it
     CHECK_FALSE(std::filesystem::exists(folder / "znaki-proba.scripts"));
 
-    QFile broken{QString::fromStdU16String((folder / "zepsuta.mcpack").u16string())};
+    QFile broken{QString::fromStdU16String((folder / "zepsuta.pongopack").u16string())};
     REQUIRE(broken.open(QIODevice::WriteOnly));
     broken.write("{");
     broken.close();
@@ -175,6 +175,6 @@ TEST_CASE("Library installs, replaces and removes packages", "[package]") {
 
     REQUIRE(again.remove("znaki-proba"));
     CHECK(again.packages().empty());
-    CHECK_FALSE(std::filesystem::exists(folder / "znaki-proba.mcpack"));
+    CHECK_FALSE(std::filesystem::exists(folder / "znaki-proba.pongopack"));
     CHECK_FALSE(again.remove("znaki-proba"));
 }

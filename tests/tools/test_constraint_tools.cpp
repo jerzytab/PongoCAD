@@ -1,8 +1,8 @@
 #include "fake_host.hpp"
 
-#include <microcad/core/model/Block.hpp>
-#include <microcad/core/model/BlockTies.hpp>
-#include <microcad/tools/EntityProperties.hpp>
+#include <pongocad/core/model/Block.hpp>
+#include <pongocad/core/model/BlockTies.hpp>
+#include <pongocad/tools/EntityProperties.hpp>
 
 #include <catch2/catch_approx.hpp>
 
@@ -12,14 +12,14 @@
 #include <tuple>
 #include <vector>
 
-using namespace microcad::test;
+using namespace pongocad::test;
 using Catch::Approx;
 using Tie = model::ConstraintKind;
 using Measure = model::MeasureKind;
 
 namespace {
 
-std::unique_ptr<microcad::tools::Tool> begun(FakeHost& host, std::unique_ptr<microcad::tools::Tool> tool) {
+std::unique_ptr<pongocad::tools::Tool> begun(FakeHost& host, std::unique_ptr<pongocad::tools::Tool> tool) {
     tool->start(host);
     return tool;
 }
@@ -59,14 +59,14 @@ TEST_CASE("GEOMCONSTRAINT ties objects of the block being edited", "[tools][cons
     CHECK(tool->isFinished());
 
     // Joined ends: the second object comes to the first.
-    tool = begun(host, microcad::tools::makeConstraintTool(Tie::Coincident));
+    tool = begun(host, pongocad::tools::makeConstraintTool(Tie::Coincident));
     tool->onPoint(host, {99.5, 0});
     tool->onPoint(host, lineIn(host, slanted).end);
     CHECK(lineIn(host, slanted).end.distanceTo({100, 0}) < 1e-9);
 
     // A point on a line, clicked away from its ends.
     const auto circle = add(host, geo::Circle{{40, 60}, 5});
-    tool = begun(host, microcad::tools::makeConstraintTool(Tie::Coincident));
+    tool = begun(host, pongocad::tools::makeConstraintTool(Tie::Coincident));
     tool->onPoint(host, {45, 60}); // the only point of a circle is its centre
     tool->onPoint(host, {0, 0});
     CHECK(std::get<geo::Circle>(host.doc.findEntity(circle)->geometry).center.distanceTo(lineIn(host, base).start) < 1e-6);
@@ -76,7 +76,7 @@ TEST_CASE("Horizontal takes a line or two points", "[tools][constraints]") {
     FakeHost host;
     host.doc.setBlockBehavior(model::BlockBehavior{});
     const auto line = add(host, geo::LineSegment{{0, 0}, {100, 10}});
-    auto tool = begun(host, microcad::tools::makeConstraintTool(Tie::Horizontal));
+    auto tool = begun(host, pongocad::tools::makeConstraintTool(Tie::Horizontal));
     tool->onPoint(host, {50, 5});
     CHECK(lineIn(host, line).start.y == Approx(lineIn(host, line).end.y));
     const auto one = add(host, geo::Circle{{0, 100}, 5});
@@ -129,16 +129,16 @@ TEST_CASE("DIMCONSTRAINT adds a dimension that objects fit themselves to", "[too
     CHECK(host.doc.blockBehavior()->parameters[0].drawn() == Approx(150.0));
 
     // The same length for the second time says nothing new.
-    tool = begun(host, microcad::tools::makeMeasureTool(Measure::Distance));
+    tool = begun(host, pongocad::tools::makeMeasureTool(Measure::Distance));
     tool->onPoint(host, {60, 0});
     CHECK_FALSE(tool->onNumber(host, 100, {}));
     tool->cancel(host);
 
-    tool = begun(host, microcad::tools::makeMeasureTool(std::nullopt));
+    tool = begun(host, pongocad::tools::makeMeasureTool(std::nullopt));
     CHECK(tool->onKeyword(host, "N"));
     tool->onPoint(host, {60, 0});
     tool->onPoint(host, {15, 20});
-    CHECK(tool->numberKind() == microcad::tools::NumberKind::Turn);
+    CHECK(tool->numberKind() == pongocad::tools::NumberKind::Turn);
     CHECK(tool->onNumber(host, 90, {}));
     tool->finish(host); // a name of its own
     CHECK(tool->isFinished());
@@ -149,7 +149,7 @@ TEST_CASE("DIMCONSTRAINT adds a dimension that objects fit themselves to", "[too
     CHECK(std::abs((a.end - a.start).dot(b.end - b.start)) < 1e-6);
 
     const auto hole = add(host, geo::Circle{{300, 300}, 12});
-    tool = begun(host, microcad::tools::makeMeasureTool(Measure::Diameter));
+    tool = begun(host, pongocad::tools::makeMeasureTool(Measure::Diameter));
     tool->onPoint(host, {60, 0}); // not a circle
     tool->onPoint(host, {312, 300});
     CHECK(tool->onNumber(host, 40, {}));
@@ -211,7 +211,7 @@ TEST_CASE("Dimensions set the shape of a drawing without a block", "[tools][cons
     CHECK(lineIn(host, side).length() == Approx(50));
 
     // Another value: what counts from it follows, though it is not tied to it.
-    tool = begun(host, microcad::tools::makeMeasureValueTool("W"));
+    tool = begun(host, pongocad::tools::makeMeasureValueTool("W"));
     CHECK(tool->wantsText());
     CHECK(host.prompts.back().find("150") != std::string::npos);
     tool->onText(host, "-1");
@@ -223,14 +223,14 @@ TEST_CASE("Dimensions set the shape of a drawing without a block", "[tools][cons
     CHECK(lineIn(host, base).length() == Approx(300));
     CHECK(lineIn(host, side).length() == Approx(100));
 
-    tool = begun(host, microcad::tools::makeMeasureValueTool("H"));
+    tool = begun(host, pongocad::tools::makeMeasureValueTool("H"));
     tool->finish(host); // stays as it is
     CHECK(host.doc.ties().parameters[1].formula == "W / 3");
-    tool = begun(host, microcad::tools::makeMeasureValueTool("H"));
+    tool = begun(host, pongocad::tools::makeMeasureValueTool("H"));
     CHECK(tool->onNumber(host, 20, {})); // a number in place of the formula
     CHECK(host.doc.ties().parameters[1].formula.empty());
     CHECK(lineIn(host, side).length() == Approx(20));
-    CHECK(begun(host, microcad::tools::makeMeasureValueTool("X"))->isFinished());
+    CHECK(begun(host, pongocad::tools::makeMeasureValueTool("X"))->isFinished());
 }
 
 TEST_CASE("AUTOCONSTRAIN finds and DELCONSTRAINT removes", "[tools][constraints]") {
@@ -255,11 +255,11 @@ TEST_CASE("DIMCONSTRAINT takes a formula instead of a value", "[tools][constrain
     host.doc.setBlockBehavior(model::BlockBehavior{});
     add(host, geo::LineSegment{{0, 0}, {100, 0}});
     const auto hole = add(host, geo::Circle{{300, 300}, 12});
-    auto tool = begun(host, microcad::tools::makeMeasureTool(Measure::Distance));
+    auto tool = begun(host, pongocad::tools::makeMeasureTool(Measure::Distance));
     tool->onPoint(host, {60, 0});
     tool->onText(host, "");
     tool->onText(host, "Width");
-    tool = begun(host, microcad::tools::makeMeasureTool(Measure::Radius));
+    tool = begun(host, pongocad::tools::makeMeasureTool(Measure::Radius));
     tool->onPoint(host, {312, 300});
     tool->onText(host, " Width/4 ");
     tool->onText(host, "R");
@@ -290,7 +290,7 @@ TEST_CASE("Properties leave out dimensions that never change", "[tools][constrai
     const auto block = model::makeBlock("Ring", {}, {ring, pin, axle}, traits);
     REQUIRE(block->traits.behavior.parameters.size() == 3);
     const auto id = add(host, model::Insert{block, {}, 1, 1, {}});
-    const auto sheet = microcad::tools::describeSelection(host.doc, std::vector{id});
+    const auto sheet = pongocad::tools::describeSelection(host.doc, std::vector{id});
     const auto shown = [&](std::string_view name) { return std::ranges::any_of(sheet.rows, [&](const auto& row) { return row.label == name; }); };
     CHECK(shown("R"));
     CHECK(shown("Half"));

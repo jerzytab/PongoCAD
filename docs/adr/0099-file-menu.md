@@ -17,9 +17,9 @@ third of all entries, most of which would never come.
   in the page setup, and layouts go to DXF as they are.
 - The recovery entries went too: after a crash the program itself offers the automatic copies.
 - `ETRANSMIT` makes a .zip of the drawing as it is in memory, with attached drawings and images, also those of the
-  attached drawings. All lie in one folder; a second file of the same name gets a number. The `.mcad` files in it point
+  attached drawings. All lie in one folder; a second file of the same name gets a number. The `.pongo` files in it point
   at the others by bare names, so nothing tells where they were on the disk of the sender.
-- A bare name in a `.mcad` file means a file in the folder of the drawing.
+- A bare name in a `.pongo` file means a file in the folder of the drawing.
 - We write the .zip ourselves: Qt has the compression, and the rest is a few headers.
 - `AUDIT` looks for objects without any size, empty texts and exact doubles, and names missing files. It deletes only
   after a question, in one step for undo.

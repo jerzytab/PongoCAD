@@ -1,7 +1,7 @@
 // SOLID and TRACE from DXF: filled areas.
 
-#include <microcad/core/geometry/Hatch.hpp>
-#include <microcad/io/dxf/DxfFactory.hpp>
+#include <pongocad/core/geometry/Hatch.hpp>
+#include <pongocad/io/dxf/DxfFactory.hpp>
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -10,8 +10,8 @@
 #include <fstream>
 #include <string>
 
-namespace dxf = microcad::io::dxf;
-namespace geo = microcad::core::geometry;
+namespace dxf = pongocad::io::dxf;
+namespace geo = pongocad::core::geometry;
 using Catch::Approx;
 
 namespace {
@@ -27,7 +27,7 @@ TEST_CASE("Solids and traces of a DXF are filled areas", "[dxf][solid]") {
         "10\n0\n20\n0\n11\n10\n21\n0\n12\n0\n22\n10\n13\n10\n23\n10\n";
     const std::string triangle = "10\n20\n20\n0\n11\n30\n21\n0\n12\n20\n22\n10\n13\n20\n23\n10\n";
     const std::string crossed = "10\n0\n20\n0\n11\n10\n21\n0\n12\n10\n22\n10\n13\n0\n23\n10\n";
-    const auto path = std::filesystem::temp_directory_path() / "microcad_solids.dxf";
+    const auto path = std::filesystem::temp_directory_path() / "pongocad_solids.dxf";
     {
         std::ofstream file{path, std::ios::binary};
         file << "0\nSECTION\n2\nENTITIES\n" << solid("SOLID", square, "62\n1\n") << solid("TRACE", square)

@@ -1,11 +1,11 @@
 #pragma once
 
-#include <microcad/assistant/Conversation.hpp>
+#include <pongocad/assistant/Conversation.hpp>
 
 #include <QJsonDocument>
 #include <QUuid>
 
-namespace microcad::assistant {
+namespace pongocad::assistant {
 
 inline const QString kMadeId = QStringLiteral("made_");
 
@@ -18,4 +18,4 @@ inline const QString kMadeId = QStringLiteral("made_");
     return QString::fromUtf8(QJsonDocument{json}.toJson(QJsonDocument::Compact));
 }
 
-} // namespace microcad::assistant
+} // namespace pongocad::assistant

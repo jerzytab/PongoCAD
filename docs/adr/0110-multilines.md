@@ -21,7 +21,7 @@ Modify menu ([ADR 0108](0108-modify-menu.md)), and multilines of DXF files were 
   the others are cut. Closed multilines cannot end, so tees and corners refuse them.
 - As in AutoCAD, gaps do not go through the fill, and what joins the outermost lines has the color of each on its half.
 - The pictures in the window of `MLEDIT` are drawn by the functions that do the work.
-- .mcad: schema 59, written only for drawings that have multilines or changed their styles.
+- .pongo: schema 59, written only for drawings that have multilines or changed their styles.
 - DXF: `MLINE` and `MLINESTYLE` go through libdxfrw as marked texts, like wipeouts. Lines of a style are written from the
   greatest offset, as AutoCAD keeps them.
 

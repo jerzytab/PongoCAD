@@ -31,8 +31,8 @@ int main(int argc, char* argv[]) {
 #endif
     QApplication app{argc, argv};
     // Own settings and app-data folder: tests never touch the real recent files.
-    QApplication::setOrganizationName(QStringLiteral("MicroCAD-tests"));
-    QApplication::setApplicationName(QStringLiteral("microcad_ui_tests"));
+    QApplication::setOrganizationName(QStringLiteral("PongoCAD-tests"));
+    QApplication::setApplicationName(QStringLiteral("pongocad_ui_tests"));
     // Of this run alone: what one test sets must not change another.
     const QTemporaryDir settings;
     QSettings::setDefaultFormat(QSettings::IniFormat);

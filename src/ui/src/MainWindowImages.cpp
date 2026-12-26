@@ -1,16 +1,16 @@
 // MainWindow: pictures under the drawing (IMAGEATTACH, FITIMAGE, IMAGECLIP).
 
-#include <microcad/ui/MainWindow.hpp>
+#include <pongocad/ui/MainWindow.hpp>
 
 #include "MainWindowShared.hpp"
 #include "Translated.hpp"
 
-#include <microcad/core/commands/Images.hpp>
-#include <microcad/ui/AttachImageDialog.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/ImageStore.hpp>
-#include <microcad/ui/ReferencesDialog.hpp>
-#include <microcad/ui/WorldFile.hpp>
+#include <pongocad/core/commands/Images.hpp>
+#include <pongocad/ui/AttachImageDialog.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/ImageStore.hpp>
+#include <pongocad/ui/ReferencesDialog.hpp>
+#include <pongocad/ui/WorldFile.hpp>
 
 #include <QDir>
 #include <QFileDialog>
@@ -20,7 +20,7 @@
 #include <cmath>
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -97,4 +97,4 @@ void MainWindow::attachImage(const core::model::RasterImage& image, bool locked)
                       .arg(name, locked ? tl(" To move it, unlock the layer “Podkład”.") : QString{}));
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

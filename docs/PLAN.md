@@ -1,4 +1,4 @@
-# Project plan: MicroCAD
+# Project plan: PongoCAD
 
 A desktop 2D CAD editor in C++23 and Qt 6 with DXF support.
 Specification, architecture and roadmap (version 1.0 of the plan).
@@ -12,7 +12,7 @@ Specification, architecture and roadmap (version 1.0 of the plan).
 | DXF | libdxfrw (through an adapter) |
 | License | GPL-3.0-or-later |
 | Character | Personal project (learning and portfolio) |
-| Name | MicroCAD |
+| Name | PongoCAD |
 
 ## 1. Goal and principles
 - **Goal**: a desktop program for 2D technical drawing, inspired by the way of working in AutoCAD: drawing and editing objects, layers, precise picking of points (snaps), a command line, and import and export of DXF.
@@ -43,7 +43,7 @@ Specification, architecture and roadmap (version 1.0 of the plan).
 - `core_index` — Spatial grid: hit test, window queries (`core_model`)
 - `core_snap` — Snap engine, Ortho (`core_model`, `core_index`)
 - `io_native` — Writing and reading JSON with a `schema_version` (`core_model`, Qt Core)
-- `io_package` — `.mcpack` packages of symbols and scripts, and the folder of installed ones (`io_native`, `core_commands`)
+- `io_package` — `.pongopack` packages of symbols and scripts, and the folder of installed ones (`io_native`, `core_commands`)
 - `io_dxf` — Adapter to `libdxfrw` (`core_model`, `libdxfrw`)
 - `tools` — Interactive tools as state machines (`core_*`)
 - `ui` — Canvas, panels, toolbars, command line, main window (`Qt Widgets`, `tools`)
@@ -122,7 +122,7 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - tables whose rows set lengths, angles, sides and looks, with descriptions ([ADR 0079](adr/0079-tables-of-blocks.md))
   - constraints and dimensions that shape the objects of a block ([ADR 0080](adr/0080-constraints-in-blocks.md)), with formulas and variables ([ADR 0081](adr/0081-formulas-of-blocks.md)), exchanged with AutoCAD through DXF ([ADR 0082](adr/0082-constraints-in-dxf.md))
   - the AI chat, stage 1: asking Claude beside the drawing ([ADR 0083](adr/0083-ai-chat.md)); with Gemini, OpenAI and Ollama to choose from ([ADR 0084](adr/0084-chat-providers.md)); stage 2: drawing what the user asks for, as a proposal to take or discard ([ADR 0085](adr/0085-drawing-from-the-chat.md)); stage 3: drawing from photos and sketches with dimensions ([ADR 0086](adr/0086-pictures-in-the-chat.md)); stage 4: the cost of answers and own instructions ([ADR 0087](adr/0087-cost-and-own-instructions-in-the-chat.md)); fewer tokens for the same drawing ([ADR 0088](adr/0088-fewer-tokens-in-the-chat.md))
-  - compressed `.mcad` files; older ones still open ([ADR 0089](adr/0089-compressed-drawings.md))
+  - compressed `.pongo` files; older ones still open ([ADR 0089](adr/0089-compressed-drawings.md))
   - the user coordinate system, stage 1 ([ADR 0090](adr/0090-user-coordinate-system.md))
   - fields: texts and cells of tables that update themselves ([ADR 0091](adr/0091-fields.md))
   - help about commands under F1 ([ADR 0092](adr/0092-help.md))
@@ -169,3 +169,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - arrangement of the window remembered between sessions ([ADR 0127](adr/0127-remembered-arrangement.md))
   - the installer and one file that makes a release ([ADR 0128](adr/0128-installer.md))
   - the package for Fedora ([ADR 0129](adr/0129-linux-package.md))
+  - the name PongoCAD instead of MicroCAD ([ADR 0130](adr/0130-pongocad.md))

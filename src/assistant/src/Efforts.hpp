@@ -1,12 +1,12 @@
 #pragma once
 
-#include <microcad/assistant/ChatProvider.hpp>
+#include <pongocad/assistant/ChatProvider.hpp>
 
 #include <initializer_list>
 #include <string_view>
 #include <vector>
 
-namespace microcad::assistant {
+namespace pongocad::assistant {
 
 /// Those of all services that are named, from the shortest.
 [[nodiscard]] inline std::vector<ChatEffort> effortsNamed(std::initializer_list<std::string_view> wanted) {
@@ -29,4 +29,4 @@ namespace microcad::assistant {
     return out;
 }
 
-} // namespace microcad::assistant
+} // namespace pongocad::assistant

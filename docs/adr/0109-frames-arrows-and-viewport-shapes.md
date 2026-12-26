@@ -23,7 +23,7 @@ After [ADR 0108](0108-modify-menu.md) the Object and Clip submenus still lacked 
 - A viewport has `clip`: corners measured from its centre. Its width and height are always those of the outline. `VPCLIP` is
   a kind of the tool of `XCLIP`; the outline is copied from the object, which stays as it is. Changing the frame never moves
   the model.
-- .mcad: schema 58, written only for drawings that use any of this.
+- .pongo: schema 58, written only for drawings that use any of this.
 - DXF:
   - `RASTERVARIABLES` and `$XCLIPFRAME`. In the version of the format we write, the latter is only yes or no, so "on the
     screen only" comes back as "printed too".
@@ -34,6 +34,6 @@ After [ADR 0108](0108-modify-menu.md) the Object and Clip submenus still lacked 
 ## Consequences
 
 - An image from a DXF file without the flag of transparency is opaque, as in AutoCAD. This includes files written by older
-  versions of MicroCAD.
+  versions of PongoCAD.
 - The outline of a viewport does not follow the object it was made of, and arcs become short straight lines.
 - Still missing in the Modify menu: multilines and places of annotative objects separate for each scale.

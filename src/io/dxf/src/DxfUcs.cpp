@@ -2,9 +2,9 @@
 
 #include "DxfRecords.hpp"
 
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/View.hpp>
-#include <microcad/io/dxf/DxfText.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/View.hpp>
+#include <pongocad/io/dxf/DxfText.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -13,7 +13,7 @@
 #include <span>
 #include <utility>
 
-namespace microcad::io::dxf {
+namespace pongocad::io::dxf {
 
 namespace {
 
@@ -323,4 +323,4 @@ std::optional<std::string> ActiveView::group(std::string_view code) const {
     return it != values_.end() ? std::optional{numberGroup(it->first, it->second)} : std::nullopt;
 }
 
-} // namespace microcad::io::dxf
+} // namespace pongocad::io::dxf

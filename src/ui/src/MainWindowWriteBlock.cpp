@@ -1,12 +1,12 @@
 // WBLOCK: a block or some of the objects as a drawing file of their own.
 
-#include <microcad/ui/MainWindow.hpp>
+#include <pongocad/ui/MainWindow.hpp>
 
-#include <microcad/core/commands/BlockCommands.hpp>
-#include <microcad/core/commands/Paste.hpp>
-#include <microcad/core/model/References.hpp>
-#include <microcad/ui/CanvasWidget.hpp>
-#include <microcad/ui/DocumentFile.hpp>
+#include <pongocad/core/commands/BlockCommands.hpp>
+#include <pongocad/core/commands/Paste.hpp>
+#include <pongocad/core/model/References.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/DocumentFile.hpp>
 
 #include "MainWindowShared.hpp"
 #include "Translated.hpp"
@@ -26,7 +26,7 @@
 #include <optional>
 #include <utility>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace commands = core::commands;
 namespace model = core::model;
@@ -144,18 +144,18 @@ void MainWindow::writeObjects(
 
     QString filter = nativeFilter();
     QString path = QFileDialog::getSaveFileName(
-        this, tl("Write to File"), QDir{startFolder()}.filePath((name.isEmpty() ? tl("New block") : name) + QStringLiteral(".mcad")),
+        this, tl("Write to File"), QDir{startFolder()}.filePath((name.isEmpty() ? tl("New block") : name) + QStringLiteral(".pongo")),
         nativeFilter() + QStringLiteral(";;") + dxfFilter(), &filter
     );
     if (path.isEmpty()) {
         return;
     }
     if (!formatForPath(toPath(path))) {
-        path += filter == dxfFilter() ? QStringLiteral(".dxf") : QStringLiteral(".mcad");
+        path += filter == dxfFilter() ? QStringLiteral(".dxf") : QStringLiteral(".pongo");
     }
     const QString shown = QDir::toNativeSeparators(path);
     if (findOpenDrawing(toPath(path)) >= 0) {
-        QMessageBox::warning(this, tl("Write to File"), tl("%1\n\nThis file is open in MicroCAD. Choose another name.").arg(shown));
+        QMessageBox::warning(this, tl("Write to File"), tl("%1\n\nThis file is open in PongoCAD. Choose another name.").arg(shown));
         return;
     }
     if (const auto saved = ui::saveDrawing(objects, toPath(path)); !saved) {
@@ -167,4 +167,4 @@ void MainWindow::writeObjects(
     appendHistory(tl("WBLOCK Objects written: %1. File: %2").arg(objects.entityCount()).arg(shown));
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

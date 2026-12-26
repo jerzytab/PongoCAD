@@ -1,12 +1,12 @@
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/snap/TouchingLine.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/snap/TouchingLine.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <cmath>
 
-namespace geo = microcad::core::geometry;
-namespace snap = microcad::core::snap;
+namespace geo = pongocad::core::geometry;
+namespace snap = pongocad::core::snap;
 using geo::Vec2;
 using enum snap::Touch::Kind;
 
@@ -85,7 +85,7 @@ TEST_CASE("Lines begin and end perpendicular", "[core][snap][touch]") {
 }
 
 TEST_CASE("The curve to touch is found on the drawn part of an arc", "[core][snap][touch]") {
-    microcad::core::model::Document document;
+    pongocad::core::model::Document document;
     const auto layer = document.activeLayerId();
     document.addEntity(geo::Arc{{0.0, 0.0}, 3.0, geo::Angle::fromDegrees(0.0), geo::Angle::fromDegrees(90.0)}, layer);
     document.addEntity(geo::LineSegment{{10.0, 0.0}, {10.0, 5.0}}, layer);

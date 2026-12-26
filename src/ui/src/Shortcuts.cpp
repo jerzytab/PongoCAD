@@ -1,4 +1,4 @@
-#include <microcad/ui/Shortcuts.hpp>
+#include <pongocad/ui/Shortcuts.hpp>
 
 #include "Translated.hpp"
 
@@ -8,7 +8,7 @@
 #include <algorithm>
 #include <array>
 
-namespace microcad::ui {
+namespace pongocad::ui {
 
 namespace {
 
@@ -36,7 +36,7 @@ struct Default {
     const char* keys; ///< "; " between combinations
 };
 
-/// As in AutoCAD, for what MicroCAD has.
+/// As in AutoCAD, for what PongoCAD has.
 constexpr std::array kDefaults{
     Default{"HELP", "F1"},
     Default{"mode.osnap", "F3; Ctrl+F"},
@@ -209,4 +209,4 @@ QString withKeys(const QString& title, const QString& keys) {
     return keys.isEmpty() ? title : QStringLiteral("%1 (%2)").arg(title, keys);
 }
 
-} // namespace microcad::ui
+} // namespace pongocad::ui

@@ -2,15 +2,15 @@
 
 #include "fake_host.hpp"
 
-#include <microcad/core/commands/Paste.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
-#include <microcad/core/model/Groups.hpp>
-#include <microcad/tools/ToolInput.hpp>
+#include <pongocad/core/commands/Paste.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/model/Groups.hpp>
+#include <pongocad/tools/ToolInput.hpp>
 
 #include <array>
 
-using namespace microcad::test;
-namespace commands = microcad::core::commands;
+using namespace pongocad::test;
+namespace commands = pongocad::core::commands;
 
 namespace {
 
@@ -155,17 +155,17 @@ TEST_CASE("A name and a description are given to a group while its objects are s
         host.selected.clear();
         const auto tool = started(ToolKind::Group, host);
         CHECK(tool->wantsMoreObjects());
-        CHECK(microcad::tools::applyTypedInput(*tool, host, "_N", {}));
+        CHECK(pongocad::tools::applyTypedInput(*tool, host, "_N", {}));
         CHECK(tool->wantsText());
         CHECK_FALSE(tool->wantsMoreObjects());
         tool->onText(host, name);
         if (tool->wantsText()) {
             return false;
         }
-        CHECK(microcad::tools::applyTypedInput(*tool, host, "_D", {}));
+        CHECK(pongocad::tools::applyTypedInput(*tool, host, "_D", {}));
         tool->onText(host, description);
         CHECK(tool->wantsMoreObjects());
-        CHECK_FALSE(microcad::tools::applyTypedInput(*tool, host, "X", {}));
+        CHECK_FALSE(pongocad::tools::applyTypedInput(*tool, host, "X", {}));
         host.selected = std::move(ids);
         tool->start(host);
         return tool->isFinished();

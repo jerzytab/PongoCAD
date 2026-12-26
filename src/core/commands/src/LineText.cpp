@@ -1,8 +1,8 @@
-#include <microcad/core/commands/LineText.hpp>
+#include <pongocad/core/commands/LineText.hpp>
 
-#include <microcad/core/commands/Signs.hpp>
-#include <microcad/core/geometry/Text.hpp>
-#include <microcad/core/geometry/Tolerance.hpp>
+#include <pongocad/core/commands/Signs.hpp>
+#include <pongocad/core/geometry/Text.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -10,7 +10,7 @@
 #include <utility>
 #include <variant>
 
-namespace microcad::core::commands {
+namespace pongocad::core::commands {
 
 namespace {
 
@@ -190,4 +190,4 @@ model::Document signWithText(const model::Document& sign, const std::string& tex
     return out;
 }
 
-} // namespace microcad::core::commands
+} // namespace pongocad::core::commands
