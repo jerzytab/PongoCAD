@@ -719,3 +719,29 @@ TEST_CASE("Native format keeps the width of polylines", "[io][native][width]") {
     REQUIRE(loaded.has_value());
     requireSameDrawing(doc, *loaded, true, kExact);
 }
+
+TEST_CASE("A dimension of points that have met opens again", "[constraints][native]") {
+    namespace model = pongocad::core::model;
+    model::Document doc;
+    const auto one = doc.addEntity(pongocad::core::geometry::LineSegment{{0, 0}, {10, 0}});
+    const auto other = doc.addEntity(pongocad::core::geometry::LineSegment{{10, 0}, {10, 5}});
+    model::BlockParameter width;
+    width.name = "W";
+    width.measure = model::BlockMeasure{model::MeasureKind::Distance, {{one, 0, model::ConstraintSpot::End}, {other, 0, model::ConstraintSpot::Start}}};
+    model::BlockBehavior ties;
+    ties.parameters = {width};
+    doc.setTies(ties);
+    REQUIRE(doc.ties().parameters.size() == 1);
+    const auto loaded = native::deserialize(native::serialize(doc));
+    REQUIRE(loaded);
+    CHECK(loaded->ties().parameters.size() == 1);
+}
+
+TEST_CASE("Identifiers that do not fit a number are refused", "[io][native]") {
+    pongocad::core::model::Document document;
+    document.addEntity(pongocad::core::geometry::LineSegment{{0, 0}, {10, 0}});
+    const auto text = native::serialize(document);
+    const auto place = text.find("\"id\": 1");
+    REQUIRE(place != std::string::npos);
+    CHECK_FALSE(native::deserialize(std::string{text}.replace(place, 7, "\"id\": 1e39")));
+}

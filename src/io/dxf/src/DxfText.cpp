@@ -1,5 +1,7 @@
 #include <pongocad/io/dxf/DxfText.hpp>
 
+#include "WholeNumber.hpp"
+
 #include <pongocad/core/geometry/Tolerance.hpp>
 #include <pongocad/io/dxf/AciColors.hpp>
 
@@ -306,7 +308,7 @@ void applyCode(char code, std::string_view value, double textHeight, geo::TextFo
     switch (code) {
         case 'C':
             if (valid && number >= 1.0 && number <= 255.0) {
-                const auto rgb = aciToRgb(static_cast<int>(number));
+                const auto rgb = aciToRgb(wholeOf<int>(number));
                 format.color = geo::Rgb{rgb.r, rgb.g, rgb.b};
             } else {
                 format.color.reset(); // by layer or by block: like the object
@@ -314,7 +316,7 @@ void applyCode(char code, std::string_view value, double textHeight, geo::TextFo
             break;
         case 'c':
             if (valid && number >= 0.0) {
-                const auto bgr = static_cast<std::uint32_t>(number);
+                const auto bgr = wholeOf<std::uint32_t>(number);
                 const auto part = [&](unsigned shift) { return static_cast<std::uint8_t>(bgr >> shift & 0xffu); };
                 format.color = geo::Rgb{part(0), part(8), part(16)};
             }

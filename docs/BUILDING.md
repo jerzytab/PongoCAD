@@ -100,6 +100,18 @@ sudo pacman -U ./pongocad-0.1.0-1-x86_64.pkg.tar.zst
 sudo pacman -R pongocad
 ```
 
+## Looking for crashes with damaged files
+
+On Linux with Clang, for example 60 seconds for each of the three programs:
+
+```
+cmake --preset fuzz
+cmake --build --preset fuzz
+sh tests/fuzz/run.sh build/fuzz/tests/fuzz 60
+```
+
+A file that breaks the program is left in the folder `found`. To see it again: `build/fuzz/tests/fuzz/pongocad_fuzz_dxf found/<file>`.
+
 ## Where things are
 
 The computational core and the document model (`src/core/*`) do not depend on Qt and are covered by

@@ -1,0 +1,703 @@
+{
+    "active": {
+        "color": "bylayer"
+    },
+    "active_dimension_style": "ISO-25",
+    "active_layer": 1,
+    "active_table_style": "Standard",
+    "active_text_style": "Standard",
+    "blocks": [
+        {
+            "base": [
+                0,
+                0
+            ],
+            "choices": [
+                {
+                    "name": "Size",
+                    "parameters": [
+                        "Width",
+                        "Height"
+                    ],
+                    "position": [
+                        50,
+                        -20
+                    ],
+                    "rows": [
+                        {
+                            "name": "Small",
+                            "values": [
+                                80,
+                                50
+                            ]
+                        },
+                        {
+                            "name": "Large",
+                            "values": [
+                                160,
+                                90
+                            ]
+                        }
+                    ]
+                }
+            ],
+            "description": "",
+            "entities": [
+                {
+                    "closed": true,
+                    "color": "bylayer",
+                    "id": 1,
+                    "layer": 1,
+                    "type": "polyline",
+                    "vertices": [
+                        {
+                            "bulge": 0,
+                            "position": [
+                                0,
+                                0
+                            ]
+                        },
+                        {
+                            "bulge": 0,
+                            "position": [
+                                100,
+                                0
+                            ]
+                        },
+                        {
+                            "bulge": 0,
+                            "position": [
+                                100,
+                                50
+                            ]
+                        },
+                        {
+                            "bulge": 0,
+                            "position": [
+                                0,
+                                50
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "closed": true,
+                    "color": "bylayer",
+                    "id": 2,
+                    "layer": 1,
+                    "type": "polyline",
+                    "vertices": [
+                        {
+                            "bulge": 0,
+                            "position": [
+                                200,
+                                0
+                            ]
+                        },
+                        {
+                            "bulge": 0,
+                            "position": [
+                                220,
+                                0
+                            ]
+                        },
+                        {
+                            "bulge": 0,
+                            "position": [
+                                220,
+                                20
+                            ]
+                        },
+                        {
+                            "bulge": 0,
+                            "position": [
+                                200,
+                                20
+                            ]
+                        }
+                    ]
+                }
+            ],
+            "explodable": true,
+            "lengths": [
+                {
+                    "both_ways": false,
+                    "end": [
+                        100,
+                        0
+                    ],
+                    "joined": true,
+                    "least": 0,
+                    "most": 0,
+                    "name": "Width",
+                    "sizes": [
+                        80,
+                        160
+                    ],
+                    "start": [
+                        0,
+                        0
+                    ],
+                    "step": 0,
+                    "stretches": [
+                        {
+                            "at_start": false,
+                            "factor": 1,
+                            "max": [
+                                110,
+                                60
+                            ],
+                            "min": [
+                                90,
+                                -10
+                            ]
+                        },
+                        {
+                            "at_start": false,
+                            "factor": 0.5,
+                            "max": [
+                                110,
+                                60
+                            ],
+                            "min": [
+                                -10,
+                                40
+                            ]
+                        },
+                        {
+                            "at_start": false,
+                            "factor": 1,
+                            "kind": "array",
+                            "max": [
+                                220,
+                                20
+                            ],
+                            "min": [
+                                200,
+                                0
+                            ],
+                            "spacing": 30
+                        }
+                    ]
+                },
+                {
+                    "both_ways": false,
+                    "end": [
+                        0,
+                        50
+                    ],
+                    "least": 20,
+                    "most": 0,
+                    "name": "Height",
+                    "sizes": [
+                    ],
+                    "start": [
+                        0,
+                        0
+                    ],
+                    "step": 10,
+                    "stretches": [
+                        {
+                            "at_start": false,
+                            "factor": 0.5,
+                            "max": [
+                                110,
+                                60
+                            ],
+                            "min": [
+                                -10,
+                                40
+                            ]
+                        },
+                        {
+                            "at_start": false,
+                            "factor": 1,
+                            "kind": "array",
+                            "max": [
+                                220,
+                                20
+                            ],
+                            "min": [
+                                200,
+                                0
+                            ],
+                            "spacing": 25
+                        },
+                        {
+                            "at_start": false,
+                            "factor": 1,
+                            "max": [
+                                110,
+                                60
+                            ],
+                            "min": [
+                                -10,
+                                40
+                            ]
+                        }
+                    ]
+                }
+            ],
+            "name": "Table",
+            "uniform_scale": false,
+            "unit": 0
+        },
+        {
+            "base": [
+                0,
+                0
+            ],
+            "description": "",
+            "entities": [
+                {
+                    "color": "bylayer",
+                    "end": [
+                        0,
+                        100
+                    ],
+                    "id": 1,
+                    "layer": 1,
+                    "start": [
+                        0,
+                        10
+                    ],
+                    "type": "line"
+                },
+                {
+                    "center": [
+                        0,
+                        115
+                    ],
+                    "color": "bylayer",
+                    "id": 2,
+                    "layer": 1,
+                    "radius": 2,
+                    "type": "circle"
+                },
+                {
+                    "center": [
+                        20,
+                        0
+                    ],
+                    "color": "bylayer",
+                    "id": 3,
+                    "layer": 1,
+                    "radius": 2,
+                    "type": "circle"
+                }
+            ],
+            "explodable": true,
+            "lengths": [
+                {
+                    "both_ways": false,
+                    "end": [
+                        0,
+                        100
+                    ],
+                    "joined": true,
+                    "least": 0,
+                    "most": 0,
+                    "name": "Length",
+                    "sizes": [
+                    ],
+                    "start": [
+                        0,
+                        0
+                    ],
+                    "step": 0,
+                    "stretches": [
+                        {
+                            "at_start": false,
+                            "factor": 1,
+                            "max": [
+                                5,
+                                105
+                            ],
+                            "min": [
+                                -5,
+                                95
+                            ]
+                        },
+                        {
+                            "at_start": false,
+                            "factor": 1,
+                            "kind": "move",
+                            "max": [
+                                5,
+                                120
+                            ],
+                            "min": [
+                                -5,
+                                110
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "both_ways": false,
+                    "end": [
+                        0,
+                        100
+                    ],
+                    "kind": "turn",
+                    "least": -1,
+                    "most": 1.5,
+                    "name": "Angle",
+                    "sizes": [
+                    ],
+                    "start": [
+                        0,
+                        0
+                    ],
+                    "step": 0,
+                    "stretches": [
+                        {
+                            "at_start": false,
+                            "factor": 1,
+                            "kind": "move",
+                            "max": [
+                                25,
+                                5
+                            ],
+                            "min": [
+                                15,
+                                -5
+                            ]
+                        }
+                    ]
+                }
+            ],
+            "name": "Leader",
+            "uniform_scale": false,
+            "unit": 0
+        }
+    ],
+    "dimension_styles": [
+        {
+            "angle_decimals": 0,
+            "arrow": "closed_filled",
+            "arrow_size": 2.5,
+            "baseline_spacing": 3.75,
+            "decimal_separator": ",",
+            "decimals": 2,
+            "extension_beyond": 1.25,
+            "extension_offset": 0.625,
+            "length_factor": 1,
+            "name": "ISO-25",
+            "scale": 1,
+            "text_gap": 0.625,
+            "text_height": 2.5,
+            "text_style": "Standard",
+            "trim_zeros": true
+        }
+    ],
+    "entities": [
+        {
+            "block": "Table",
+            "color": "bylayer",
+            "id": 1,
+            "layer": 1,
+            "position": [
+                0,
+                0
+            ],
+            "rotation_rad": 0,
+            "scale_x": 1,
+            "scale_y": 1,
+            "type": "insert"
+        },
+        {
+            "block": "Table",
+            "color": "bylayer",
+            "id": 2,
+            "layer": 1,
+            "lengths": [
+                {
+                    "length": 160,
+                    "name": "Width"
+                },
+                {
+                    "length": 90,
+                    "name": "Height"
+                }
+            ],
+            "position": [
+                500,
+                0
+            ],
+            "rotation_rad": 0,
+            "scale_x": 1,
+            "scale_y": 1,
+            "type": "insert"
+        },
+        {
+            "block": "Table",
+            "color": "bylayer",
+            "id": 3,
+            "layer": 1,
+            "lengths": [
+                {
+                    "length": 80,
+                    "name": "Width"
+                },
+                {
+                    "length": 50,
+                    "name": "Height"
+                }
+            ],
+            "position": [
+                1000,
+                0
+            ],
+            "rotation_rad": 0,
+            "scale_x": 1,
+            "scale_y": 1,
+            "type": "insert"
+        },
+        {
+            "block": "Leader",
+            "color": "bylayer",
+            "id": 4,
+            "layer": 1,
+            "position": [
+                0,
+                500
+            ],
+            "rotation_rad": 0,
+            "scale_x": 1,
+            "scale_y": 1,
+            "type": "insert"
+        },
+        {
+            "block": "Leader",
+            "color": "bylayer",
+            "id": 5,
+            "layer": 1,
+            "lengths": [
+                {
+                    "length": 150,
+                    "name": "Length"
+                },
+                {
+                    "length": -0.5,
+                    "name": "Angle"
+                }
+            ],
+            "position": [
+                500,
+                500
+            ],
+            "rotation_rad": 0,
+            "scale_x": 1,
+            "scale_y": 1,
+            "type": "insert"
+        },
+        {
+            "block": "Leader",
+            "color": "bylayer",
+            "id": 6,
+            "layer": 1,
+            "lengths": [
+                {
+                    "length": 100,
+                    "name": "Length"
+                },
+                {
+                    "length": 1.25,
+                    "name": "Angle"
+                }
+            ],
+            "position": [
+                1000,
+                500
+            ],
+            "rotation_rad": 0,
+            "scale_x": 1,
+            "scale_y": 1,
+            "type": "insert"
+        }
+    ],
+    "format": "pongocad-drawing",
+    "layers": [
+        {
+            "color": {
+                "b": 242,
+                "g": 235,
+                "r": 230
+            },
+            "frozen": false,
+            "id": 1,
+            "linetype": "Continuous",
+            "lineweight": "default",
+            "locked": false,
+            "name": "0",
+            "visible": true
+        },
+        {
+            "color": {
+                "b": 255,
+                "g": 210,
+                "r": 0
+            },
+            "frozen": false,
+            "id": 2,
+            "linetype": "Continuous",
+            "lineweight": "default",
+            "locked": false,
+            "name": "Wymiary",
+            "visible": true
+        },
+        {
+            "color": {
+                "b": 75,
+                "g": 75,
+                "r": 255
+            },
+            "frozen": false,
+            "id": 3,
+            "linetype": "CENTER",
+            "lineweight": "default",
+            "locked": false,
+            "name": "Osie",
+            "visible": true
+        },
+        {
+            "color": {
+                "b": 50,
+                "g": 210,
+                "r": 255
+            },
+            "frozen": false,
+            "id": 4,
+            "linetype": "HIDDEN",
+            "lineweight": "default",
+            "locked": false,
+            "name": "Ukryte",
+            "visible": true
+        },
+        {
+            "color": {
+                "b": 100,
+                "g": 220,
+                "r": 70
+            },
+            "frozen": false,
+            "id": 5,
+            "linetype": "Continuous",
+            "lineweight": "default",
+            "locked": false,
+            "name": "Kreskowanie",
+            "visible": true
+        }
+    ],
+    "layouts": [
+    ],
+    "linetype_scale": 1,
+    "linetypes": [
+        {
+            "description": "Ciągła",
+            "name": "Continuous",
+            "pattern": [
+            ]
+        },
+        {
+            "description": "Kreskowa __ __ __ __",
+            "name": "HIDDEN",
+            "pattern": [
+                6.35,
+                -3.175
+            ]
+        },
+        {
+            "description": "Kreskowa (.5x) _ _ _ _ _",
+            "name": "HIDDEN2",
+            "pattern": [
+                3.175,
+                -1.5875
+            ]
+        },
+        {
+            "description": "Długa kreska ____ ____",
+            "name": "DASHED",
+            "pattern": [
+                12.7,
+                -6.35
+            ]
+        },
+        {
+            "description": "Osiowa ____ _ ____ _",
+            "name": "CENTER",
+            "pattern": [
+                31.75,
+                -6.35,
+                6.35,
+                -6.35
+            ]
+        },
+        {
+            "description": "Osiowa (.5x) ___ _ ___ _",
+            "name": "CENTER2",
+            "pattern": [
+                19.05,
+                -3.175,
+                3.175,
+                -3.175
+            ]
+        },
+        {
+            "description": "Dwupunktowa ____ _ _ ____",
+            "name": "PHANTOM",
+            "pattern": [
+                31.75,
+                -6.35,
+                6.35,
+                -6.35,
+                6.35,
+                -6.35
+            ]
+        },
+        {
+            "description": "Kreska-kropka __ . __ .",
+            "name": "DASHDOT",
+            "pattern": [
+                12.7,
+                -6.35,
+                0,
+                -6.35
+            ]
+        },
+        {
+            "description": "Kropkowa . . . . . .",
+            "name": "DOT",
+            "pattern": [
+                0,
+                -6.35
+            ]
+        }
+    ],
+    "name": "Rysunek1",
+    "schema_version": 41,
+    "table_styles": [
+        {
+            "align_h": "left",
+            "borders": "all",
+            "data_height": 2.5,
+            "decimal_separator": ",",
+            "decimals": 2,
+            "header_height": 2.5,
+            "margin": 1,
+            "name": "Standard",
+            "text_style": "Standard",
+            "title_height": 3.5
+        }
+    ],
+    "text_styles": [
+        {
+            "fixed_height": 0,
+            "font": "Arial",
+            "name": "Standard",
+            "oblique_rad": 0,
+            "width_factor": 1
+        }
+    ]
+}

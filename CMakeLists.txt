@@ -16,6 +16,13 @@ option(PONGOCAD_BUILD_TESTS "Build unit and integration tests" ON)
 option(PONGOCAD_BUILD_APP "Build GUI application (requires Qt 6)" ON)
 option(PONGOCAD_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" ON)
 option(PONGOCAD_ENABLE_SANITIZERS "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
+option(PONGOCAD_BUILD_FUZZERS "Build the programs that look for crashes in the readers of files (needs Clang)" OFF)
+
+if(PONGOCAD_BUILD_FUZZERS)
+    # For everything, also libdxfrw: it reads the file first.
+    add_compile_options(-fsanitize=fuzzer-no-link,address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer)
+    add_link_options(-fsanitize=address,undefined)
+endif()
 
 # Common compiler warnings target
 add_library(pongocad_warnings INTERFACE)
@@ -101,4 +108,7 @@ if(PONGOCAD_BUILD_TESTS)
     include(Catch)
 
     add_subdirectory(tests)
+endif()
+if(PONGOCAD_BUILD_FUZZERS)
+    add_subdirectory(tests/fuzz)
 endif()

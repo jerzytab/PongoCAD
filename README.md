@@ -16,6 +16,7 @@
 [![License: GPL v3 or later](https://img.shields.io/badge/license-GPL--3.0--or--later-green.svg)](LICENSE)
 [![CI](https://github.com/jerzytab/PongoCAD/actions/workflows/ci.yml/badge.svg)](https://github.com/jerzytab/PongoCAD/actions/workflows/ci.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/jerzytab/PongoCAD/badge)](https://scorecard.dev/viewer/?uri=github.com/jerzytab/PongoCAD)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18817/badge)](https://www.bestpractices.dev/projects/18817)
 
 ![A flat drawn in PongoCAD: walls, doors, dimensions and a table of rooms](docs/images/pongocad.png)
 

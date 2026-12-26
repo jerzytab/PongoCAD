@@ -1,6 +1,7 @@
 #include "DxfMultileaders.hpp"
 
 #include "DxfRecords.hpp"
+#include "WholeNumber.hpp"
 
 #include <cmath>
 #include <cstdlib>
@@ -88,7 +89,7 @@ private:
         } else if (g.code == "340") {
             out_.style = named(names_.objects, g.value);
         } else if (g.code == "170") {
-            type_ = static_cast<int>(number(g));
+            type_ = wholeOf<int>(number(g));
         } else if (g.code == "291") {
             landings_ = number(g) != 0.0;
         } else if (g.code == "330") {
@@ -140,7 +141,7 @@ private:
         } else if (g.code == "43") {
             out_.textWidth = number(g);
         } else if (g.code == "171") {
-            out_.textColumn = static_cast<int>(number(g));
+            out_.textColumn = wholeOf<int>(number(g));
         }
     }
 

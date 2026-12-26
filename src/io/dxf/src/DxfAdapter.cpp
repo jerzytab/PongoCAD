@@ -21,6 +21,7 @@
 #include "DxfRegions.hpp"
 #include "DxfTables.hpp"
 #include "DxfUcs.hpp"
+#include "WholeNumber.hpp"
 
 #include <pongocad/io/dxf/AciColors.hpp>
 #include <pongocad/io/dxf/DxfFactory.hpp>
@@ -55,6 +56,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <bit>
 #include <charconv>
 #include <chrono>
 #include <cstddef>
@@ -73,6 +75,7 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <type_traits>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -97,6 +100,16 @@ std::filesystem::path scratchPath() {
     const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
     return std::filesystem::temp_directory_path()
         / ("pongocad-dxf-" + std::to_string(stamp) + "-" + std::to_string(counter++) + ".dxf");
+}
+
+/// libdxfrw puts any number from the file into its enums, and reading such an enum is undefined.
+template <typename Enum>
+std::underlying_type_t<Enum> numberIn(const Enum& value) noexcept {
+    return std::bit_cast<std::underlying_type_t<Enum>>(value);
+}
+
+bool inModelSpace(const DRW_Entity& e) noexcept {
+    return numberIn(e.space) == DRW::ModelSpace;
 }
 
 /// Deletes the scratch file however the function using it returns.
@@ -208,10 +221,10 @@ struct RawGradient {
         } else if (code == "463") {
             colors.emplace_back(); // 63 and 421 follow
         } else if (code == "63" && !colors.empty()) {
-            const auto rgb = aciToRgb(static_cast<int>(number));
+            const auto rgb = aciToRgb(wholeOf<int>(number));
             colors.back() = {rgb.r, rgb.g, rgb.b};
         } else if (code == "421" && !colors.empty()) {
-            const auto rgb = static_cast<std::uint32_t>(number);
+            const auto rgb = wholeOf<std::uint32_t>(number);
             colors.back() = {static_cast<std::uint8_t>(rgb >> 16U), static_cast<std::uint8_t>(rgb >> 8U),
                              static_cast<std::uint8_t>(rgb)};
         } else if (code == "470") {
@@ -693,15 +706,15 @@ public:
             text.setWidthFactor(data.widthscale);
         }
         text.setOblique(obliqueFrom(data.oblique));
-        switch (data.alignV) {
+        switch (numberIn(data.alignV)) {
             case DRW_Text::VBaseLine: text.alignV = geo::TextAlignV::Baseline; break;
             case DRW_Text::VBottom: text.alignV = geo::TextAlignV::Bottom; break;
             case DRW_Text::VMiddle: text.alignV = geo::TextAlignV::Middle; break;
             case DRW_Text::VTop: text.alignV = geo::TextAlignV::Top; break;
         }
         // Everything but plain left-baseline text is placed by its second point.
-        bool bySecondPoint = data.alignV != DRW_Text::VBaseLine;
-        switch (data.alignH) {
+        bool bySecondPoint = numberIn(data.alignV) != DRW_Text::VBaseLine;
+        switch (numberIn(data.alignH)) {
             case DRW_Text::HCenter: text.alignH = geo::TextAlignH::Center; bySecondPoint = true; break;
             case DRW_Text::HRight: text.alignH = geo::TextAlignH::Right; bySecondPoint = true; break;
             case DRW_Text::HMiddle:
@@ -1175,7 +1188,7 @@ public:
     void addViewport(const DRW_Viewport& data) override {
         const auto raw = viewportsSeen_ < raw_.viewports.size() ? raw_.viewports[viewportsSeen_] : RawViewport{};
         ++viewportsSeen_;
-        const bool onSheet = inBlock_ ? !sheet_.empty() : data.space != DRW::ModelSpace;
+        const bool onSheet = inBlock_ ? !sheet_.empty() : !inModelSpace(data);
         if (!onSheet || data.vpID == 1) {
             return; // number 1 is the sheet itself
         }
@@ -1646,7 +1659,7 @@ private:
         if (!collecting_) {
             if (!sheet_.empty()) {
                 pending.sheet = sheet_;
-            } else if (e.space != DRW::ModelSpace) {
+            } else if (!inModelSpace(e)) {
                 pending.sheet = kPaperSpace;
             }
             entities_.push_back(std::move(pending));
@@ -2600,7 +2613,7 @@ void readRaw(RawLayout& layout, std::string_view subclass, std::string_view code
         if (code == "1") {
             layout.name = plainFromText(value);
         } else if (code == "71") {
-            layout.order = static_cast<int>(numberOf(value));
+            layout.order = wholeOf<int>(numberOf(value));
         } else if (code == "330") {
             layout.block = value;
         }
@@ -2615,7 +2628,7 @@ void readRaw(RawLayout& layout, std::string_view subclass, std::string_view code
         } else if (code == "72") {
             layout.inches = numberOf(value) == 0.0;
         } else if (code == "73") {
-            layout.quarterTurns = std::clamp(static_cast<int>(numberOf(value)), 0, 3);
+            layout.quarterTurns = std::clamp(wholeOf<int>(numberOf(value)), 0, 3);
         } else if (code == "7") {
             layout.monochrome = value.contains("monochrome");
         }
@@ -2670,7 +2683,7 @@ RawFile rawFileOf(const std::string& dxf) {
             } else if (code == "2") {
                 file.blockRecords.back().name = value;
             } else if (code == "70") {
-                const model::DrawingUnits units{.insertUnit = static_cast<int>(numberOf(value))};
+                const model::DrawingUnits units{.insertUnit = wholeOf<int>(numberOf(value))};
                 file.blockRecords.back().traits.insertUnit = units.isValid() ? units.insertUnit : 0;
             } else if (code == "280") {
                 file.blockRecords.back().traits.explodable = value != "0";
@@ -2693,11 +2706,11 @@ RawFile rawFileOf(const std::string& dxf) {
             constexpr int kTransparent = 8;
             if (code == "5") {
                 image = handleOf(value);
-            } else if (code == "70" && subclass == "AcDbRasterImage" && (static_cast<int>(numberOf(value)) & kTransparent) == 0) {
+            } else if (code == "70" && subclass == "AcDbRasterImage" && (wholeOf<int>(numberOf(value)) & kTransparent) == 0) {
                 file.opaqueImages.insert(image);
             }
         } else if (record == "RASTERVARIABLES" && subclass == "AcDbRasterVariables") {
-            const int number = static_cast<int>(numberOf(value));
+            const int number = wholeOf<int>(numberOf(value));
             if (code == "70" && number >= 0 && number <= 2) { // 3: every image has its own
                 file.imageSettings.imageFrames = static_cast<model::FrameMode>(number);
             } else if (code == "71") {
@@ -2724,7 +2737,7 @@ RawFile rawFileOf(const std::string& dxf) {
         auto& splines = all.back().splines;
         all.back().gradient.read(code, value, number);
         if (code == "92") {
-            polyline = (static_cast<int>(number) & 2) != 0;
+            polyline = (wholeOf<int>(number) & 2) != 0;
             inSpline = false;
         } else if (code == "72" && !polyline && !inPattern) {
             inSpline = number == 4.0;
@@ -2736,7 +2749,7 @@ RawFile rawFileOf(const std::string& dxf) {
         } else if (inSpline) {
             auto& spline = splines.back();
             if (code == "94") {
-                spline.degree = static_cast<int>(number);
+                spline.degree = wholeOf<int>(number);
             } else if (code == "40") {
                 spline.knots.push_back(number);
             } else if (code == "10") {

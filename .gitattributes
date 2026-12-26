@@ -5,3 +5,4 @@
 # Read by Linux, which stumbles over the line ends of Windows.
 *.sh text eol=lf
 packaging/linux/* text eol=lf
+tests/fuzz/seeds/** -text

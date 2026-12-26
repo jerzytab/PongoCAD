@@ -49,7 +49,21 @@
       "description": "Debug build with AddressSanitizer and UndefinedBehaviorSanitizer",
       "inherits": "debug",
       "cacheVariables": {
+        "CMAKE_CXX_FLAGS_DEBUG": "-g1 -gz",
         "PONGOCAD_ENABLE_SANITIZERS": "ON",
+        "PONGOCAD_WARNINGS_AS_ERRORS": "OFF"
+      }
+    },
+    {
+      "name": "fuzz",
+      "displayName": "Fuzzing (Clang on Linux)",
+      "inherits": "base",
+      "generator": "Ninja",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "CMAKE_CXX_COMPILER": "clang++",
+        "PONGOCAD_BUILD_FUZZERS": "ON",
+        "PONGOCAD_BUILD_TESTS": "OFF",
         "PONGOCAD_WARNINGS_AS_ERRORS": "OFF"
       }
     },
@@ -73,6 +87,11 @@
     }
   ],
   "buildPresets": [
+    {
+      "name": "fuzz",
+      "configurePreset": "fuzz",
+      "targets": ["pongocad_fuzz_drawing", "pongocad_fuzz_dxf", "pongocad_fuzz_packages"]
+    },
     {
       "name": "debug",
       "configurePreset": "debug"

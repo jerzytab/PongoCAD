@@ -1,6 +1,7 @@
 #include "DxfMultilines.hpp"
 
 #include "DxfObjects.hpp"
+#include "WholeNumber.hpp"
 
 #include <pongocad/core/geometry/Tolerance.hpp>
 #include <pongocad/core/model/Names.hpp>
@@ -34,7 +35,7 @@ constexpr int kByLayer = 256;
 constexpr int kByBlock = 0;
 
 int integer(std::string_view text) {
-    return static_cast<int>(number(text));
+    return wholeOf<int>(number(text));
 }
 
 auto partBegin(const std::vector<Group>& record, std::string_view name) {

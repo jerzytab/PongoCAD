@@ -174,3 +174,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - the package for Arch Linux ([ADR 0132](adr/0132-arch-package.md))
   - the AppImage ([ADR 0133](adr/0133-appimage.md))
   - automatic checks on GitHub ([ADR 0134](adr/0134-checks-on-github.md))
+  - damaged files fed to the readers at random ([ADR 0135](adr/0135-fuzzing.md))

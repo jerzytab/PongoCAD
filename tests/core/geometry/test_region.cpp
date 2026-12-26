@@ -253,3 +253,8 @@ TEST_CASE("Offset regions agree with distances", "[geometry][region]") {
         }
     }
 }
+
+TEST_CASE("Outlines very far away are read without overflow", "[geometry][region]") {
+    const auto far = regionWithin(rectangle(1e80, 1e80, 3e80, 2e80));
+    CHECK(std::isfinite(far.area()));
+}

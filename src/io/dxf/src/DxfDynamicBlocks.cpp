@@ -2,6 +2,7 @@
 
 #include "DxfConstraints.hpp"
 #include "DxfObjects.hpp"
+#include "WholeNumber.hpp"
 
 #include <pongocad/core/geometry/Tolerance.hpp>
 #include <pongocad/core/model/BlockFormulas.hpp>
@@ -65,7 +66,7 @@ Shape shapeOf(const std::vector<Group>& record) {
         out.exact = true;
         for (const auto& g : record) {
             if (g.code == "91") {
-                out.vertices.push_back(static_cast<std::uint32_t>(number(g.value)));
+                out.vertices.push_back(wholeOf<std::uint32_t>(number(g.value)));
             }
         }
     } else if (isRecord(record, "ARC") && !out.points.empty()) {

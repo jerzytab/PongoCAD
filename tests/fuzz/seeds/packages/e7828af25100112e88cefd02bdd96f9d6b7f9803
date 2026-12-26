@@ -1,0 +1,36 @@
+{
+    "format": "pongocad-marketplace",
+    "packages": [
+        {
+            "author": "Ktoś",
+            "description": "Opis",
+            "id": "znaki",
+            "licence": "CC0-1.0",
+            "name": "Znaki",
+            "scripts": [
+            ],
+            "sha256": "30688a685923d2886b923d6e8337463636477047977621807fa3b4957cfda499",
+            "size": 7135,
+            "symbols": [
+                "SUWH hydrant"
+            ],
+            "version": "0.2.0"
+        },
+        {
+            "author": "Ktoś",
+            "description": "Opis",
+            "id": "inne",
+            "licence": "CC0-1.0",
+            "name": "Znaki",
+            "scripts": [
+            ],
+            "sha256": "30688a685923d2886b923d6e8337463636477047977621807fa3b4957cfda499",
+            "size": 0,
+            "symbols": [
+                "SUWH hydrant"
+            ],
+            "version": "0.2.0"
+        }
+    ],
+    "version": 1
+}

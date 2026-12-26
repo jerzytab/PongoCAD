@@ -1125,12 +1125,14 @@ Result<double> number(const QJsonObject& object, const char* key, const QString&
     return value->toDouble();
 }
 
+constexpr double kIdLimit = 18446744073709551616.0; // 2^64
+
 Result<std::uint64_t> id(const QJsonObject& object, const char* key, const QString& where) {
     auto value = number(object, key, where);
     if (!value) {
         return std::unexpected{value.error()};
     }
-    if (*value < 1.0 || *value != static_cast<double>(static_cast<std::uint64_t>(*value))) {
+    if (*value < 1.0 || *value >= kIdLimit || *value != std::floor(*value)) {
         return fail(said("%1: invalid identifier \"%2\"").arg(where, QLatin1String{key}));
     }
     return static_cast<std::uint64_t>(*value);
@@ -1574,7 +1576,7 @@ Result<geo::TextField> readField(const QJsonObject& object, const QString& where
         auto value = oneOf(object, "value", kObjectValues, where);
         if (!value) return std::unexpected{value.error()};
         field.value = static_cast<geo::TextObjectValue>(*value);
-        field.object = static_cast<std::uint64_t>(std::max(0.0, object.value(QLatin1String{"object"}).toDouble()));
+        field.object = static_cast<std::uint64_t>(std::max<qint64>(object.value(QLatin1String{"object"}).toInteger(), 0));
         field.factor = object.value(QLatin1String{"factor"}).toDouble(1.0);
         if (object.contains(QLatin1String{"decimals"})) {
             field.decimals = object.value(QLatin1String{"decimals"}).toInt();
@@ -2446,7 +2448,8 @@ Result<model::BlockBehavior> readBehavior(const QJsonObject& block, const QStrin
                 p.actions.back().base = *base;
             }
         }
-        const bool needsBoth = p.kind != model::BlockParameterKind::Place;
+        // The ends of a measured one follow its objects, which can meet.
+        const bool needsBoth = p.kind != model::BlockParameterKind::Place && !p.measure;
         if (p.name.empty() || (needsBoth && p.drawn() <= geo::kDefaultEps) || out.has(p.name)) {
             return fail(said("%1: invalid parameter of a block").arg(where));
         }

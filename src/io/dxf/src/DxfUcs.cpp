@@ -1,6 +1,7 @@
 #include "DxfUcs.hpp"
 
 #include "DxfRecords.hpp"
+#include "WholeNumber.hpp"
 
 #include <pongocad/core/geometry/Tolerance.hpp>
 #include <pongocad/core/model/View.hpp>
@@ -175,7 +176,7 @@ std::vector<model::NamedView> viewsIn(const std::string& dxf, const std::functio
             return;
         }
         const auto read = [&](std::string_view code) { return number(first(record, code)); };
-        const bool ofSheet = (static_cast<int>(read("70")) & 1) != 0;
+        const bool ofSheet = (wholeOf<int>(read("70")) & 1) != 0;
         const bool fromAbove = geo::isZero(read("11")) && geo::isZero(read("21"));
         const auto level = geo::Angle::fromDegrees(-read("50")).normalizedTwoPi();
         model::NamedView view{plainFromText(decoded(first(record, "2"))), {}, {{}, read("41"), read("40"), level}};

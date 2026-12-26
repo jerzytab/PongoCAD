@@ -105,8 +105,8 @@ std::vector<std::vector<double>> findCuts(const std::vector<Side>& sides) {
 class Nodes {
 public:
     std::size_t at(const Vec2& p) {
-        const auto cx = static_cast<std::int64_t>(std::floor(p.x / kCell));
-        const auto cy = static_cast<std::int64_t>(std::floor(p.y / kCell));
+        const auto cx = cellOf(p.x);
+        const auto cy = cellOf(p.y);
         for (std::int64_t x = cx - 1; x <= cx + 1; ++x) {
             for (std::int64_t y = cy - 1; y <= cy + 1; ++y) {
                 const auto [first, last] = cells_.equal_range(key(x, y));
@@ -125,6 +125,12 @@ public:
 
 private:
     static constexpr double kCell = 2.0 * kJoinDistance;
+
+    /// Points too far away for a number of a cell share one: they are still told apart by distance.
+    static std::int64_t cellOf(double coordinate) noexcept {
+        const double cell = std::floor(coordinate / kCell);
+        return std::abs(cell) < 4e18 ? static_cast<std::int64_t>(cell) : 0;
+    }
 
     static std::uint64_t key(std::int64_t x, std::int64_t y) noexcept {
         return static_cast<std::uint64_t>(x) * 0x9E3779B97F4A7C15ULL ^ static_cast<std::uint64_t>(y);

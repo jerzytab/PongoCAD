@@ -1,0 +1,17 @@
+﻿;; remark
+*DASHDOT,Dash dot __ . __, with a comma
+A,.5,-.25,0,-.25 ; and a remark
+
+*GAS,Gas ----GAS----
+A,12.7,-5.08,["GAS",STANDARD,S=2.54,U=0.0,X=-2.54,Y=-1.27],-6.35
+*FENCE,Fence
+a, 6, -2, [box,ltypeshp.shx,x=-2,s=2,r=90], -2, 10
+*TRACK,Track
+A,3,[T,other.shx,S=6],3
+*SEMI,Text with signs
+A,1,["a;b,c",STANDARD,S=1],-1
+*BAD,Broken
+A,1,x
+*EMPTY
+*dashdot,Again
+A,1,-1

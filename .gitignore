@@ -30,3 +30,6 @@ CTestTestfile.cmake
 # OS files
 .DS_Store
 Thumbs.db
+
+# Files that break the program, left by tests/fuzz/run.sh
+found/

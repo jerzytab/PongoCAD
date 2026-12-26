@@ -35,6 +35,9 @@ jobs:
         run: apt-get install -y --no-install-recommends $(cat packaging/linux/debian-packages.txt)
       - run: cmake --preset ${{ matrix.preset }}
       - run: cmake --build --preset ${{ matrix.preset }} --parallel 4
+      - name: Show the space on the disk
+        if: ${{ always() }}
+        run: df -h . && du -sh build
       # One after another: the tests share temporary files and settings.
       - run: ctest --preset ${{ matrix.preset }}
 
