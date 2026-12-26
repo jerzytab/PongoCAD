@@ -43,7 +43,7 @@ std::optional<HyperlinkTarget> hyperlinkTarget(const QString& address, const QSt
         }
         text = url.toLocalFile();
     }
-    text = QDir::fromNativeSeparators(text);
+    text.replace(QLatin1Char{'\\'}, QLatin1Char{'/'}); // also on Linux: drawings come from Windows
     if (!QDir::isAbsolutePath(text)) {
         if (folder.isEmpty()) {
             return std::nullopt;
@@ -51,8 +51,12 @@ std::optional<HyperlinkTarget> hyperlinkTarget(const QString& address, const QSt
         text = QDir{folder}.filePath(text);
     }
     // The path as it is given: a network one must not be looked at yet.
+    const bool network = text.startsWith(QLatin1String{"//"});
     text = QDir::cleanPath(text);
-    return HyperlinkTarget{kindOf(text), {}, text, text.startsWith(QLatin1String{"//"})};
+    if (network && !text.startsWith(QLatin1String{"//"})) {
+        text.prepend(QLatin1Char{'/'}); // Linux has no such paths and leaves one out
+    }
+    return HyperlinkTarget{kindOf(text), {}, text, network};
 }
 
 } // namespace microcad::ui

@@ -127,7 +127,8 @@ public:
 private:
     [[nodiscard]] std::map<std::string, patterns::Shape> read(QString file) const {
         // Only its name: a drawing pattern has no business elsewhere on the disk.
-        file = QFileInfo{QDir::fromNativeSeparators(file)}.fileName();
+        file.replace(QLatin1Char{'\\'}, QLatin1Char{'/'}); // also on Linux: drawings come from Windows
+        file = QFileInfo{file}.fileName();
         if (QFileInfo{file}.suffix().compare(QStringLiteral("shx"), Qt::CaseInsensitive) != 0) {
             file = QFileInfo{file}.completeBaseName() + QStringLiteral(".shx"); // the source, .shp, is not read
         }

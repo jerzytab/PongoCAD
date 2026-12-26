@@ -1,0 +1,9 @@
+gcc-c++
+cmake
+ninja-build
+git-core
+rpm-build
+qt6-qtbase-devel
+qt6-qtsvg-devel
+google-noto-sans-vf-fonts
+python3

@@ -1,3 +1,4 @@
+#include <microcad/ui/CadIcons.hpp>
 #include <microcad/ui/CommandLineDock.hpp>
 #include <microcad/ui/Theme.hpp>
 
@@ -145,27 +146,20 @@ CommandLineDock::CommandLineDock(QWidget* parent)
     connect(closeBtn, &QToolButton::clicked, this, &QWidget::close);
 
     auto* floatBtn = new QToolButton{leftStrip};
-    floatBtn->setText(QStringLiteral("❐"));
+    floatBtn->setIcon(CadIcons::icon(CadIconId::PanelUndock, 12)); // fonts of Linux may lack such signs
+    floatBtn->setIconSize({12, 12});
     floatBtn->setCursor(Qt::ArrowCursor);
     floatBtn->setToolTip(tl("Undock / dock the console (floating window)"));
     floatBtn->setFixedSize(16, 16);
-    floatBtn->setStyleSheet(Theme::css(QStringLiteral("color: #ced0d6; font-size: 10px; border: none;")));
+    floatBtn->setStyleSheet(Theme::css(QStringLiteral("border: none;")));
     connect(floatBtn, &QToolButton::clicked, this, [this]() {
         setFloating(!isFloating());
     });
-
-    auto* wrenchBtn = new QToolButton{leftStrip};
-    wrenchBtn->setText(QStringLiteral("🔧"));
-    wrenchBtn->setCursor(Qt::ArrowCursor);
-    wrenchBtn->setToolTip(tl("Command line options"));
-    wrenchBtn->setFixedSize(16, 16);
-    wrenchBtn->setStyleSheet(Theme::css(QStringLiteral("color: #ced0d6; font-size: 9px; border: none;")));
 
     stripLayout->addWidget(gripLabel);
     stripLayout->addWidget(closeBtn, 0, Qt::AlignHCenter);
     stripLayout->addWidget(floatBtn, 0, Qt::AlignHCenter);
     stripLayout->addStretch();
-    stripLayout->addWidget(wrenchBtn, 0, Qt::AlignHCenter);
 
     setTitleBarWidget(leftStrip);
 

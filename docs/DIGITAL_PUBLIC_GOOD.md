@@ -45,7 +45,7 @@ Optional parts: Python 3.11 or newer runs scripts and is open source. The AI cha
 are closed services, or Ollama, which is open source and can run open models on the user's computer. The chat is off by
 default, and no other function depends on it.
 
-**Today MicroCAD is used and tested on Windows only.** Linux is planned.
+**Today MicroCAD is used on Windows.** A package for Fedora is built and passes the tests, but nobody has worked with it yet.
 
 ## 5. Documentation
 
@@ -95,7 +95,7 @@ The AI chat can be wrong. What it draws is shown as a proposal, and the user dec
 ## What is still missing
 
 1. A ready version to download, so that people who do not build programs can use it.
-2. MicroCAD built and tested on Linux.
+2. MicroCAD used on Linux by people. The [package for Fedora](BUILDING.md#a-package-for-fedora) was tried only on a virtual screen.
 3. Tests that run by themselves after every change on the server.
 4. Real use to show for goals 4 and 11: a class, a surveying office or a community, with a public description.
 5. A check of accessibility: the keyboard, contrast and screen readers.

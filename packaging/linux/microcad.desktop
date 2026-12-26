@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=MicroCAD
+GenericName=2D CAD
+GenericName[pl]=CAD 2D
+Comment=Draw and edit 2D drawings
+Comment[pl]=Rysowanie i edycja rysunków 2D
+Exec=microcad %F
+Icon=microcad
+Terminal=false
+Categories=Graphics;VectorGraphics;Engineering;Qt;
+MimeType=application/x-microcad;image/vnd.dxf;
+Keywords=cad;dxf;drawing;drafting;
+StartupWMClass=microcad

@@ -59,6 +59,32 @@ cpack --preset package-source
 cpack --preset installer
 ```
 
+## A package for Fedora
+
+On Windows, with [Docker Desktop](https://www.docker.com/products/docker-desktop/) running:
+
+```
+make-release-fedora.cmd
+```
+
+It builds MicroCAD in a container and puts `microcad-<version>-1.fc<fedora>.x86_64.rpm` in `build\fedora`. The first time it
+downloads Fedora with a compiler and Qt (about 0.5 GB). A package fits one release of Fedora; another one than the newest is
+chosen with `set FEDORA=44`.
+
+On Fedora itself the package lands in `build/fedora/packages`:
+
+```
+sudo dnf install $(cat packaging/linux/fedora-packages.txt)
+sh make-release-fedora.sh
+```
+
+Installing it, and removing it again:
+
+```
+sudo dnf install ./microcad-0.1.0-1.fc45.x86_64.rpm
+sudo dnf remove microcad
+```
+
 ## Where things are
 
 The computational core and the document model (`src/core/*`) do not depend on Qt and are covered by

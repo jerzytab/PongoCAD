@@ -9,6 +9,7 @@
 #include <microcad/ui/MainWindow.hpp>
 #include <microcad/ui/PropertiesPanel.hpp>
 
+#include <QScreen>
 #include <QSettings>
 #include <QToolBar>
 
@@ -96,7 +97,13 @@ void MainWindow::saveArrangement() const {
 
 void MainWindow::restoreArrangement() {
     const QSettings settings;
-    restoreGeometry(settings.value(kGeometryKey).toByteArray());
+    if (!restoreGeometry(settings.value(kGeometryKey).toByteArray())) {
+        constexpr int kTitleBar = 40;
+        const auto room = screen()->availableSize();
+        if (room.width() < width() || room.height() < height() + kTitleBar) {
+            setWindowState(windowState() | Qt::WindowMaximized); // the console would be below a small screen
+        }
+    }
     if (const auto saved = settings.value(kArrangementKey).toByteArray(); !saved.isEmpty()) {
         arrangement_ = saved; // used with the first drawing: the start page has no toolbars
         sizedPanelAreas_ = Qt::DockWidgetAreas::fromInt(settings.value(kSizedKey).toUInt());

@@ -16,6 +16,7 @@ int main(int argc, char* argv[]) {
     QApplication::setApplicationName(QStringLiteral("MicroCAD"));
     QApplication::setApplicationVersion(QStringLiteral(MICROCAD_VERSION));
 
+    QGuiApplication::setDesktopFileName(QStringLiteral("microcad")); // Linux finds the icon by it
     QApplication::setWindowIcon(microcad::ui::CadIcons::icon(microcad::ui::CadIconId::AppLogoA));
 
     const auto settings = microcad::ui::ProgramSettings::load();

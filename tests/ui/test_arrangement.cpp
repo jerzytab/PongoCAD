@@ -8,6 +8,7 @@
 #include <QApplication>
 #include <QDockWidget>
 #include <QMenu>
+#include <QScreen>
 #include <QSettings>
 #include <QTabBar>
 #include <QToolBar>
@@ -19,6 +20,7 @@ struct Session {
 
     Session() {
         window.restoreArrangement();
+        window.setWindowState(Qt::WindowNoState);
         window.show();
         window.resize(1500, 900); // the screen of the tests is smaller, and a restored window has to fit
         QCoreApplication::processEvents();
@@ -115,4 +117,20 @@ TEST_CASE("A broken arrangement gives the default one", "[ui][arrangement]") {
     Session s;
     CHECK_FALSE(s.bar("LayersToolbar").isHidden());
     CHECK_FALSE(s.panel("CommandLineDock").isHidden());
+}
+
+TEST_CASE("On a small screen the first window takes all of it", "[ui][arrangement]") {
+    const CleanSettings clean;
+    microcad::ui::MainWindow window;
+    const auto room = window.screen()->availableSize();
+    REQUIRE(room.width() < window.width()); // 800 x 800 offscreen
+    window.restoreArrangement();
+    CHECK(window.isMaximized());
+
+    window.setWindowState(Qt::WindowNoState);
+    window.show();
+    window.close();
+    microcad::ui::MainWindow next; // as the user left it
+    next.restoreArrangement();
+    CHECK_FALSE(next.isMaximized());
 }

@@ -68,7 +68,6 @@ constexpr auto kWindows = std::to_array<Translation>({
     {"<b>Command line window</b><br/>Drag this bar to move or undock the console.<br/>Drag the top edge of the console or its lower right corner to resize it.", "<b>Okno linii poleceń</b><br/>Przeciągnij za ten pasek, aby przesunąć lub odpiąć konsolę.<br/>Przeciągnij górną krawędź konsoli lub prawy dolny róg, aby zmienić jej rozmiar."},
     {"Close the command line window", "Zamknij okno linii poleceń"},
     {"Undock / dock the console (floating window)", "Odepnij / zadokuj konsolę (okno pływające)"},
-    {"Command line options", "Opcje linii poleceń"},
     {"Resize the command line window", "Zmień rozmiar okna linii poleceń"},
     {"Dimension Styles", "Style wymiarowania"},
     {"Appearance (mm on paper)", "Wygląd (mm na wydruku)"},

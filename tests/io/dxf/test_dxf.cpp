@@ -1225,7 +1225,7 @@ TEST_CASE("DXF dimensions measure the model from a sheet as in AutoCAD", "[io][d
     // A negative factor counts on sheets only.
     auto inModel = text;
     for (std::size_t at = inModel.find("\nDIMENSION"); at != std::string::npos; at = inModel.find("\nDIMENSION", at + 1)) {
-        const auto flag = inModel.find(" 67\r\n", at);
+        const auto flag = inModel.find("\n 67", at);
         REQUIRE(flag != std::string::npos);
         inModel[inModel.find('1', flag + 4)] = '0';
     }

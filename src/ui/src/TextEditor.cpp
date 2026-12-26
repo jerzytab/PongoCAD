@@ -789,9 +789,8 @@ void TextEditor::arrange() {
     // Baselines as far apart as on the drawing.
     auto* document = edit_->document();
 
-    std::size_t index = 0;
     const double typedFactor = formatAt(edit_->currentCharFormat()).heightFactor;
-    for (auto block = document->begin(); block.isValid(); block = block.next(), ++index) {
+    for (auto block = document->begin(); block.isValid(); block = block.next()) {
         double factor = block.begin().atEnd() ? typedFactor : 0.0;
         for (auto it = block.begin(); !it.atEnd(); ++it) {
             factor = std::max(factor, formatAt(it.fragment().charFormat()).heightFactor);

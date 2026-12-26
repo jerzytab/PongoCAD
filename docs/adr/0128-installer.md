@@ -31,4 +31,4 @@ drawings with a double click. Making it took several commands with the right fol
 
 - Inno Setup has to be installed to make the installer. Without it the ZIP archives are still made.
 - The installer is not signed; Windows SmartScreen may warn. A certificate costs money every year.
-- There is nothing for Linux yet.
+- Linux has a package of its own ([ADR 0129](0129-linux-package.md)).

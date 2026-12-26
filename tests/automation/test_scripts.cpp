@@ -818,7 +818,7 @@ try:
 except ZeroDivisionError:
     print(mc.drawing() is made, len(mc.entities()))
 with mc.new_drawing() as made:
-    made.save("C:/x/y.mcad")
+    made.save("C:/x/y.mcad" if __import__("os").name == "nt" else "/x/y.mcad")
 mc.drawing().save("z.mcad")
 )py");
     CHECK(b.printed.value(0) == QStringLiteral("False 0"));

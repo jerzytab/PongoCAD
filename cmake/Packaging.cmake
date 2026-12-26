@@ -3,12 +3,28 @@
 
 set(_component MicroCAD)
 
-install(TARGETS microcad_app
-    RUNTIME DESTINATION . COMPONENT ${_component}
-    BUNDLE DESTINATION . COMPONENT ${_component}
-)
-install(FILES LICENSE README.md DESTINATION . COMPONENT ${_component})
-install(DIRECTORY licenses DESTINATION . COMPONENT ${_component})
+if(UNIX AND NOT APPLE)
+    # Where Linux looks for programs, their icons and the files they open.
+    set_target_properties(microcad_app PROPERTIES OUTPUT_NAME microcad)
+    install(TARGETS microcad_app RUNTIME DESTINATION bin COMPONENT ${_component})
+    install(FILES LICENSE DESTINATION share/licenses/microcad COMPONENT ${_component})
+    install(DIRECTORY licenses/ DESTINATION share/licenses/microcad COMPONENT ${_component})
+    install(FILES README.md DESTINATION share/doc/microcad COMPONENT ${_component})
+    install(FILES packaging/linux/microcad.desktop DESTINATION share/applications COMPONENT ${_component})
+    install(FILES packaging/linux/microcad.xml DESTINATION share/mime/packages COMPONENT ${_component})
+    foreach(_side 16 24 48 256)
+        install(FILES src/ui/icons/logo/microcad_${_side}.png
+            DESTINATION share/icons/hicolor/${_side}x${_side}/apps RENAME microcad.png COMPONENT ${_component}
+        )
+    endforeach()
+else()
+    install(TARGETS microcad_app
+        RUNTIME DESTINATION . COMPONENT ${_component}
+        BUNDLE DESTINATION . COMPONENT ${_component}
+    )
+    install(FILES LICENSE README.md DESTINATION . COMPONENT ${_component})
+    install(DIRECTORY licenses DESTINATION . COMPONENT ${_component})
+endif()
 
 if(WIN32)
     # Everything next to the program, so there is one obvious file to run.
@@ -64,6 +80,25 @@ if(WIN32)
 endif()
 
 set(CPACK_GENERATOR ZIP)
+
+# The package for Fedora (make-release-fedora.sh). It takes Qt from the system.
+if(UNIX AND NOT APPLE)
+    set(CPACK_PACKAGING_INSTALL_PREFIX /usr)
+endif()
+set(CPACK_RPM_PACKAGE_NAME microcad)
+set(CPACK_RPM_FILE_NAME RPM-DEFAULT)
+set(CPACK_RPM_PACKAGE_RELEASE_DIST ON)
+set(CPACK_RPM_PACKAGE_LICENSE "GPL-3.0-or-later")
+set(CPACK_RPM_PACKAGE_GROUP "Applications/Engineering")
+set(CPACK_RPM_PACKAGE_DESCRIPTION "MicroCAD draws and edits 2D drawings, and reads and writes DXF files.")
+# Scripts, more kinds of pictures and windows without X11.
+set(CPACK_RPM_PACKAGE_RECOMMENDS "python3, qt6-qtimageformats, qt6-qtwayland")
+set(CPACK_RPM_EXCLUDE_FROM_AUTO_FILELIST_ADDITION
+    /usr/share/applications /usr/share/doc /usr/share/icons /usr/share/icons/hicolor
+    /usr/share/icons/hicolor/16x16 /usr/share/icons/hicolor/16x16/apps /usr/share/icons/hicolor/24x24 /usr/share/icons/hicolor/24x24/apps
+    /usr/share/icons/hicolor/48x48 /usr/share/icons/hicolor/48x48/apps /usr/share/icons/hicolor/256x256 /usr/share/icons/hicolor/256x256/apps
+    /usr/share/licenses /usr/share/mime /usr/share/mime/packages
+)
 
 # The installer (cpack --preset installer) needs Inno Setup 6.
 set(CPACK_PACKAGE_INSTALL_DIRECTORY MicroCAD)

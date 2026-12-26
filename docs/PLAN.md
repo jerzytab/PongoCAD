@@ -168,3 +168,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - side panels as tabs in one place ([ADR 0126](adr/0126-panels-in-one-place.md))
   - arrangement of the window remembered between sessions ([ADR 0127](adr/0127-remembered-arrangement.md))
   - the installer and one file that makes a release ([ADR 0128](adr/0128-installer.md))
+  - the package for Fedora ([ADR 0129](adr/0129-linux-package.md))

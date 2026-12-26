@@ -3,7 +3,7 @@
         title="MicroCAD" alt="MicroCAD logo" width="120" />
     <h1>MicroCAD</h1>
     <p>
-        MicroCAD is a user-friendly, free and open-source 2D CAD program for Windows. A Linux version is planned.
+        MicroCAD is a user-friendly, free and open-source 2D CAD program for Windows, with a first version for Linux.
     </p>
 </div>
 
@@ -11,7 +11,7 @@
 
 [![Version 0.1.0](https://img.shields.io/badge/version-0.1.0-orange.svg)](#project-status)
 [![Platform: Windows](https://img.shields.io/badge/platform-Windows-0078D4.svg)](#platforms)
-[![Linux: planned](https://img.shields.io/badge/Linux-planned-lightgrey.svg)](#platforms)
+[![Linux: first version](https://img.shields.io/badge/Linux-first%20version-FCC624.svg)](#platforms)
 [![Languages: English and Polish](https://img.shields.io/badge/languages-English%20%7C%20Polski-3574F0.svg)](#made-to-feel-familiar)
 [![License: GPL v3 or later](https://img.shields.io/badge/license-GPL--3.0--or--later-green.svg)](LICENSE)
 
@@ -79,7 +79,7 @@ There is no account to create and nothing to pay for. Your drawings are ordinary
 | System | Status |
 | :--- | :--- |
 | Windows | Supported |
-| Linux | Planned, not tested yet |
+| Linux | First version, for Fedora 45. Tested automatically, not yet in daily use |
 
 ## Your first drawing
 

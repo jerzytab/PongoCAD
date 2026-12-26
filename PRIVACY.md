@@ -19,7 +19,7 @@ contact, without personal details.
 | Copies for recovery after a failure | `%LOCALAPPDATA%\MicroCAD\MicroCAD\autosave` | removed after saving or closing normally |
 | Installed packages and scripts | the same folder, `packages` and `scripts` | uninstall them or delete the files |
 | Chats with a model and their pictures | the same folder, `chats` | Delete Chat, or Delete All Chats in the settings |
-| API keys for the chat | Windows Credential Manager | remove the key in the settings |
+| API keys for the chat | Windows Credential Manager; on Linux only in memory, until MicroCAD is closed | remove the key in the settings |
 
 None of this reaches the authors of MicroCAD.
 

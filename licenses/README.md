@@ -14,7 +14,7 @@ with the program, and in the repository <https://gitea.jerzytab.pl/jerzytab/Micr
 | winpthreads (MinGW-w64) | threads on Windows | MIT and BSD | `WINPTHREADS.txt` | <https://www.mingw-w64.org/> |
 
 The Qt libraries can be replaced with an own, compatible version: it is enough to replace the DLL files
-in the folder of the program. Qt also contains parts by other authors, listed at
+in the folder of the program. The package for Linux has no Qt nor GCC libraries: it uses those of the system. Qt also contains parts by other authors, listed at
 <https://doc.qt.io/qt-6/licenses-used-in-qt.html>.
 
 The icons of the program are its own and have the same license as MicroCAD.

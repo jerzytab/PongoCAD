@@ -261,8 +261,10 @@ TEST_CASE("The language is chosen in the settings and used by the console", "[ui
 TEST_CASE("Only the languages chosen in the installer are used", "[ui][settings][language]") {
     using core::text::Language;
     const QTemporaryDir folder;
-    const auto file = folder.filePath(QStringLiteral("languages.ini"));
+    int count = 0;
+    // A new file each time: QSettings takes one of the same size and time for the one it has read.
     const auto written = [&](const QByteArray& text) {
+        const auto file = folder.filePath(QStringLiteral("languages%1.ini").arg(++count));
         QFile out{file};
         REQUIRE(out.open(QIODevice::WriteOnly));
         out.write("[languages]\r\n" + text); // as Inno Setup writes it
@@ -270,7 +272,7 @@ TEST_CASE("Only the languages chosen in the installer are used", "[ui][settings]
         return ui::InstalledLanguages::of(file);
     };
     using Languages = std::vector<Language>;
-    const auto none = ui::InstalledLanguages::of(file); // the ZIP archive
+    const auto none = ui::InstalledLanguages::of(folder.filePath(QStringLiteral("languages.ini"))); // the ZIP archive
     CHECK(none.all == Languages{Language::Polish, Language::English});
     CHECK(none.first == Language::Polish);
 
