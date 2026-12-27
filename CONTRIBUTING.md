@@ -37,3 +37,13 @@ given in the pull request or the issue. The license lets anybody continue the pr
 the project.
 
 Everybody follows the [code of conduct](CODE_OF_CONDUCT.md).
+
+## Branches
+
+The repository follows git flow:
+
+- `main` holds released versions only, each with a tag such as `v0.1.0`
+- `development` is where work goes on; send changes here
+- `feature/<name>` starts from `development` and returns to it
+- `release/<version>` starts from `development` and ends in `main` and `development`
+- `hotfix/<version>` starts from `main` and ends in both
