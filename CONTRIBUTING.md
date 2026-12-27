@@ -42,7 +42,7 @@ Everybody follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 The repository follows git flow:
 
-- `main` holds released versions only, each with a tag such as `v0.1.0`
+- `main` holds released versions only, each with a tag such as `v0.1.0`. It is empty until the first one
 - `development` is where work goes on; send changes here
 - `feature/<name>` starts from `development` and returns to it
 - `release/<version>` starts from `development` and ends in `main` and `development`

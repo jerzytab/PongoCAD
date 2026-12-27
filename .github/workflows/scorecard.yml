@@ -8,7 +8,7 @@ on:
   schedule:
     - cron: '20 5 * * 1' # keeps the score current when nothing is pushed
   push:
-    branches: [ main ]
+    branches: [ main, development ]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
