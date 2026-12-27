@@ -2541,13 +2541,11 @@ std::string readErrorText(DRW::error error) {
     }
 }
 
-/// AutoCAD 2018+ appends an "Embedded Object" (group 101) to MTEXT whose
-/// groups 10, 11, 40... libdxfrw would take for the text's own. Drops each
-/// one, from its 101 to the next group 0. ASCII DXF only.
-std::string withoutEmbeddedObjects(const std::string& dxf) {
+/// The file without the groups for which `drops(code, value)` is true. ASCII DXF only.
+template <typename Drops>
+std::string withoutGroups(const std::string& dxf, Drops drops) {
     std::string out;
     out.reserve(dxf.size());
-    bool dropping = false;
     std::size_t at = 0;
     const auto trimmed = [](std::string_view s) {
         const auto first = s.find_first_not_of(" \t\r\n");
@@ -2563,17 +2561,39 @@ std::string withoutEmbeddedObjects(const std::string& dxf) {
     while (at < dxf.size()) {
         const auto code = nextLine();
         const auto value = at < dxf.size() ? nextLine() : std::string_view{};
-        if (trimmed(code) == "101" && trimmed(value) == "Embedded Object") {
-            dropping = true;
-        } else if (trimmed(code) == "0") {
-            dropping = false;
-        }
-        if (!dropping) {
+        // Read as libdxfrw does, which takes "01" for 1 and letters for 0.
+        if (!drops(std::atoi(std::string{code}.c_str()), trimmed(value))) {
             out += code;
             out += value;
         }
     }
     return out;
+}
+
+/// AutoCAD 2018+ appends an "Embedded Object" (group 101) to MTEXT whose
+/// groups 10, 11, 40... libdxfrw would take for the text's own. Drops each
+/// one, from its 101 to the next group 0.
+std::string withoutEmbeddedObjects(const std::string& dxf) {
+    return withoutGroups(dxf, [dropping = false](int code, std::string_view value) mutable {
+        if (code == 101 && value == "Embedded Object") {
+            dropping = true;
+        } else if (code == 0) {
+            dropping = false;
+        }
+        return dropping;
+    });
+}
+
+/// An MTEXT ends its contents with one group 1. At each further one libdxfrw recodes all it has so far once more,
+/// so letters outside ASCII grow without end.
+std::string withOneTextInEach(const std::string& dxf) {
+    return withoutGroups(dxf, [inside = false, seen = false](int code, std::string_view value) mutable {
+        if (code == 0) {
+            inside = value == "MTEXT";
+            seen = false;
+        }
+        return inside && code == 1 && std::exchange(seen, true);
+    });
 }
 
 double numberOf(std::string_view value) {
@@ -2816,6 +2836,9 @@ RawFile prepareFile(const std::filesystem::path& path) {
         content = stylesOnTheirOwn(content);
     }
     auto cleaned = content.find("Embedded Object") != std::string::npos ? withoutEmbeddedObjects(content) : content;
+    if (cleaned.find("MTEXT") != std::string::npos) {
+        cleaned = withOneTextInEach(cleaned);
+    }
     std::vector<Multileader> multileaders;
     std::vector<geo::Region> regions;
     std::vector<geo::Hatch> wipeouts;

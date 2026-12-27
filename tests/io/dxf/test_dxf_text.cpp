@@ -100,6 +100,16 @@ TEST_CASE("MTEXT from AutoCAD 2018 ignores its embedded object", "[io][dxf][text
     CHECK(text.lines().size() == 3);
 }
 
+TEST_CASE("MTEXT with its contents repeated is read at once", "[io][dxf][text]") {
+    std::vector<std::string> record{"0", "MTEXT", "8", "0", "10", "0.0", "20", "0.0", "30", "0.0", "40", "2.5", "71", "1", "1", "raz"};
+    for (int i = 0; i < 60; ++i) { // each used to double the letters outside ASCII
+        record.insert(record.end(), {" 1", "\xe9\xe9\xe9\xe9"});
+    }
+    const auto result = importEntities("AC1015", record);
+    REQUIRE(result.document.entityCount() == 1);
+    CHECK(std::get<Text>(result.document.entities()[0].geometry).content == "raz");
+}
+
 TEST_CASE("ELLIPSE drawn from below keeps its world position", "[io][dxf]") {
     // Normal (0,0,-1): the parameter runs clockwise, centre and axis do not change.
     const auto result = importEntities("AC1021", {
