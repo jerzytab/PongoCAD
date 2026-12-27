@@ -1496,7 +1496,7 @@ void MainWindow::registerCommandHandlers() {
     on("DIMREASSOCIATE", tool(ActiveDrawTool::DimReassociate));
     on("DIMDISASSOCIATE", tool(ActiveDrawTool::DimDisassociate));
     on("ABOUT", [this] { AboutDialog{this}.exec(); });
-    on("REPORTBUG", [] { QDesktopServices::openUrl(QUrl{QStringLiteral("https://gitea.jerzytab.pl/jerzytab/PongoCAD/issues")}); });
+    on("REPORTBUG", [] { QDesktopServices::openUrl(QUrl{QStringLiteral("https://github.com/jerzytab/PongoCAD/issues")}); });
     on("STYLE", [this] { openTextStyleDialog(); });
     on("TABLESTYLE", [this] { openTableStyleDialog(); });
     on("DIMSTYLE", [this] { openDimensionStyleDialog(); });

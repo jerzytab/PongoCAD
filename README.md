@@ -78,7 +78,7 @@ The name comes from *Pongo*, the Latin name of the orangutan you can see in the 
 
 > [!NOTE]
 > The first version is not published yet. When it is, its files will be on the
-> [releases page](https://gitea.jerzytab.pl/jerzytab/PongoCAD/releases). Until then you can
+> [releases page](https://github.com/jerzytab/PongoCAD/releases). Until then you can
 > [build PongoCAD yourself](docs/BUILDING.md): one command makes the installer or the packages below.
 
 ### Platforms
@@ -145,7 +145,7 @@ PongoCAD is at version 0.1.0: it is ready to be tried, but still young, and you 
 
 ## Help and ideas
 
-Something does not work, or a tool is missing? [Open an issue](https://gitea.jerzytab.pl/jerzytab/PongoCAD/issues)
+Something does not work, or a tool is missing? [Open an issue](https://github.com/jerzytab/PongoCAD/issues)
 and say what you did, what happened and what you expected. A small drawing that shows the problem helps a lot.
 
 [How to help](CONTRIBUTING.md), also without writing code. Everybody follows the [code of conduct](CODE_OF_CONDUCT.md).
@@ -154,7 +154,7 @@ Please report security problems [privately](SECURITY.md).
 ## For developers
 
 - [Building the program](docs/BUILDING.md)
-- [Copy of the repository on GitHub](https://github.com/jerzytab/PongoCAD), where the automatic tests run. Work goes on here, on Gitea
+- [Results of the automatic tests](https://github.com/jerzytab/PongoCAD/actions)
 - [How the code is organized](docs/architecture.md)
 - [Plan of the project](docs/PLAN.md) and [the reasons behind decisions](docs/adr)
 - [PongoCAD and the Digital Public Goods Standard](docs/DIGITAL_PUBLIC_GOOD.md)

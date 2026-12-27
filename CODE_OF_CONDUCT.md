@@ -20,7 +20,7 @@ the project.
 
 ## Reporting
 
-An e-mail address for reports is being set up. Until then, open an [issue](https://gitea.jerzytab.pl/jerzytab/PongoCAD/issues)
+An e-mail address for reports is being set up. Until then, open an [issue](https://github.com/jerzytab/PongoCAD/issues)
 that only asks for contact, without saying what it is about. Then send links or screenshots if you have them. You can also report something that happened to
 somebody else. Your report stays confidential, and you should get an answer within 7 days.
 

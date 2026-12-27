@@ -32,7 +32,7 @@ AboutDialog::AboutDialog(QWidget* parent) : QDialog{parent} {
         "<h2>PongoCAD %1</h2><p>A 2D CAD editor.</p><p>Copyright © 2026 the PongoCAD authors.<br>Free "
         "software under the <a href='https://www.gnu.org/licenses/gpl-3.0.html'>GNU GPL version 3 or "
         "later</a>. You may redistribute and change it under its terms. The program comes with ABSOLUTELY NO "
-        "WARRANTY.</p><p><a href='https://gitea.jerzytab.pl/jerzytab/PongoCAD'>Source code</a></p><p>The "
+        "WARRANTY.</p><p><a href='https://github.com/jerzytab/PongoCAD'>Source code</a></p><p>The "
         "program uses the libraries Qt %2 (LGPL 3) and libdxfrw (GPL 2 or later). The license texts are in "
         "the program folder: the file LICENSE and the folder licenses.</p>"
     ).arg(QCoreApplication::applicationVersion(), QString::fromLatin1(qVersion())));

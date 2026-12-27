@@ -4,7 +4,7 @@ Thank you for wanting to help. You do not have to write code.
 
 ## Without code
 
-- **Report a problem** in [the issues](https://gitea.jerzytab.pl/jerzytab/PongoCAD/issues): what you did, what happened,
+- **Report a problem** in [the issues](https://github.com/jerzytab/PongoCAD/issues): what you did, what happened,
   what you expected, and a small drawing that shows it. Remove personal data from the drawing first.
 - **Tell how you use PongoCAD**, at school, at work or in your community. It helps to decide what comes next.
 - **Share symbols** in the [Marketplace](https://gitea.jerzytab.pl/jerzytab/PongoCAD-Marketplace).

@@ -1,13 +1,13 @@
 # Privacy
 
 This page says what PongoCAD keeps, where, and what it sends. It describes version 0.1.0 and applies to the program,
-its Marketplace and the project's Gitea pages.
+its Marketplace and the project's pages on GitHub and Gitea.
 
 **In short:** PongoCAD has no accounts, no advertisements, no statistics and no telemetry. Your drawings stay on your
 computer. The program uses the internet only when you open the Marketplace, turn on the AI chat, or click a link.
 
 Responsible for the project: Krzysztof Łągiewczyk, Poland. An e-mail address
-for questions and requests about your data is being set up. Until then, open an [issue](https://gitea.jerzytab.pl/jerzytab/PongoCAD/issues) that only asks for
+for questions and requests about your data is being set up. Until then, open an [issue](https://github.com/jerzytab/PongoCAD/issues) that only asks for
 contact, without personal details.
 
 ## What is kept on your computer
@@ -53,14 +53,16 @@ a script that is not from your own folder.
 
 ## Pages of the project
 
-To report a problem or propose a change you need an account on `gitea.jerzytab.pl`. The server keeps your user name,
+To report a problem or propose a change you need an account on GitHub, which handles your data under
+[its own privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement). To
+propose something for the Marketplace you need an account on `gitea.jerzytab.pl`. That server keeps your user name,
 e-mail address, what you write and technical logs. What you write in issues and pull requests is public. The authors
 use this data only to run the project and do not sell it or pass it on.
 
 ## Your rights
 
 The project is run from Poland, in the European Union, so the General Data Protection Regulation (GDPR) applies to the
-data the authors hold, which is only that from the Gitea pages. You can ask to see it, correct it, delete it, receive a
+data the authors hold, which is only that from the project's pages. You can ask to see it, correct it, delete it, receive a
 copy or limit its use, and you can complain to a supervisory authority, in Poland the President of the Personal Data
 Protection Office (UODO).
 

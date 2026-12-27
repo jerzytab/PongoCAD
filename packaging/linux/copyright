@@ -1,6 +1,6 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: PongoCAD
-Source: https://gitea.jerzytab.pl/jerzytab/PongoCAD
+Source: https://github.com/jerzytab/PongoCAD
 
 Files: *
 Copyright: 2026 the PongoCAD authors

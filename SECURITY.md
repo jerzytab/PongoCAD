@@ -3,7 +3,7 @@
 ## Reporting a problem
 
 Please do not describe a security problem in a public issue. An e-mail address for such reports is being set up. Until
-then, open an [issue](https://gitea.jerzytab.pl/jerzytab/PongoCAD/issues) that only asks for contact, without
+then, open an [issue](https://github.com/jerzytab/PongoCAD/issues) that only asks for contact, without
 any details. Later say what version you use, what to do to see the problem and what it allows. A file that shows it helps.
 
 You should get an answer within 7 days. When the problem is confirmed, it is fixed on the `main` branch, and you are

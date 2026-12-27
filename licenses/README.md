@@ -4,7 +4,7 @@ PongoCAD is free software under the **GNU GPL version 3 or later** (the file `LI
 The program is distributed WITHOUT ANY WARRANTY.
 
 The source code of this version is in the file `PongoCAD-<version>-source.zip`, released together
-with the program, and in the repository <https://gitea.jerzytab.pl/jerzytab/PongoCAD>.
+with the program, and in the repository <https://github.com/jerzytab/PongoCAD>.
 
 | Part | What it is for | License | Text | Source code |
 | --- | --- | --- | --- | --- |
