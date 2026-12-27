@@ -7,6 +7,11 @@ on:
   pull_request:
     branches: [ main, development ]
 
+# A newer push replaces the run of the one before.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 # The jobs only read the code.
 permissions:
   contents: read
@@ -69,6 +74,12 @@ jobs:
           failed=0
           for tests in $(find build/ci-windows -name 'pongocad*tests.exe'); do
             echo "== $tests"
-            "$tests" || failed=1
+            # The last test with a time is the one before a test that hangs.
+            if ! timeout 900 "$tests" --durations yes > log.txt 2>&1; then
+              failed=1
+              tail -n 200 log.txt
+              grep -A 1 "FAILED:" log.txt | grep -v "^--" | head -n 8 | sed 's/^/::error::/'
+              echo "::error::$(basename "$tests") ended after: $(grep " s: " log.txt | tail -n 1)"
+            fi
           done
           exit $failed
