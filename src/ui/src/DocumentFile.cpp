@@ -59,13 +59,13 @@ std::optional<FileFormat> formatForPath(const std::filesystem::path& path) {
 namespace {
 
 /// The drawing alone, its references still empty.
-std::expected<LoadedDrawing, QString> readDrawing(const std::filesystem::path& path) {
+std::expected<LoadedDrawing, QString> readDrawing(const std::filesystem::path& path, const std::filesystem::path& folder = {}) {
     const auto format = formatForPath(path);
     if (!format) {
         return std::unexpected{unsupportedFormat(path)};
     }
     if (*format == FileFormat::Native) {
-        auto loaded = io::native::loadFile(path);
+        auto loaded = io::native::loadFile(path, folder);
         if (!loaded) {
             return std::unexpected{QString::fromStdString(loaded.error().message)};
         }
@@ -73,7 +73,7 @@ std::expected<LoadedDrawing, QString> readDrawing(const std::filesystem::path& p
         loaded->setName(std::string{stem.begin(), stem.end()});
         return LoadedDrawing{std::move(*loaded)};
     }
-    auto imported = io::dxf::makeDxfReader()->readFile(path);
+    auto imported = io::dxf::makeDxfReader()->readFile(path, folder);
     if (!imported) {
         return std::unexpected{QString::fromStdString(imported.error().message)};
     }
@@ -133,10 +133,11 @@ void findMissingImages(const core::model::Document& document, QStringList& missi
 
 } // namespace
 
-std::expected<LoadedDrawing, QString> loadDrawing(const std::filesystem::path& path) {
-    auto loaded = readDrawing(path);
+std::expected<LoadedDrawing, QString> loadDrawing(const std::filesystem::path& path, const std::filesystem::path& original) {
+    const auto place = std::filesystem::absolute(original.empty() ? path : original);
+    auto loaded = readDrawing(path, place.parent_path());
     if (loaded) {
-        std::vector opened{toQString(std::filesystem::absolute(path))};
+        std::vector opened{toQString(place)};
         fillReferences(loaded->document, opened, loaded->missingReferences);
         findMissingImages(loaded->document, loaded->missingReferences);
     }

@@ -43,9 +43,10 @@ struct NativeError {
     const std::filesystem::path& filePath
 );
 
-/// Also reads the plain JSON of older files.
+/// Also reads the plain JSON of older files. `folder` is where the drawing
+/// belongs, when the file is only a copy of it.
 [[nodiscard]] std::expected<core::model::Document, NativeError> loadFile(
-    const std::filesystem::path& filePath
+    const std::filesystem::path& filePath, const std::filesystem::path& folder = {}
 );
 
 } // namespace pongocad::io::native

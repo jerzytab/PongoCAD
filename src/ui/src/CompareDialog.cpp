@@ -98,6 +98,7 @@ CompareDialog::CompareDialog(Drawing drawing, QWidget* parent) : QDialog{parent,
     auto* file = new QHBoxLayout;
     name_ = new QLabel{this};
     name_->setObjectName(QStringLiteral("comparedName"));
+    name_->setTextFormat(Qt::PlainText);
     file->addWidget(name_, 1);
     auto* choose = new QPushButton{tl("Choose File..."), this};
     choose->setObjectName(QStringLiteral("chooseCompared"));

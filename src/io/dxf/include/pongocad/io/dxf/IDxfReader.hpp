@@ -31,8 +31,9 @@ class IDxfReader {
 public:
     virtual ~IDxfReader() = default;
 
+    /// `folder` is where the drawing belongs, when the file is only a copy of it.
     [[nodiscard]] virtual std::expected<ImportResult, DxfError> readFile(
-        const std::filesystem::path& filePath
+        const std::filesystem::path& filePath, const std::filesystem::path& folder = {}
     ) = 0;
 };
 

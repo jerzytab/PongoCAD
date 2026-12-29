@@ -8,6 +8,7 @@
 #include <pongocad/ui/AuditDialog.hpp>
 #include <pongocad/ui/CanvasWidget.hpp>
 #include <pongocad/ui/CompareDialog.hpp>
+#include <pongocad/ui/VersionsDialog.hpp>
 #include <pongocad/ui/DocumentFile.hpp>
 #include <pongocad/ui/FindDialog.hpp>
 #include <pongocad/ui/TransmitDialog.hpp>
@@ -18,6 +19,7 @@
 #include <QDateTime>
 #include <QDir>
 #include <QFileDialog>
+#include <QLocale>
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QMessageBox>
@@ -206,6 +208,29 @@ void MainWindow::askForComparison() {
         appendHistory(tl("COMPARE Close the block editor first."));
         return;
     }
+    if (!filePath_ || !canHaveVersions(toQString(*filePath_))) {
+        askForComparedFile();
+        return;
+    }
+    QGuiApplication::setOverrideCursor(Qt::WaitCursor);
+    auto versions = drawingVersions(toQString(*filePath_));
+    QGuiApplication::restoreOverrideCursor();
+    if (versions && versions->empty()) { // git does not follow this drawing
+        askForComparedFile();
+        return;
+    }
+    VersionsDialog dialog{std::move(versions), this};
+    if (dialog.exec() != QDialog::Accepted) {
+        return;
+    }
+    if (const auto version = dialog.chosen()) {
+        compareWithVersion(*version);
+    } else {
+        askForComparedFile();
+    }
+}
+
+void MainWindow::askForComparedFile() {
     const QString path = QFileDialog::getOpenFileName(this, tl("Compare with a Drawing"), startFolder(), openFilter());
     if (!path.isEmpty()) {
         compareWith(path);
@@ -219,17 +244,35 @@ bool MainWindow::compareWith(const QString& path) {
     QGuiApplication::setOverrideCursor(Qt::WaitCursor);
     auto loaded = loadDrawing(toPath(path));
     QGuiApplication::restoreOverrideCursor();
-    if (!loaded) {
-        QMessageBox::warning(this, tl("Compare Drawings"), QStringLiteral("%1\n\n%2").arg(QDir::toNativeSeparators(path), loaded.error()));
-        return false;
+    if (loaded) {
+        rememberFolder(path);
     }
-    rememberFolder(path);
     const QFileInfo other{path};
     const bool saved = filePath_ && !isDrawingModified(activeDocTabIndex_);
     const bool newer = saved && other.lastModified() > QFileInfo{toQString(*filePath_)}.lastModified();
+    return showComparison(std::move(loaded), other.fileName(), newer);
+}
+
+bool MainWindow::compareWithVersion(const DrawingVersion& version) {
+    if (activeDocTabIndex_ < 0 || blockEdit_ || !filePath_) {
+        return false;
+    }
+    QGuiApplication::setOverrideCursor(Qt::WaitCursor);
+    auto loaded = loadVersion(toQString(*filePath_), version);
+    QGuiApplication::restoreOverrideCursor();
+    constexpr qsizetype kMost = 40;
+    const QString name = QStringLiteral("%1 \u2013 %2").arg(QLocale{}.toString(version.date, QLocale::ShortFormat), version.description);
+    return showComparison(std::move(loaded), name.size() > kMost ? name.left(kMost) + QStringLiteral("\u2026") : name, false);
+}
+
+bool MainWindow::showComparison(std::expected<LoadedDrawing, QString> loaded, const QString& name, bool newer) {
+    if (!loaded) {
+        QMessageBox::warning(this, tl("Compare Drawings"), QStringLiteral("%1\n\n%2").arg(name, loaded.error()));
+        return false;
+    }
     canvasWidget_->clearSelection(); // its colour would hide those of the differences
     auto& dialog = compareDialog();
-    dialog.compareWith({std::move(loaded->document), other.fileName(), newer});
+    dialog.compareWith({std::move(loaded->document), name, newer});
     dialog.show();
     dialog.raise();
     dialog.activateWindow();

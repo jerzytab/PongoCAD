@@ -29,8 +29,9 @@ struct LoadedDrawing {
     QStringList missingReferences{};
 };
 
-/// Opens a PongoCAD or DXF drawing with its references. Errors are messages for the user.
-[[nodiscard]] std::expected<LoadedDrawing, QString> loadDrawing(const std::filesystem::path& path);
+/// Opens a PongoCAD or DXF drawing with its references. Errors are messages for
+/// the user. `original` is the drawing that the file is only a copy of.
+[[nodiscard]] std::expected<LoadedDrawing, QString> loadDrawing(const std::filesystem::path& path, const std::filesystem::path& original = {});
 
 /// Reads the contents of the references of a drawing that has only their
 /// paths. Gives those that could not be read, like LoadedDrawing.

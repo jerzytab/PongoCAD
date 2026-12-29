@@ -3719,7 +3719,7 @@ std::expected<void, NativeError> saveFile(const model::Document& document, const
     return {};
 }
 
-std::expected<model::Document, NativeError> loadFile(const std::filesystem::path& filePath) {
+std::expected<model::Document, NativeError> loadFile(const std::filesystem::path& filePath, const std::filesystem::path& folder) {
     QFile file{QString::fromStdU16String(filePath.u16string())};
     if (!file.open(QIODevice::ReadOnly)) {
         return fail(said("The file cannot be opened: %1").arg(file.errorString()));
@@ -3733,7 +3733,7 @@ std::expected<model::Document, NativeError> loadFile(const std::filesystem::path
     }
     return deserialize(
         std::string_view{content.constData(), static_cast<std::size_t>(content.size())},
-        std::filesystem::absolute(filePath).parent_path()
+        folder.empty() ? std::filesystem::absolute(filePath).parent_path() : folder
     );
 }
 

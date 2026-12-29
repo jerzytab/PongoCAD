@@ -2893,7 +2893,7 @@ RawFile prepareFile(const std::filesystem::path& path) {
 
 class LibDxfrwReader final : public IDxfReader {
 public:
-    std::expected<ImportResult, DxfError> readFile(const std::filesystem::path& filePath) override {
+    std::expected<ImportResult, DxfError> readFile(const std::filesystem::path& filePath, const std::filesystem::path& folder) override {
         std::error_code ec;
         if (!std::filesystem::is_regular_file(filePath, ec)) {
             return fail(std::string{shown("The file does not exist: ")} + utf8(filePath));
@@ -2905,7 +2905,7 @@ public:
         }
 
         auto raw = prepareFile(scratch.path());
-        raw.folder = std::filesystem::absolute(filePath, ec).parent_path();
+        raw.folder = folder.empty() ? std::filesystem::absolute(filePath, ec).parent_path() : folder;
         for (auto& reference : raw.references) {
             const auto file = referencePath(reference.second, raw.folder).generic_u8string();
             reference.second = {file.begin(), file.end()};
