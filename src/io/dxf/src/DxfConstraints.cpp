@@ -301,6 +301,7 @@ private:
     [[nodiscard]] model::ConstraintPlace place(int id) const {
         const auto& its = node(id);
         if (its.kind == "AcConstrainedImplicitPoint") {
+            need(node(its.of).kind != its.kind); // damaged files have points of points, even of themselves
             auto out = place(its.of);
             static constexpr std::array kSpots{Spot::Start, Spot::End, Spot::Middle, Spot::Centre};
             need(its.spot >= 0 && static_cast<std::size_t>(its.spot) < kSpots.size() && out.spot == Spot::Curve);

@@ -254,6 +254,20 @@ TEST_CASE("Constraints of a drawing are read from files of AutoCAD", "[io][dxf][
     }
 }
 
+TEST_CASE("A point said to lie on itself does not hang the reader", "[io][dxf][constraints]") {
+    std::ifstream in{sample("2007"), std::ios::binary};
+    std::string text{std::istreambuf_iterator<char>{in}, {}};
+    std::erase(text, '\r');
+    const auto point = text.find("AcConstrainedImplicitPoint");
+    REQUIRE(point != std::string::npos);
+    const auto valueAfter = [&](const std::string& code, std::size_t from) { return text.find(code, from) + code.size(); };
+    const auto own = valueAfter("\n 90\n", point);
+    const auto id = text.substr(own, text.find('\n', own) - own);
+    const auto on = valueAfter("-1\n 90\n", valueAfter("\n280\n", point));
+    text.replace(on, text.find('\n', on) - on, id);
+    CHECK(readBack(text).entityCount() == 3);
+}
+
 TEST_CASE("What is not known in a drawing of AutoCAD is left out alone", "[io][dxf][constraints]") {
     for (const auto* version : {"2007", "2018"}) {
         INFO(version);
