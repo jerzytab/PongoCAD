@@ -64,8 +64,10 @@ Specification, architecture and roadmap (version 1.0 of the plan).
 - Repairs of what users report, all the time.
 - Trimming by dragging across the parts to remove. Done.
 - One search field (Ctrl+Shift+K, as Ctrl+K opens hyperlinks) for commands, layers, settings and drawings. Done.
-- Health of the drawing: `AUDIT` also finds gaps in outlines, objects that partly cover each other and lines that could be joined, and repairs them one by one or all at once.
-- Comparing two drawings: what was added, removed and changed.
+- Health of the drawing: `AUDIT` also finds gaps in outlines, objects that partly cover each other and lines that could be joined, and repairs them one by one or all at once. Done.
+- Comparing two drawings: what was added, removed and changed, in colours and on a list. Each change can be taken over or left.
+  - Then older versions from git, when the drawing is in a repository: chosen from the list of commits, only read.
+  - Then a simple history for those without git: versions saved with a description, in a file beside the drawing.
 - Own data of objects, such as the number and the owner of a plot. GIS needs them, and tables can use them.
 - PDF as an underlay.
 - The design of the modules of 0.4, so that what follows already fits it.
@@ -225,3 +227,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - damaged files fed to the readers at random ([ADR 0135](adr/0135-fuzzing.md))
   - trimming and extending by dragging across objects ([ADR 0136](adr/0136-trimming-by-dragging.md))
   - one search field for the whole program ([ADR 0137](adr/0137-search-everywhere.md))
+  - gaps, overlaps and lines to join in `AUDIT` ([ADR 0138](adr/0138-health-of-the-drawing.md))

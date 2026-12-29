@@ -56,6 +56,7 @@ add_library(pongocad_ui STATIC
     include/pongocad/ui/BlockParametersDialog.hpp
     include/pongocad/ui/BlockManagerDialog.hpp
     include/pongocad/ui/PurgeDialog.hpp
+    include/pongocad/ui/AuditDialog.hpp
     include/pongocad/ui/FindDialog.hpp
     include/pongocad/ui/Transmit.hpp
     include/pongocad/ui/TransmitDialog.hpp
@@ -206,6 +207,7 @@ add_library(pongocad_ui STATIC
     src/BlockParametersDialog.cpp
     src/BlockManagerDialog.cpp
     src/PurgeDialog.cpp
+    src/AuditDialog.cpp
     src/FindDialog.cpp
     src/MainWindowUtilities.cpp
     src/MainWindowWriteBlock.cpp

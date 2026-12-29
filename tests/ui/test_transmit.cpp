@@ -16,10 +16,8 @@
 #include <QFile>
 #include <QImage>
 #include <QLabel>
-#include <QMessageBox>
 #include <QProcess>
 #include <QTemporaryDir>
-#include <QTimer>
 #include <QTreeWidget>
 
 #include <algorithm>
@@ -166,48 +164,6 @@ TEST_CASE("Missing files are named and left out of the package", "[ui][transmit]
     const auto zip = project.path("plan.zip");
     REQUIRE(ui::writeTransmitPackage(zip, project.drawing(), files, {}));
     CHECK(namesIn(zip).size() == 3);
-}
-
-TEST_CASE("AUDIT asks before it deletes", "[ui][audit]") {
-    QTemporaryDir folder;
-    model::Document document;
-    document.addEntity(geo::Circle{{0, 0}, 5});
-    document.addEntity(geo::Circle{{0, 0}, 5});
-    document.addEntity(geo::LineSegment{{1, 1}, {1, 1}});
-    const auto path = folder.filePath(QStringLiteral("faults.pongo"));
-    REQUIRE(native::saveFile(document, pathOf(path)));
-    ui::MainWindow window;
-    REQUIRE(window.openDrawingFile(path));
-    const auto run = [&](const char* command) {
-        QMetaObject::invokeMethod(&window, "onCommandSubmitted", Qt::DirectConnection, Q_ARG(QString, QString::fromUtf8(command)));
-    };
-    const auto answer = [&](bool removing) {
-        bool asked = false;
-        QTimer::singleShot(0, [&] {
-            auto* question = window.findChild<QMessageBox*>();
-            REQUIRE(question != nullptr);
-            asked = true;
-            for (auto* button : question->buttons()) {
-                if (button->property("audit").toBool() == removing) {
-                    button->click();
-                    return;
-                }
-            }
-        });
-        run("SPRAWDŹ");
-        CHECK(asked);
-    };
-    const auto count = [&] {
-        REQUIRE(window.exportDxf(folder.filePath(QStringLiteral("now.dxf"))));
-        return ui::loadDrawing(pathOf(folder.filePath(QStringLiteral("now.dxf"))))->document.entityCount();
-    };
-    answer(false);
-    CHECK(count() == 3);
-    answer(true);
-    CHECK(count() == 1);
-    run("SPRAWDŹ"); // nothing left to ask about
-    run("COFNIJ");
-    CHECK(count() == 3);
 }
 
 TEST_CASE("A package has the files that hyperlinks lead to", "[ui][transmit][hyperlink]") {

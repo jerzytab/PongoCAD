@@ -4,6 +4,8 @@
 
 #include <pongocad/core/commands/Audit.hpp>
 #include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/model/Units.hpp>
+#include <pongocad/ui/AuditDialog.hpp>
 #include <pongocad/ui/CanvasWidget.hpp>
 #include <pongocad/ui/DocumentFile.hpp>
 #include <pongocad/ui/FindDialog.hpp>
@@ -17,9 +19,9 @@
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QMessageBox>
-#include <QPushButton>
 
 #include <algorithm>
+#include <cmath>
 #include <memory>
 #include <span>
 #include <utility>
@@ -98,10 +100,7 @@ void MainWindow::openFind() {
                 dialog->setSelected(canvasWidget_->selectedEntityIds());
             }
         });
-        // In the corner, where it covers the least of the drawing.
-        const auto corner = canvasWidget_->mapToGlobal(QPoint{canvasWidget_->width(), 0});
-        constexpr int kGap = 12;
-        dialog->move(corner + QPoint{-dialog->width() - kGap, kGap});
+        placeInCorner(*dialog);
     } else {
         dialog->refresh();
     }
@@ -113,24 +112,31 @@ void MainWindow::openFind() {
 }
 
 void MainWindow::showFound(const core::commands::TextMatch& match) {
-    const auto* entity = document_.findEntity(match.entity);
-    if (entity == nullptr) {
+    showObjects(match.space, match.area, {match.entity});
+}
+
+void MainWindow::showObjects(core::model::SpaceId space, const core::geometry::BoundingBox& area, std::vector<core::model::EntityId> ids) {
+    std::erase_if(ids, [this](core::model::EntityId id) { return document_.findEntity(id) == nullptr; });
+    if (ids.empty()) {
         return; // erased in the meantime
     }
-    const auto id = entity->id;
-    const auto* layer = document_.findLayer(entity->layerId);
-    const bool locked = layer != nullptr && layer->locked;
+    std::erase_if(ids, [this](core::model::EntityId id) { // an underlay cannot be chosen in the drawing either
+        const auto* layer = document_.findLayer(document_.findEntity(id)->layerId);
+        return layer != nullptr && layer->locked;
+    });
     canvasWidget_->cancelActiveTool();
     canvasWidget_->leaveSheetView();
     const auto& layouts = document_.layouts();
-    const auto layout = std::ranges::find(layouts, match.space, &core::model::Layout::id);
-    switchToLayoutTab(match.space.isModel() ? 0 : static_cast<int>(layout - layouts.begin()) + 1);
+    const auto layout = std::ranges::find(layouts, space, &core::model::Layout::id);
+    switchToLayoutTab(space.isModel() ? 0 : static_cast<int>(layout - layouts.begin()) + 1);
     // With some of what is around, or one would not know where it is.
     constexpr double kAround = 1.5;
     canvasWidget_->rememberView();
-    canvasWidget_->zoomTo(match.area.inflated(std::max(match.area.width(), match.area.height()) * kAround));
-    if (!locked) { // an underlay cannot be chosen in the drawing either
-        canvasWidget_->setSelection(std::span{&id, 1});
+    if (std::isfinite(area.min.x + area.min.y + area.max.x + area.max.y)) { // a damaged object may have no place
+        canvasWidget_->zoomTo(area.inflated(std::max(area.width(), area.height()) * kAround));
+    }
+    if (!ids.empty()) {
+        canvasWidget_->setSelection(ids);
         refreshPropertiesPanel();
     }
 }
@@ -138,47 +144,58 @@ void MainWindow::showFound(const core::commands::TextMatch& match) {
 void MainWindow::auditDrawing() {
     canvasWidget_->finishTextEditing();
     canvasWidget_->cancelActiveTool();
-    auto found = core::commands::findFaults(document_);
-    QStringList lines;
-    if (!found.empty.empty()) {
-        lines << tl("Objects without any size or text: %1").arg(found.empty.size());
+    auto* dialog = findChild<AuditDialog*>();
+    if (dialog == nullptr) {
+        dialog = new AuditDialog{auditedDrawing(), this};
+        placeInCorner(*dialog);
+    } else {
+        dialog->refresh();
     }
-    if (!found.doubles.empty()) {
-        lines << tl("Doubles lying exactly on the same object: %1").arg(found.doubles.size());
-    }
-    QStringList missing;
-    for (const auto& file : filesToTransmit({document_, {}})) {
-        if (file.missing && file.kind != TransmitFile::Kind::Linked && file.onlyWith.empty()) {
-            missing << QDir::toNativeSeparators(file.source);
-        }
-    }
-    if (!missing.empty()) {
-        appendHistory(tl("AUDIT Missing files, to be found in {EXTERNALREFERENCES}: %1")
-                          .replace(QLatin1String{"{EXTERNALREFERENCES}"}, shownCommand(QStringLiteral("EXTERNALREFERENCES")))
-                          .arg(missing.join(QStringLiteral(", "))));
-    }
-    if (found.count() == 0) {
-        if (missing.empty()) {
-            appendHistory(tl("AUDIT No faults found."));
-        }
-        return;
-    }
-    QMessageBox question{QMessageBox::Question, tl("Drawing Check"), lines.join(u'\n'), QMessageBox::NoButton, this};
-    question.setInformativeText(tl("Delete them? UNDO brings them back."));
-    auto* remove = question.addButton(tl("Delete"), QMessageBox::AcceptRole);
-    remove->setProperty("audit", true);
-    question.addButton(tl("Leave"), QMessageBox::RejectRole);
-    question.exec();
-    if (question.clickedButton() != remove) {
-        appendHistory(tl("AUDIT Found: %1. Nothing was changed.").arg(found.count()));
-        return;
-    }
-    const auto count = found.count();
-    auto going = std::move(found.empty);
-    going.insert(going.end(), found.doubles.begin(), found.doubles.end());
-    canvasWidget_->clearSelection();
-    undoStack_.executeAndPush(std::make_unique<core::commands::RemoveEntitiesCommand>(std::move(going), "AUDIT"), document_);
-    appendHistory(tl("AUDIT Deleted objects: %1. UNDO brings them back.").arg(count));
+    dialog->show();
+    dialog->raise();
+    dialog->activateWindow();
+}
+
+AuditDialog::Drawing MainWindow::auditedDrawing() {
+    using core::commands::Problem;
+    return {
+        .find = [this](double gap) { return activeDocTabIndex_ < 0 ? std::vector<Problem>{} : core::commands::findProblems(document_, gap); },
+        .show = [this](const Problem& problem) { showObjects(problem.space, problem.area, problem.objects); },
+        .repair = [this](double gap, std::span<const Problem> chosen, std::span<const core::commands::Fault> whole) {
+            canvasWidget_->finishTextEditing();
+            canvasWidget_->cancelActiveTool();
+            if (auto change = core::commands::repairProblems(document_, gap, chosen, whole)) {
+                canvasWidget_->clearSelection();
+                undoStack_.executeAndPush(std::move(change), document_);
+            }
+        },
+        .usualGap = [this] { return core::commands::usualGap(document_); },
+        .length = [this](double value) { return QString::fromStdString(formatLength(document_.units(), value, core::model::Zeros::Trim)); },
+        .layer = [this](const Problem& problem) {
+            const auto* entity = document_.findEntity(problem.objects.front());
+            const auto* layer = entity != nullptr ? document_.findLayer(entity->layerId) : nullptr;
+            return layer != nullptr ? QString::fromStdString(layer->name) : QString{};
+        },
+        .nameOfSpace = [this](core::model::SpaceId space) { return nameOfSpace(space); },
+        .missingFiles = [this] {
+            QStringList missing;
+            if (activeDocTabIndex_ >= 0) {
+                for (const auto& file : filesToTransmit({document_, {}})) {
+                    if (file.missing && file.kind != TransmitFile::Kind::Linked && file.onlyWith.empty()) {
+                        missing << QDir::toNativeSeparators(file.source);
+                    }
+                }
+            }
+            return missing.join(QStringLiteral(", "));
+        },
+        .state = [this] { return std::pair{activeDocTabIndex_, document_.revision()}; },
+    };
+}
+
+void MainWindow::placeInCorner(QWidget& window) const {
+    const auto corner = canvasWidget_->mapToGlobal(QPoint{canvasWidget_->width(), 0});
+    constexpr int kGap = 12;
+    window.move(corner + QPoint{-window.width() - kGap, kGap});
 }
 
 } // namespace pongocad::ui

@@ -156,6 +156,7 @@ if(TARGET PongoCAD::ui)
         ui/test_drawing_tabs.cpp
         ui/test_application_menu.cpp
         ui/test_search.cpp
+        ui/test_audit_ui.cpp
         ui/test_transmit.cpp
         ui/test_find.cpp
         ui/test_views.cpp

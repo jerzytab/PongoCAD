@@ -100,7 +100,7 @@ void MainWindow::showApplicationMenu() {
                 {CadIconId::DrawingProps, tl("Drawing Properties"), tl("Background color and other settings kept in the drawing."), command("DWGPROPS")},
                 {CadIconId::UnitsIcon, tl("Units"), tl("Sets how lengths and angles are written and how precisely."), command("UNITS")},
                 {CadIconId::ExternalRefs, tl("External References"), tl("Lists attached drawings and images. Reloads them and finds moved files."), command("EXTERNALREFERENCES")},
-                {CadIconId::FileAudit, tl("Audit"), tl("Finds objects without size, doubles and missing files."), command("AUDIT")},
+                {CadIconId::FileAudit, tl("Audit"), tl("Finds gaps, doubles and other faults, and repairs them."), command("AUDIT")},
                 {CadIconId::FilePurge, tl("Purge"), tl("Deletes blocks, layers, styles and linetypes that nothing uses."), command("PURGE")},
             },
         }},

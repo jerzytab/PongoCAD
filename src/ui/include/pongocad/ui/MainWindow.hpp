@@ -10,6 +10,7 @@
 #include <pongocad/io/package/PackageLibrary.hpp>
 #include <pongocad/tools/EntityProperties.hpp>
 #include <pongocad/tools/Tool.hpp>
+#include <pongocad/ui/AuditDialog.hpp>
 #include <pongocad/ui/CanvasWidget.hpp>
 #include <pongocad/ui/ModelDivision.hpp>
 #include <pongocad/ui/ProgramSettings.hpp>
@@ -406,8 +407,13 @@ private:
     void registerUtilityCommands();
     void askForTransmit();
     void auditDrawing();
+    [[nodiscard]] AuditDialog::Drawing auditedDrawing();
     void openFind();
     void showFound(const core::commands::TextMatch& match);
+    /// Turns to the space, zooms to the area and selects the objects.
+    void showObjects(core::model::SpaceId space, const core::geometry::BoundingBox& area, std::vector<core::model::EntityId> ids);
+    /// Of the drawing area, where a window covers the least.
+    void placeInCorner(QWidget& window) const;
     /// The selected insert, or a choice from the manager.
     void editSelectedBlock();
     /// Opens the contents of a block in place of the drawing.
