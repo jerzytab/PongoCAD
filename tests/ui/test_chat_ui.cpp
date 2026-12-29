@@ -16,6 +16,7 @@
 #include <QComboBox>
 #include <QDialog>
 #include <QDockWidget>
+#include <QDateTime>
 #include <QDeadlineTimer>
 #include <QKeyEvent>
 #include <QLabel>
@@ -30,6 +31,7 @@
 #include <QPushButton>
 #include <QTemporaryDir>
 #include <QTextBrowser>
+#include <QThread>
 #include <QToolButton>
 #include <QTreeWidget>
 
@@ -320,6 +322,11 @@ TEST_CASE("Earlier chats can be opened, continued and deleted", "[ui][chat]") {
     emit recent->itemClicked(first, 0);
     CHECK_FALSE(recent->isVisible());
     CHECK(chat.shown() == QStringList{QStringLiteral("First"), QStringLiteral("Answer to First")});
+    // Chats are listed by time, and the clock of Windows can stand still for 16 ms.
+    const auto before = chat.services.history.entries().front().changed;
+    while (QDateTime::currentDateTimeUtc() <= before) {
+        QThread::msleep(1);
+    }
     chat.ask(QStringLiteral("More"));
     CHECK(chat.provider->asked.back().messages.size() == 3);
     chat.provider->finish();
