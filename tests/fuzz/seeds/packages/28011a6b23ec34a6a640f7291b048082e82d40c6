@@ -1,0 +1,264 @@
+{
+    "author": "Ktoś",
+    "description": "Opis\nw dwóch wierszach",
+    "drawing": {
+        "active": {
+            "color": "bylayer"
+        },
+        "active_dimension_style": "ISO-25",
+        "active_layer": 1,
+        "active_table_style": "Standard",
+        "active_text_style": "Standard",
+        "blocks": [
+            {
+                "base": [
+                    0,
+                    0
+                ],
+                "entities": [
+                    {
+                        "center": [
+                            0,
+                            0
+                        ],
+                        "color": "bylayer",
+                        "id": 1,
+                        "layer": 1,
+                        "radius": 1,
+                        "type": "circle"
+                    }
+                ],
+                "name": "SUWH hydrant"
+            },
+            {
+                "base": [
+                    0,
+                    0
+                ],
+                "entities": [
+                    {
+                        "block": "SUWH hydrant",
+                        "color": "bylayer",
+                        "id": 1,
+                        "layer": 6,
+                        "position": [
+                            0,
+                            0
+                        ],
+                        "rotation_rad": 0,
+                        "scale_x": 1,
+                        "scale_y": 1,
+                        "type": "insert"
+                    }
+                ],
+                "name": "Ramka"
+            }
+        ],
+        "dimension_styles": [
+            {
+                "angle_decimals": 0,
+                "arrow": "closed_filled",
+                "arrow_size": 2.5,
+                "baseline_spacing": 3.75,
+                "decimal_separator": ",",
+                "decimals": 2,
+                "extension_beyond": 1.25,
+                "extension_offset": 0.625,
+                "length_factor": 1,
+                "name": "ISO-25",
+                "scale": 1,
+                "text_gap": 0.625,
+                "text_height": 2.5,
+                "text_style": "Standard",
+                "trim_zeros": true
+            }
+        ],
+        "entities": [
+            {
+                "block": "SUWH hydrant",
+                "color": "bylayer",
+                "id": 1,
+                "layer": 6,
+                "position": [
+                    0,
+                    0
+                ],
+                "rotation_rad": 0,
+                "scale_x": 1,
+                "scale_y": 1,
+                "type": "insert"
+            },
+            {
+                "block": "Ramka",
+                "color": "bylayer",
+                "id": 2,
+                "layer": 1,
+                "position": [
+                    0,
+                    0
+                ],
+                "rotation_rad": 0,
+                "scale_x": 1,
+                "scale_y": 1,
+                "type": "insert"
+            }
+        ],
+        "format": "pongocad-drawing",
+        "layers": [
+            {
+                "color": {
+                    "b": 242,
+                    "g": 235,
+                    "r": 230
+                },
+                "frozen": false,
+                "id": 1,
+                "linetype": "Continuous",
+                "lineweight": "default",
+                "locked": false,
+                "name": "0",
+                "visible": true
+            },
+            {
+                "color": {
+                    "b": 255,
+                    "g": 0,
+                    "r": 0
+                },
+                "frozen": false,
+                "id": 6,
+                "linetype": "Continuous",
+                "lineweight": "default",
+                "locked": false,
+                "name": "SUWH",
+                "visible": true
+            }
+        ],
+        "layouts": [
+        ],
+        "linetype_scale": 1,
+        "linetypes": [
+            {
+                "description": "Ciągła",
+                "name": "Continuous",
+                "pattern": [
+                ]
+            },
+            {
+                "description": "Kreskowa __ __ __ __",
+                "name": "HIDDEN",
+                "pattern": [
+                    6.35,
+                    -3.175
+                ]
+            },
+            {
+                "description": "Kreskowa (.5x) _ _ _ _ _",
+                "name": "HIDDEN2",
+                "pattern": [
+                    3.175,
+                    -1.5875
+                ]
+            },
+            {
+                "description": "Długa kreska ____ ____",
+                "name": "DASHED",
+                "pattern": [
+                    12.7,
+                    -6.35
+                ]
+            },
+            {
+                "description": "Osiowa ____ _ ____ _",
+                "name": "CENTER",
+                "pattern": [
+                    31.75,
+                    -6.35,
+                    6.35,
+                    -6.35
+                ]
+            },
+            {
+                "description": "Osiowa (.5x) ___ _ ___ _",
+                "name": "CENTER2",
+                "pattern": [
+                    19.05,
+                    -3.175,
+                    3.175,
+                    -3.175
+                ]
+            },
+            {
+                "description": "Dwupunktowa ____ _ _ ____",
+                "name": "PHANTOM",
+                "pattern": [
+                    31.75,
+                    -6.35,
+                    6.35,
+                    -6.35,
+                    6.35,
+                    -6.35
+                ]
+            },
+            {
+                "description": "Kreska-kropka __ . __ .",
+                "name": "DASHDOT",
+                "pattern": [
+                    12.7,
+                    -6.35,
+                    0,
+                    -6.35
+                ]
+            },
+            {
+                "description": "Kropkowa . . . . . .",
+                "name": "DOT",
+                "pattern": [
+                    0,
+                    -6.35
+                ]
+            }
+        ],
+        "name": "Rysunek1",
+        "schema_version": 14,
+        "table_styles": [
+            {
+                "align_h": "left",
+                "borders": "all",
+                "data_height": 2.5,
+                "decimal_separator": ",",
+                "decimals": 2,
+                "header_height": 2.5,
+                "margin": 1,
+                "name": "Standard",
+                "text_style": "Standard",
+                "title_height": 3.5
+            }
+        ],
+        "text_styles": [
+            {
+                "fixed_height": 0,
+                "font": "Arial",
+                "name": "Standard",
+                "oblique_rad": 0,
+                "width_factor": 1
+            }
+        ]
+    },
+    "format": "pongocad-package",
+    "id": "a/b",
+    "licence": "CC0-1.0",
+    "mapSigns": {
+        "elsewhere": 0.75,
+        "scale": 500
+    },
+    "name": "Znaki – próba",
+    "packageVersion": "0.1.0",
+    "scripts": [
+        {
+            "name": "rząd_1.py",
+            "text": "print('żółw')\n"
+        }
+    ],
+    "version": 1
+}

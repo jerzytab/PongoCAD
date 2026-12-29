@@ -1,0 +1,3 @@
+# Only the list of packages is needed to make the container.
+*
+!packaging

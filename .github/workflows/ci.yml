@@ -1,0 +1,72 @@
+# Runs in the copy of the repository on GitHub: the one on Gitea has no runner.
+name: CI
+
+on:
+  push:
+    branches: [ main, development ]
+  pull_request:
+    branches: [ main, development ]
+
+# A newer push replaces the run of the one before.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# The jobs only read the code.
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Linux (${{ matrix.preset }})
+    timeout-minutes: 90
+    runs-on: ubuntu-24.04
+    # The system the package is made on: the oldest compiler and Qt that PongoCAD supports.
+    container: debian:13@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [ ci-linux, asan-ubsan ]
+    env:
+      QT_QPA_PLATFORM: offscreen
+      ASAN_OPTIONS: detect_leaks=0
+    steps:
+      - name: Install Git
+        run: apt-get update && apt-get install -y --no-install-recommends git ca-certificates
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the compiler and Qt
+        run: apt-get install -y --no-install-recommends $(cat packaging/linux/debian-packages.txt)
+      - run: cmake --preset ${{ matrix.preset }}
+      - run: cmake --build --preset ${{ matrix.preset }} --parallel 4
+      - name: Show the space on the disk
+        if: ${{ always() }}
+        run: df -h . && du -sh build
+      # One after another: the tests share temporary files and settings.
+      - run: ctest --preset ${{ matrix.preset }}
+
+  windows:
+    name: Windows
+    timeout-minutes: 150
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: msys2 {0}
+    env:
+      QT_QPA_PLATFORM: offscreen
+      QT_QPA_FONTDIR: C:/Windows/Fonts
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2.35.0
+        with:
+          msystem: UCRT64
+          update: true
+          install: git
+          pacboy: gcc:p cmake:p ninja:p qt6-base:p qt6-svg:p python:p
+      - run: cmake --preset ci-windows
+      - run: cmake --build --preset ci-windows --parallel 4
+      # The copy of Qt beside the programs does not know where MSYS2 keeps its plugins.
+      - run: QT_PLUGIN_PATH="$(cygpath -m "$MINGW_PREFIX/share/qt6/plugins")" bash tests/run-each.sh build/ci-windows

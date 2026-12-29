@@ -1,0 +1,169 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 25,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {
+        "PONGOCAD_BUILD_TESTS": "ON",
+        "PONGOCAD_WARNINGS_AS_ERRORS": "ON"
+      }
+    },
+    {
+      "name": "debug",
+      "displayName": "Debug",
+      "description": "Debug build with tests enabled",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
+    },
+    {
+      "name": "release",
+      "displayName": "Release",
+      "description": "Optimized Release build",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
+      "name": "package",
+      "displayName": "Release package",
+      "description": "What is given to users (cpack)",
+      "inherits": "release",
+      "generator": "Ninja",
+      "cacheVariables": {
+        "PONGOCAD_BUILD_TESTS": "OFF",
+        "PONGOCAD_WARNINGS_AS_ERRORS": "OFF"
+      }
+    },
+    {
+      "name": "asan-ubsan",
+      "displayName": "Debug with ASan & UBSan",
+      "description": "Debug build with AddressSanitizer and UndefinedBehaviorSanitizer",
+      "inherits": "debug",
+      "cacheVariables": {
+        "CMAKE_CXX_FLAGS_DEBUG": "-g1 -gz",
+        "PONGOCAD_ENABLE_SANITIZERS": "ON",
+        "PONGOCAD_WARNINGS_AS_ERRORS": "OFF"
+      }
+    },
+    {
+      "name": "fuzz",
+      "displayName": "Fuzzing (Clang on Linux)",
+      "inherits": "base",
+      "generator": "Ninja",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "CMAKE_CXX_COMPILER": "clang++",
+        "PONGOCAD_BUILD_FUZZERS": "ON",
+        "PONGOCAD_BUILD_TESTS": "OFF",
+        "PONGOCAD_WARNINGS_AS_ERRORS": "OFF"
+      }
+    },
+    {
+      "name": "ci-linux",
+      "displayName": "CI Linux",
+      "inherits": "debug",
+      "generator": "Ninja",
+      "cacheVariables": {
+        "PONGOCAD_WARNINGS_AS_ERRORS": "OFF"
+      }
+    },
+    {
+      "name": "ci-windows",
+      "displayName": "CI Windows",
+      "inherits": "debug",
+      "generator": "Ninja",
+      "cacheVariables": {
+        "CMAKE_CXX_FLAGS_DEBUG": "-g0",
+        "PONGOCAD_WARNINGS_AS_ERRORS": "OFF"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "fuzz",
+      "configurePreset": "fuzz",
+      "targets": ["pongocad_fuzz_drawing", "pongocad_fuzz_dxf", "pongocad_fuzz_packages"]
+    },
+    {
+      "name": "debug",
+      "configurePreset": "debug"
+    },
+    {
+      "name": "release",
+      "configurePreset": "release"
+    },
+    {
+      "name": "package",
+      "configurePreset": "package"
+    },
+    {
+      "name": "asan-ubsan",
+      "configurePreset": "asan-ubsan"
+    },
+    {
+      "name": "ci-linux",
+      "configurePreset": "ci-linux"
+    },
+    {
+      "name": "ci-windows",
+      "configurePreset": "ci-windows"
+    }
+  ],
+  "packagePresets": [
+    {
+      "name": "package",
+      "configurePreset": "package"
+    },
+    {
+      "name": "installer",
+      "displayName": "Installer (Inno Setup 6)",
+      "configurePreset": "package",
+      "generators": ["INNOSETUP"]
+    },
+    {
+      "name": "package-source",
+      "configurePreset": "package",
+      "configFile": "CPackSourceConfig.cmake"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "debug",
+      "configurePreset": "debug",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "asan-ubsan",
+      "configurePreset": "asan-ubsan",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "ci-linux",
+      "configurePreset": "ci-linux",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "ci-windows",
+      "configurePreset": "ci-windows",
+      "output": {
+        "outputOnFailure": true
+      }
+    }
+  ]
+}

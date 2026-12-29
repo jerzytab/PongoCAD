@@ -1,0 +1,13 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: PongoCAD
+Source: https://github.com/jerzytab/PongoCAD
+
+Files: *
+Copyright: 2026 the PongoCAD authors
+License: GPL-3.0-or-later
+ On Debian systems the text is in /usr/share/common-licenses/GPL-3.
+
+Files: third_party/libdxfrw/*
+Copyright: the libdxfrw and LibreCAD authors
+License: GPL-2.0-or-later
+ On Debian systems the text is in /usr/share/common-licenses/GPL-2.

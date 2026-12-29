@@ -1,0 +1,21 @@
+{
+    "author": "Ktoś",
+    "description": "Opis\nw dwóch wierszach",
+    "drawing": 7,
+    "format": "pongocad-package",
+    "id": "znaki-proba",
+    "licence": "CC0-1.0",
+    "mapSigns": {
+        "elsewhere": 0.75,
+        "scale": 500
+    },
+    "name": "Znaki – próba",
+    "packageVersion": "0.1.0",
+    "scripts": [
+        {
+            "name": "rząd_1.py",
+            "text": "print('żółw')\n"
+        }
+    ],
+    "version": 1
+}

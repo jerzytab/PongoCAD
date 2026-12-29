@@ -1,0 +1,12 @@
+g++
+cmake
+ninja-build
+git
+ca-certificates
+dpkg-dev
+file
+qt6-base-dev
+qt6-svg-dev
+libgl-dev
+fonts-noto-core
+python3

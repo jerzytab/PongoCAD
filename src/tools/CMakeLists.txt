@@ -1,0 +1,82 @@
+add_library(pongocad_tools STATIC
+    src/CommandCatalog.cpp
+    src/CommandHelp.cpp
+    src/BuiltinTools.hpp
+    src/DataExtraction.cpp
+    src/DrawOrderTool.cpp
+    src/DrawTools.cpp
+    src/EntityProperties.cpp
+    src/ObjectFilter.cpp
+    src/EditTools.cpp
+    src/TextTools.cpp
+    src/DimensionTools.cpp
+    src/QuickDimensionTool.cpp
+    src/DimensionEditTools.cpp
+    src/CenterMarkTool.cpp
+    src/LayerContentTools.cpp
+    src/LayerTools.cpp
+    src/LeaderTool.cpp
+    src/TableTool.cpp
+    src/BlockParameterTools.cpp
+    src/ConstraintTools.cpp
+    src/BlockTools.cpp
+    src/BoundaryTool.cpp
+    src/ArrayForm.cpp
+    src/ArrayTool.cpp
+    src/ClipboardTools.cpp
+    src/AlignImageTool.cpp
+    src/ClipTool.cpp
+    src/ImageSettingsTool.cpp
+    src/LeaderLinesTool.cpp
+    src/DivideTool.cpp
+    src/InquiryTools.cpp
+    src/ObjectSnapTool.cpp
+    src/OpeningTool.cpp
+    src/PickDirectionTool.cpp
+    src/PolylineEditTool.cpp
+    src/SplineEditTool.cpp
+    src/SelectedObjectsTool.cpp
+    src/GroupTools.cpp
+    src/AlignObjectsTool.cpp
+    src/AlignTextsTool.cpp
+    src/ObjectVisibilityTool.cpp
+    src/SelectTouchingTool.cpp
+    src/SolidTool.cpp
+    src/ChangeSpaceTool.cpp
+    src/QuickMeasureTool.cpp
+    src/RegionTools.cpp
+    src/ConstructionLineTool.cpp
+    src/RevisionCloudTool.cpp
+    src/DonutTool.cpp
+    src/MultilineTools.cpp
+    src/WipeoutTool.cpp
+    src/StretchTools.cpp
+    src/SheetViewTool.cpp
+    src/SlopeTool.cpp
+    src/HatchTool.cpp
+    src/MeasureGeometryTool.cpp
+    src/ModifyTools.cpp
+    src/Message.cpp
+    src/Tool.cpp
+    src/ToolInput.cpp
+    src/UcsTool.cpp
+)
+add_library(PongoCAD::tools ALIAS pongocad_tools)
+
+target_include_directories(pongocad_tools
+    PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+        $<INSTALL_INTERFACE:include>
+)
+
+target_link_libraries(pongocad_tools
+    PUBLIC
+        PongoCAD::core_geometry
+        PongoCAD::core_model
+        PongoCAD::core_commands
+        PongoCAD::core_snap
+        PongoCAD::core_text
+    PRIVATE
+        pongocad_warnings
+        pongocad_sanitizers
+)

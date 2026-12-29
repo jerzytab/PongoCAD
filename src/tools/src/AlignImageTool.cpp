@@ -1,0 +1,177 @@
+// FITIMAGE: two places known both on a picture and in the drawing put the
+// picture where it belongs, with its scale and rotation.
+
+#include "BuiltinTools.hpp"
+
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/geometry/Tolerance.hpp>
+
+#include <array>
+#include <format>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace pongocad::tools::detail {
+
+namespace {
+
+namespace geo = core::geometry;
+namespace model = core::model;
+
+const model::RasterImage* imageOf(const model::Document& document, model::EntityId id) {
+    const auto* entity = document.findEntity(id);
+    return entity != nullptr ? std::get_if<model::RasterImage>(&entity->geometry) : nullptr;
+}
+
+/// points: from, to, from, to. With one pair the picture only moves.
+model::RasterImage aligned(const model::RasterImage& image, const std::vector<geo::Vec2>& points) {
+    geo::Vec2 turn{1.0, 0.0}; // the rotation and the scale together
+    if (points.size() >= 4) {
+        const auto from = points[2] - points[0];
+        const auto to = points[3] - points[1];
+        turn = geo::Vec2{from.dot(to), from.cross(to)} / from.lengthSquared();
+    }
+    return image.withPointsMoved([&](const geo::Vec2& p) {
+        const auto d = p - points[0];
+        return points[1] + geo::Vec2{d.x * turn.x - d.y * turn.y, d.x * turn.y + d.y * turn.x};
+    });
+}
+
+class AlignImageTool final : public Tool {
+public:
+    [[nodiscard]] ToolKind kind() const noexcept override { return ToolKind::AlignImage; }
+    [[nodiscard]] bool acquiresPoints() const noexcept override { return image_.isValid(); }
+
+    void start(ToolHost& host) override {
+        const auto& document = host.document();
+        std::vector<model::EntityId> chosen;
+        for (const auto id : host.selection()) {
+            if (imageOf(document, id) != nullptr) {
+                chosen.push_back(id);
+            }
+        }
+        if (chosen.empty()) { // the only one needs no pointing at
+            for (const auto& entity : document.entities()) {
+                if (entity.space == document.currentSpace() && imageOf(document, entity.id) != nullptr) {
+                    chosen.push_back(entity.id);
+                }
+            }
+        }
+        if (chosen.empty()) {
+            host.prompt("FITIMAGE There is no image in the drawing. Attach one with IMAGEATTACH.");
+            markFinished();
+            return;
+        }
+        if (chosen.size() == 1) {
+            image_ = chosen.front();
+        }
+        ask(host);
+    }
+
+    void onPoint(ToolHost& host, const geo::Vec2& point) override {
+        if (!image_.isValid()) {
+            if (const auto id = host.pickEntityOnAnyLayer(point); id && imageOf(host.document(), *id) != nullptr) {
+                image_ = *id;
+            } else {
+                host.prompt("FITIMAGE There is no image here.");
+            }
+            ask(host);
+            return;
+        }
+        const bool second = points_.size() >= 2;
+        if (second && geo::areClose(point, points_[points_.size() - 2])) {
+            host.prompt("FITIMAGE The second point must be different from the first one.");
+            return;
+        }
+        points_.push_back(point);
+        if (points_.size() == 4) {
+            apply(host);
+        } else {
+            ask(host);
+        }
+    }
+
+    bool onKeyword(ToolHost& host, std::string_view keyword) override {
+        if (keyword != "U" || points_.empty()) {
+            return false;
+        }
+        points_.pop_back();
+        ask(host);
+        return true;
+    }
+
+    void finish(ToolHost& host) override {
+        if (points_.size() == 2) {
+            apply(host);
+        } else {
+            Tool::finish(host);
+        }
+    }
+
+    [[nodiscard]] ToolPreview preview(
+        const model::Document& document, std::span<const model::EntityId> /*selection*/, const geo::Vec2& target
+    ) const override {
+        ToolPreview out;
+        const auto* image = imageOf(document, image_);
+        if (image == nullptr || points_.empty()) {
+            return out;
+        }
+        auto points = points_;
+        if (points.size() % 2 == 1) {
+            points.push_back(target);
+        }
+        for (std::size_t i = 0; i + 1 < points.size(); i += 2) {
+            out.shapes.push_back({geo::LineSegment{points[i], points[i + 1]}, PreviewStyle::Guide});
+        }
+        if (points.size() < 4 || !geo::areClose(points[1], points[3])) {
+            out.shapes.push_back({aligned(*image, points), PreviewStyle::Ghost});
+        }
+        return out;
+    }
+
+private:
+    void apply(ToolHost& host) {
+        const auto* entity = host.document().findEntity(image_);
+        if (entity == nullptr || imageOf(host.document(), image_) == nullptr) { // taken away by undo
+            markFinished();
+            return;
+        }
+        auto after = *entity;
+        const auto before = std::get<model::RasterImage>(entity->geometry);
+        const auto image = aligned(before, points_);
+        after.geometry = image;
+        host.execute(std::make_unique<core::commands::ModifyEntitiesCommand>(std::vector{*entity}, std::vector{std::move(after)}, "FITIMAGE"));
+        if (points_.size() == 4) {
+            const auto turn = image.rotation() - before.rotation();
+            host.prompt(msg(
+                "FITIMAGE Image fitted: scale {:.6g}, rotation {:.4f}°, width {}.", image.width() / before.width(),
+                geo::Angle::fromRadians(std::remainder(turn.radians(), geo::kTwoPi)).degrees(), shownLength(host.document(), image.width())
+            ));
+        } else {
+            host.prompt("FITIMAGE Image moved.");
+        }
+        markFinished();
+    }
+
+    void ask(ToolHost& host) const {
+        static constexpr std::array kQuestions{
+            "FITIMAGE Pick the first known point on the image:",
+            "FITIMAGE Pick where this point belongs in the drawing or type its coordinates:",
+            "FITIMAGE Pick the second known point on the image, best far from the first one, or [Undo (U)], Enter only moves the image:",
+            "FITIMAGE Pick where the second point belongs in the drawing or type its coordinates:",
+        };
+        host.prompt(image_.isValid() ? kQuestions[points_.size()] : "FITIMAGE Select the frame of an image:");
+    }
+
+    model::EntityId image_{};
+};
+
+} // namespace
+
+std::unique_ptr<Tool> makeAlignImageTool() {
+    return std::make_unique<AlignImageTool>();
+}
+
+} // namespace pongocad::tools::detail

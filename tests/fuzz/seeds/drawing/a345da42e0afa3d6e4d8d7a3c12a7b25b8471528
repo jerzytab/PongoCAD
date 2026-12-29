@@ -1,0 +1,5 @@
+{"format": "microcad-drawing", "schema_version": 2, "name": "stary",
+        "active_layer": 1, "active": {"color": "bylayer"},
+        "layers": [{"id": 1, "name": "0", "color": {"r": 1, "g": 2, "b": 3},
+                    "visible": true, "frozen": false, "locked": false}],
+        "entities": [{"id": 1, "type": "point", "layer": 1, "color": "bylayer", "linetype": "NIEMA", "position": [0, 0]}]}

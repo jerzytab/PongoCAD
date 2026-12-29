@@ -1,0 +1,6 @@
+{"format": "microcad-drawing", "schema_version": 6, "name": "stary",
+        "active_layer": 1, "active": {"color": "bylayer"},
+        "layers": [{"id": 1, "name": "0", "color": {"r": 1, "g": 2, "b": 3},
+                    "visible": true, "frozen": false, "locked": false}],
+        "entities": [{"id": 1, "type": "text", "layer": 1, "color": "bylayer", "position": [0, 0], "height": 2.5,
+                      "rotation_rad": 0, "style": "NIEMA", "content": "a", "align_h": "left", "align_v": "baseline"}]}

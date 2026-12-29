@@ -1,0 +1,35 @@
+# Build directories
+build/
+cmake-build-*/
+out/
+
+# IDE directories
+.idea/
+.vscode/
+.vs/
+*.user
+*.suo
+
+# vcpkg
+vcpkg_installed/
+
+# Compiled binaries and libraries
+*.exe
+*.dll
+*.so
+*.dylib
+*.a
+*.lib
+*.obj
+*.o
+
+# Testing
+Testing/
+CTestTestfile.cmake
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Files that break the program, left by tests/fuzz/run.sh
+found/

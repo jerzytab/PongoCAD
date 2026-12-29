@@ -1,0 +1,130 @@
+// DRAWORDER: which objects cover which. BRINGTOFRONT, SENDTOBACK, BRINGABOVE and
+// SENDUNDER are the same with the option already chosen.
+
+#include "BuiltinTools.hpp"
+
+#include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/model/DrawOrder.hpp>
+
+#include <algorithm>
+#include <format>
+#include <memory>
+#include <optional>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace pongocad::tools::detail {
+
+namespace {
+
+namespace model = core::model;
+using model::DrawMove;
+
+class DrawOrderTool final : public Tool {
+public:
+    explicit DrawOrderTool(ToolKind kind) : kind_{kind} {
+        switch (kind) {
+            case ToolKind::BringToFront: move_ = DrawMove::Front; break;
+            case ToolKind::SendToBack: move_ = DrawMove::Back; break;
+            case ToolKind::BringAbove: move_ = DrawMove::Above; break;
+            case ToolKind::SendBelow: move_ = DrawMove::Below; break;
+            default: break;
+        }
+    }
+
+    [[nodiscard]] ToolKind kind() const noexcept override { return kind_; }
+    [[nodiscard]] bool requiresSelection() const noexcept override { return true; }
+    [[nodiscard]] bool acquiresPoints() const noexcept override { return false; }
+    [[nodiscard]] bool wantsMoreObjects() const noexcept override { return asked_ && !isFinished(); }
+
+    /// Called once more when the references are selected.
+    void start(ToolHost& host) override {
+        const auto selection = host.selection();
+        if (!asked_) {
+            ids_.assign(selection.begin(), selection.end());
+            if (move_) {
+                choose(host, *move_);
+            } else {
+                host.prompt("DRAWORDER Enter an option [Above object (A)/Under object (U)/Front (F)/Back (B)] <Back>:");
+            }
+            return;
+        }
+        std::vector<model::EntityId> references{selection.begin(), selection.end()};
+        std::erase_if(references, [&](auto id) { return std::ranges::contains(ids_, id); });
+        if (references.empty()) {
+            host.clearSelection();
+            host.prompt("DRAWORDER These are the objects being moved. Select others as reference [Enter = done]:");
+            return;
+        }
+        apply(host, references);
+    }
+
+    void onPoint(ToolHost& /*host*/, const core::geometry::Vec2& /*point*/) override {}
+
+    bool onKeyword(ToolHost& host, std::string_view keyword) override {
+        if (asked_) {
+            return false;
+        }
+        if (keyword == "A") {
+            choose(host, DrawMove::Above);
+        } else if (keyword == "U") {
+            choose(host, DrawMove::Below);
+        } else if (keyword == "F") {
+            choose(host, DrawMove::Front);
+        } else if (keyword == "B") {
+            choose(host, DrawMove::Back);
+        } else {
+            return false;
+        }
+        return true;
+    }
+
+    void finish(ToolHost& host) override {
+        if (asked_) {
+            Tool::finish(host);
+        } else {
+            choose(host, DrawMove::Back);
+        }
+    }
+
+private:
+    void choose(ToolHost& host, DrawMove move) {
+        move_ = move;
+        if (move == DrawMove::Front || move == DrawMove::Back) {
+            apply(host, {});
+            return;
+        }
+        asked_ = true;
+        host.clearSelection();
+        host.prompt(msg(
+            "DRAWORDER Select the reference objects to go {} [Enter = done]:",
+            move == DrawMove::Above ? "above" : "under"
+        ));
+    }
+
+    void apply(ToolHost& host, const std::vector<model::EntityId>& references) {
+        auto places = model::placesAfterMove(host.document(), ids_, *move_, references);
+        markFinished();
+        host.clearSelection();
+        if (places.empty()) {
+            host.prompt("DRAWORDER The objects are already there.");
+            return;
+        }
+        host.execute(std::make_unique<core::commands::SetDrawOrderCommand>(std::move(places)));
+        host.prompt(msg("DRAWORDER Objects moved: {}", ids_.size()));
+    }
+
+    ToolKind kind_;
+    std::optional<DrawMove> move_{};
+    bool asked_{false}; ///< for the references
+    std::vector<model::EntityId> ids_{};
+};
+
+} // namespace
+
+std::unique_ptr<Tool> makeDrawOrderTool(ToolKind kind) {
+    return std::make_unique<DrawOrderTool>(kind);
+}
+
+} // namespace pongocad::tools::detail

@@ -1,0 +1,57 @@
+add_library(pongocad_core_model STATIC
+    src/Annotations.cpp
+    src/Associations.cpp
+    src/DimensionBreaks.cpp
+    src/Block.cpp
+    src/BlockAlignment.cpp
+    src/BlockParameters.cpp
+    src/BlockTies.cpp
+    src/CopiedTies.cpp
+    src/BlockFormulas.cpp
+    src/ConstraintSolver.cpp
+    src/Calculator.cpp
+    src/Document.cpp
+    src/DrawOrder.cpp
+    src/Blend.cpp
+    src/EditGeometry.cpp
+    src/Fields.cpp
+    src/Groups.cpp
+    src/PolylineEdit.cpp
+    src/HatchBoundary.cpp
+    src/LayerHistory.cpp
+    src/LayerState.cpp
+    src/Layout.cpp
+    src/Measure.cpp
+    src/Multiline.cpp
+    src/MultilineEdit.cpp
+    src/RasterImage.cpp
+    src/Lasso.cpp
+    src/ObjectOutline.cpp
+    src/TouchingObjects.cpp
+    src/References.cpp
+    src/Regions.cpp
+    src/SeenThrough.cpp
+    src/SelectionSet.cpp
+    src/SlopeStrokes.cpp
+    src/Stretch.cpp
+    src/Ucs.cpp
+    src/Units.cpp
+    src/View.cpp
+)
+add_library(PongoCAD::core_model ALIAS pongocad_core_model)
+
+target_include_directories(pongocad_core_model
+    PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+        $<INSTALL_INTERFACE:include>
+)
+
+target_link_libraries(pongocad_core_model
+    PUBLIC
+        PongoCAD::core_geometry
+        PongoCAD::core_index
+    PRIVATE
+        PongoCAD::core_text
+        pongocad_warnings
+        pongocad_sanitizers
+)

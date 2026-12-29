@@ -1,0 +1,337 @@
+add_library(pongocad_ui STATIC
+    include/pongocad/ui/AboutDialog.hpp
+    include/pongocad/ui/CadIcons.hpp
+    include/pongocad/ui/CanvasWidget.hpp
+    include/pongocad/ui/ModelDivision.hpp
+    include/pongocad/ui/CommandLineDock.hpp
+    include/pongocad/ui/CommandPrompt.hpp
+    include/pongocad/ui/DocumentFile.hpp
+    include/pongocad/ui/LayerCombo.hpp
+    include/pongocad/ui/CalculatorPanel.hpp
+    include/pongocad/ui/ChatPanel.hpp
+    include/pongocad/ui/ChatTools.hpp
+    include/pongocad/ui/DrawingDraft.hpp
+    include/pongocad/ui/LibraryPanel.hpp
+    include/pongocad/ui/MakePackageDialog.hpp
+    include/pongocad/ui/MarketClient.hpp
+    include/pongocad/ui/MarketplaceDialog.hpp
+    include/pongocad/ui/LayerManagerDialog.hpp
+    include/pongocad/ui/LayerStateDialog.hpp
+    include/pongocad/ui/NamedUcsDialog.hpp
+    include/pongocad/ui/CurrentColorDialog.hpp
+    include/pongocad/ui/DataExtractionDialog.hpp
+    include/pongocad/ui/HyperlinkDialog.hpp
+    include/pongocad/ui/LeaderStyleDialog.hpp
+    include/pongocad/ui/MultilineEditDialog.hpp
+    include/pongocad/ui/MultilineStyleDialog.hpp
+    include/pongocad/ui/PointStyleDialog.hpp
+    include/pongocad/ui/RenameDialog.hpp
+    include/pongocad/ui/ScaleListDialog.hpp
+    include/pongocad/ui/HyperlinkTarget.hpp
+    include/pongocad/ui/GroupsDialog.hpp
+    include/pongocad/ui/NamedViewsDialog.hpp
+    include/pongocad/ui/LayerWalkDialog.hpp
+    include/pongocad/ui/DimensionStyleDialog.hpp
+    include/pongocad/ui/TextEditor.hpp
+    include/pongocad/ui/TextStyleDialog.hpp
+    include/pongocad/ui/EntityPainter.hpp
+    include/pongocad/ui/GlyphPainter.hpp
+    include/pongocad/ui/PageSetupDialog.hpp
+    include/pongocad/ui/Plot.hpp
+    include/pongocad/ui/PlotDialog.hpp
+    include/pongocad/ui/CanvasColors.hpp
+    include/pongocad/ui/GradientDialog.hpp
+    include/pongocad/ui/ObjectScaleDialog.hpp
+    include/pongocad/ui/ObjectSnapDialog.hpp
+    include/pongocad/ui/FieldDialog.hpp
+    include/pongocad/ui/HelpView.hpp
+    include/pongocad/ui/ProjectDialog.hpp
+    include/pongocad/ui/HatchDialog.hpp
+    include/pongocad/ui/InsertBlockDialog.hpp
+    include/pongocad/ui/TableDialog.hpp
+    include/pongocad/ui/TableStyleDialog.hpp
+    include/pongocad/ui/StyleTableEdit.hpp
+    include/pongocad/ui/BlockChoiceDialog.hpp
+    include/pongocad/ui/BlockLooksDialog.hpp
+    include/pongocad/ui/BlockParametersDialog.hpp
+    include/pongocad/ui/BlockManagerDialog.hpp
+    include/pongocad/ui/PurgeDialog.hpp
+    include/pongocad/ui/FindDialog.hpp
+    include/pongocad/ui/Transmit.hpp
+    include/pongocad/ui/TransmitDialog.hpp
+    include/pongocad/ui/ReferencesDialog.hpp
+    include/pongocad/ui/ArrayDialog.hpp
+    include/pongocad/ui/SplashScreen.hpp
+    include/pongocad/ui/MakeBlockDialog.hpp
+    include/pongocad/ui/LinetypeDialog.hpp
+    include/pongocad/ui/UnitsDialog.hpp
+    include/pongocad/ui/PropertiesPanel.hpp
+    include/pongocad/ui/QuickSelectDialog.hpp
+    include/pongocad/ui/FilterDialog.hpp
+    include/pongocad/ui/QuickPropertiesPanel.hpp
+    include/pongocad/ui/MainWindow.hpp
+    include/pongocad/ui/Theme.hpp
+    include/pongocad/ui/Viewport.hpp
+    src/AboutDialog.cpp
+    src/CadIcons.cpp
+    src/CanvasWidget.cpp
+    src/CanvasWidgetOnceSnap.cpp
+    src/CanvasWidgetOther.cpp
+    src/CanvasWidgetOverlays.cpp
+    src/CanvasWidgetPaint.cpp
+    src/CanvasWidgetTies.cpp
+    src/Clipboard.cpp
+    src/CommandLineDock.cpp
+    src/CommandPrompt.cpp
+    src/DocumentFile.cpp
+    src/LayerCombo.cpp
+    src/LayerIcons.cpp
+    src/CalculatorPanel.cpp
+    src/ChatInput.hpp
+    src/ChatInput.cpp
+    src/ChatMessageView.hpp
+    src/ChatMessageView.cpp
+    src/ChatPage.hpp
+    src/ChatPage.cpp
+    src/ChatPanel.cpp
+    src/ChatPictures.hpp
+    src/ChatPictures.cpp
+    src/ChatDraftBar.hpp
+    src/ChatDraftBar.cpp
+    src/ChatToolSpecs.hpp
+    src/ChatNumbers.cpp
+    src/ChatToolSpecs.cpp
+    src/DrawingDraft.cpp
+    src/DockPlace.hpp
+    src/MainWindowPanels.cpp
+    src/DockPlace.cpp
+    src/DockTitle.hpp
+    src/DockTitle.cpp
+    src/DrawingPane.hpp
+    src/ModelPanes.hpp
+    src/ScreenPartsDialog.hpp
+    src/ScreenPartsDialog.cpp
+    src/MainWindowScreenParts.cpp
+    src/ModelPanes.cpp
+    src/DrawingPane.cpp
+    src/LibraryPanel.cpp
+    src/MakePackageDialog.cpp
+    src/MarketClient.cpp
+    src/MarketplaceDialog.cpp
+    src/LayerIcons.hpp
+    src/LayerManagerDialog.cpp
+    src/LayerStateDialog.cpp
+    src/NamedUcsDialog.cpp
+    src/GroupsDialog.cpp
+    src/NamedViewsDialog.cpp
+    src/CurrentColorDialog.cpp
+    src/DataExtractionDialog.cpp
+    src/HyperlinkDialog.cpp
+    src/LeaderStyleDialog.cpp
+    src/MainWindowFormat.cpp
+    src/MainWindowModify.cpp
+    src/MainWindowTools.cpp
+    src/MultilineEditDialog.cpp
+    src/MultilinePicture.cpp
+    src/MultilineStyleDialog.cpp
+    src/PointStyleDialog.cpp
+    src/RenameDialog.cpp
+    src/ScaleListDialog.cpp
+    src/FontFiles.cpp
+    src/FontFiles.hpp
+    src/HyperlinkTarget.cpp
+    src/MainWindowInsert.cpp
+    src/MainWindowViews.cpp
+    src/MainWindowUcs.cpp
+    src/LayerWalkDialog.cpp
+    src/DimensionStyleDialog.cpp
+    src/TextStyleDialog.cpp
+    src/TitleBar.cpp
+    src/ApplicationMenu.cpp
+    src/RecentList.cpp
+    src/RecentList.hpp
+    src/ApplicationMenu.hpp
+    src/MainWindowApplicationMenu.cpp
+    src/TitleBar.hpp
+    src/WindowFrame.cpp
+    src/WindowFrame.hpp
+    src/EntityPainter.cpp
+    src/GlyphPainter.cpp
+    src/PageSetupDialog.cpp
+    src/Plot.cpp
+    src/PlotDialog.cpp
+    src/CanvasColors.cpp
+    include/pongocad/ui/CanvasPreferences.hpp
+    src/CanvasPreferences.cpp
+    include/pongocad/ui/ProgramSettings.hpp
+    src/ProgramSettings.cpp
+    include/pongocad/ui/Shortcuts.hpp
+    src/Shortcuts.cpp
+    src/ShortcutsPage.hpp
+    src/ShortcutsPage.cpp
+    include/pongocad/ui/SettingsPage.hpp
+    src/SettingsPage.cpp
+    src/MainWindowSettings.cpp
+    src/MainWindowShortcuts.cpp
+    src/MainWindowPatterns.cpp
+    src/PatternChooser.hpp
+    src/PatternChooser.cpp
+    src/ColorCombo.hpp
+    src/ColorCombo.cpp
+    src/Translated.hpp
+    src/Translated.cpp
+    src/GradientDialog.cpp
+    src/MainWindowProject.cpp
+    src/FieldDialog.cpp
+    src/HelpView.cpp
+    src/ProjectDialog.cpp
+    src/HatchDialog.cpp
+    src/InsertBlockDialog.cpp
+    src/TableDialog.cpp
+    src/TableStyleDialog.cpp
+    src/FractionObject.hpp
+    src/TextEditor.cpp
+    src/TextFormatBar.cpp
+    src/TextFormatBar.hpp
+    src/StyleBar.cpp
+    src/StyleBar.hpp
+    src/BlockChoiceDialog.cpp
+    src/BlockLooksDialog.cpp
+    src/LooksButton.cpp
+    src/BlockParametersDialog.cpp
+    src/BlockManagerDialog.cpp
+    src/PurgeDialog.cpp
+    src/FindDialog.cpp
+    src/MainWindowUtilities.cpp
+    src/MainWindowWriteBlock.cpp
+    src/Transmit.cpp
+    src/TransmitDialog.cpp
+    src/ZipFile.cpp
+    src/ZipFile.hpp
+    src/ArrayDialog.cpp
+    src/SplashScreen.cpp
+    src/MainWindowArray.cpp
+    src/MakeBlockDialog.cpp
+    src/MainWindowBlocks.cpp
+    src/MainWindowBlockLooks.cpp
+    src/MainWindowCalculator.cpp
+    src/MainWindowChat.cpp
+    src/MainWindowReferences.cpp
+    src/ReferencesDialog.cpp
+    include/pongocad/ui/ImageStore.hpp
+    include/pongocad/ui/AttachImageDialog.hpp
+    src/AttachImageDialog.cpp
+    include/pongocad/ui/ImageAdjustDialog.hpp
+    src/ImageAdjustDialog.cpp
+    src/PictureLook.cpp
+    include/pongocad/ui/AttributeDialogs.hpp
+    src/AttributeDialogs.cpp
+    src/ImageStore.cpp
+    src/MainWindowFields.cpp
+    src/MainWindowHelp.cpp
+    src/MainWindowImages.cpp
+    src/WorldFile.cpp
+    src/ReadPicture.cpp
+    src/LayoutTabButton.hpp
+    src/LayoutTabButton.cpp
+    src/LinetypeDialog.cpp
+    src/MeasurePainter.hpp
+    src/MeasurePainter.cpp
+    src/UnitsDialog.cpp
+    src/LineStyleWidgets.cpp
+    src/LineStyleWidgets.hpp
+    src/PropertiesPanel.cpp
+    src/QuickSelectDialog.cpp
+    src/FilterDialog.cpp
+    src/QuickPropertiesPanel.cpp
+    src/MainWindow.cpp
+    src/MainWindowDrawings.cpp
+    src/MainWindowTiles.cpp
+    src/MainWindowFile.cpp
+    src/MainWindowAnnotations.cpp
+    src/MainWindowLayouts.cpp
+    src/ObjectScaleDialog.cpp
+    src/ObjectSnapDialog.cpp
+    src/MainWindowLibrary.cpp
+    src/MainWindowMenus.cpp
+    src/MainWindowShared.hpp
+    src/MainWindowScripts.cpp
+    src/MainWindowStartPage.cpp
+    src/MainWindowStatusBar.cpp
+    src/MainWindowToolbars.cpp
+    src/Theme.cpp
+    src/Viewport.cpp
+)
+add_library(PongoCAD::ui ALIAS pongocad_ui)
+
+set_target_properties(pongocad_ui PROPERTIES
+    AUTOMOC ON
+)
+
+target_include_directories(pongocad_ui
+    PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+        $<INSTALL_INTERFACE:include>
+)
+
+target_link_libraries(pongocad_ui
+    PUBLIC
+        PongoCAD::core_geometry
+        PongoCAD::core_model
+        PongoCAD::core_commands
+        PongoCAD::core_snap
+        PongoCAD::core_text
+        PongoCAD::tools
+        PongoCAD::io_native
+        PongoCAD::io_dxf
+        PongoCAD::io_package
+        PongoCAD::io_patterns
+        PongoCAD::assistant
+        PongoCAD::automation
+        Qt6::Core
+        Qt6::Gui
+        Qt6::Widgets
+        Qt6::PrintSupport
+        Qt6::Svg
+    PRIVATE
+        Qt6::Network
+        pongocad_warnings
+        pongocad_sanitizers
+)
+
+if(WIN32)
+    target_link_libraries(pongocad_ui PRIVATE windowscodecs ole32 uuid)
+endif()
+
+# Hand-drawn CAD icons (16 px grid, JetBrains New UI style), compiled in as
+# Qt resources under :/icons/cad/. CadIcons falls back to painted icons for
+# ids that have no SVG yet.
+file(GLOB PONGOCAD_CAD_ICON_FILES CONFIGURE_DEPENDS
+    RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/icons/cad/*.svg"
+)
+qt_add_resources(pongocad_ui "cad_icons"
+    PREFIX "/"
+    FILES ${PONGOCAD_CAD_ICON_FILES}
+)
+
+# Arrows and marks of lists, fields and check boxes; they are seen on both looks of the program.
+qt_add_resources(pongocad_ui "controls"
+    PREFIX "/"
+    FILES
+        icons/controls/arrow_down.svg
+        icons/controls/arrow_up.svg
+        icons/controls/check.svg
+        icons/controls/partly.svg
+        icons/controls/radio.svg
+)
+
+# The logo of the program; the .ico of the executable has the same pictures.
+qt_add_resources(pongocad_ui "logo"
+    PREFIX "/"
+    FILES
+        icons/logo/pongocad_16.png
+        icons/logo/pongocad_24.png
+        icons/logo/pongocad_48.png
+        icons/logo/pongocad_256.png
+)
