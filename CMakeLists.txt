@@ -5,7 +5,7 @@ project(PongoCAD
     DESCRIPTION "Desktop 2D CAD Editor in C++23 and Qt 6 with DXF support"
     LANGUAGES CXX
 )
-set(PONGOCAD_RELEASE_NAME "Universalis") # shown beside the version while the program starts
+set(PONGOCAD_RELEASE_NAME "Prototypus") # shown beside the version while the program starts
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
