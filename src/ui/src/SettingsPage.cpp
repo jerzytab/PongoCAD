@@ -27,6 +27,7 @@
 #include <QScrollArea>
 #include <QSlider>
 #include <QStackedWidget>
+#include <QTimer>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -92,6 +93,18 @@ QFormLayout* addForm(QVBoxLayout* layout) {
     form->setFieldGrowthPolicy(QFormLayout::FieldsStayAtSizeHint);
     layout->addLayout(form);
     return form;
+}
+
+/// The control of a row; the first one where a few stand side by side.
+QWidget* fieldOf(const QFormLayout& form, int row) {
+    auto* item = form.itemAt(row, QFormLayout::FieldRole);
+    if (item == nullptr) {
+        return nullptr;
+    }
+    if (item->layout() != nullptr) {
+        item = item->layout()->itemAt(0);
+    }
+    return item != nullptr ? item->widget() : nullptr;
 }
 
 } // namespace
@@ -445,6 +458,44 @@ void SettingsPage::addChatPage(const ChatServices& chat) {
 void SettingsPage::showChat() { list_->setCurrentRow(chatPage_); }
 
 void SettingsPage::showShortcuts() { list_->setCurrentRow(shortcutsPage_); }
+
+std::vector<SettingPlace> SettingsPage::places() const {
+    std::vector<SettingPlace> out;
+    for (int i = 0; i < pages_->count(); ++i) {
+        const QString page = list_->item(i)->text();
+        out.push_back({page, {}, pages_->widget(i)});
+        for (auto* check : pages_->widget(i)->findChildren<QCheckBox*>()) {
+            out.push_back({check->text(), page, check});
+        }
+        for (const auto* form : pages_->widget(i)->findChildren<QFormLayout*>()) {
+            for (int row = 0; row < form->rowCount(); ++row) {
+                const auto* item = form->itemAt(row, QFormLayout::LabelRole);
+                const auto* label = item != nullptr ? qobject_cast<QLabel*>(item->widget()) : nullptr;
+                auto* control = fieldOf(*form, row);
+                if (label != nullptr && control != nullptr && !label->text().isEmpty()) {
+                    out.push_back({QString{label->text()}.remove(QLatin1Char{':'}), page, control});
+                }
+            }
+        }
+    }
+    return out;
+}
+
+void SettingsPage::showPlace(QWidget& control) {
+    for (int i = 0; i < pages_->count(); ++i) {
+        auto* page = pages_->widget(i);
+        if (page != &control && !page->isAncestorOf(&control)) {
+            continue;
+        }
+        list_->setCurrentRow(i);
+        if (page != &control) {
+            control.setFocus(Qt::ShortcutFocusReason);
+            // A page shown for the first time has no places of controls yet.
+            QTimer::singleShot(0, &control, [scroll = qobject_cast<QScrollArea*>(page), &control] { scroll->ensureWidgetVisible(&control); });
+        }
+        return;
+    }
+}
 
 void SettingsPage::addShortcutsPage() {
     shortcutsPage_ = list_->count();

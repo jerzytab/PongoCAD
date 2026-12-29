@@ -36,7 +36,7 @@ const char* const kCommandProperty = "pongoCommand";
 bool worksEverywhere(const QString& action) {
     static constexpr std::array kNames{
         "NEW", "OPEN", "QSAVE", "SAVEAS", "CLOSE", "CLOSEALL", "PRINT", "EXPORTPDF", "PAGESETUP", "DWGPROPS",
-        "QUIT", "ABOUT", "SCRIPT", "MARKETPLACE", "OPTIONS", "HELP", "go.nextDrawing", "go.previousDrawing"
+        "QUIT", "ABOUT", "SCRIPT", "MARKETPLACE", "OPTIONS", "HELP", "SEARCH", "go.nextDrawing", "go.previousDrawing"
     };
     return std::ranges::any_of(kNames, [&](const char* name) { return action == QLatin1String{name}; });
 }
@@ -97,13 +97,21 @@ void MainWindow::applyShortcuts() {
     }
 }
 
+bool MainWindow::isDrawingShown() const {
+    return centralStack_->currentWidget() == drawingPageWidget_;
+}
+
+bool MainWindow::canRunNow(const QString& action) const {
+    return (worksEverywhere(action) || isDrawingShown()) && (keyHandlers_.contains(action) || isCommandUsable(action));
+}
+
 void MainWindow::runShortcut(const QString& action) {
-    if (!worksEverywhere(action) && centralStack_->currentWidget() != drawingPageWidget_) {
+    if (!canRunNow(action)) {
         return;
     }
     if (const auto handler = keyHandlers_.find(action); handler != keyHandlers_.end()) {
         handler->second();
-    } else if (isCommandUsable(action)) {
+    } else {
         recordCommand(action);
     }
 }

@@ -13,8 +13,6 @@
 
 namespace pongocad::ui {
 
-namespace {
-
 QString plainAbout(std::string_view command) {
     const auto* help = tools::findHelp(command);
     if (help == nullptr) {
@@ -27,8 +25,6 @@ QString plainAbout(std::string_view command) {
     }
     return text;
 }
-
-} // namespace
 
 void MainWindow::showApplicationMenu() {
     using Menu = ApplicationMenu;

@@ -27,6 +27,13 @@ struct KeyActionRow {
     QString command; ///< its name as typed; empty when it is not a command
 };
 
+/// One setting, or a whole page.
+struct SettingPlace {
+    QString title;
+    QString page; ///< empty when it is a page itself
+    QWidget* control;
+};
+
 /// OPTIONS: the settings of the program in a tab. Every change works at once.
 class SettingsPage final : public QWidget {
     Q_OBJECT
@@ -41,6 +48,10 @@ public:
     /// Turns to the page of the AI chat.
     void showChat();
     void showShortcuts();
+    /// All there are, in the order of the pages.
+    [[nodiscard]] std::vector<SettingPlace> places() const;
+    /// Turns to the page of the control and gives it the keyboard.
+    void showPlace(QWidget& control);
 
 signals:
     void preferencesEdited(const pongocad::ui::CanvasPreferences& preferences);

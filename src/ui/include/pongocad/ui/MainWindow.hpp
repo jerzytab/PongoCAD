@@ -75,6 +75,7 @@ struct ChatServices;
 class LibraryPanel;
 class PropertiesPanel;
 class QuickPropertiesPanel;
+struct SearchItem;
 class SettingsPage;
 struct KeyActionRow;
 class HelpView;
@@ -195,6 +196,8 @@ private:
         QToolButton* button, const QString& action, const QString& title, std::function<bool(const CanvasPreferences&)> isOn
     );
     void openSettings();
+    /// Made when first needed.
+    SettingsPage& settingsPage();
     void openShortcuts();
     void closeSettings();
     void switchToSettingsTab();
@@ -214,6 +217,14 @@ private:
     /// Brings the keys, the menus and the tooltips in step with program_.shortcuts.
     void applyShortcuts();
     void runShortcut(const QString& action);
+    [[nodiscard]] bool canRunNow(const QString& action) const;
+    [[nodiscard]] bool isDrawingShown() const;
+    // Search (MainWindowSearch.cpp)
+    void openSearch();
+    [[nodiscard]] std::vector<SearchItem> searchableCommands();
+    void addSearchableLayers(std::vector<SearchItem>& items);
+    void addSearchableSettings(std::vector<SearchItem>& items);
+    void addSearchableDrawings(std::vector<SearchItem>& items);
     /// Calls `show` with the keys of `action`, again whenever they change.
     void followKeys(const QString& action, std::function<void(const QString& keys)> show);
     /// In a menu, next to the text.

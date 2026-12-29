@@ -73,6 +73,7 @@ constexpr std::array kDefaults{
     Default{"PICKSTYLE", "Ctrl+Shift+A"},
     Default{"FIND", "Ctrl+Shift+F"}, // AutoCAD gives Ctrl+F to snapping
     Default{"HYPERLINK", "Ctrl+K"},
+    Default{"SEARCH", "Ctrl+Shift+K"},
     Default{"CLEANSCREENON", "Ctrl+0"},
     Default{"PROPERTIES", "Ctrl+1"},
     Default{"LIBRARY", "Ctrl+2"}, // in place of DesignCenter

@@ -1,6 +1,7 @@
 #include <pongocad/ui/HelpView.hpp>
 #include <pongocad/ui/Theme.hpp>
 
+#include "SearchText.hpp"
 #include "Translated.hpp"
 
 #include <pongocad/tools/CommandHelp.hpp>
@@ -83,34 +84,6 @@ QString paragraph(const QString& html) {
 /// As a key to press.
 QString typed(const QString& html) {
     return Theme::css(QStringLiteral("<span style='background-color: #3c3f41; font-family: Consolas, monospace;'>&nbsp;%1&nbsp;</span>")).arg(html);
-}
-
-/// "OBRÓĆ" and "obroc" are the same to a user in a hurry.
-QString folded(const QString& text) {
-    QString out;
-    for (const QChar c : text.toLower().normalized(QString::NormalizationForm_D)) {
-        if (c == QChar{0x0142}) {
-            out += QLatin1Char{'l'};
-        } else if (c.category() != QChar::Mark_NonSpacing) {
-            out += c;
-        }
-    }
-    return out;
-}
-
-/// Those of the other language too, as users of AutoCAD know them.
-QStringList namesOf(const tools::CommandInfo& info) {
-    QStringList out;
-    const auto add = [&](std::string_view name) {
-        if (!name.empty()) {
-            out.append(QString::fromUtf8(name.data(), static_cast<qsizetype>(name.size())).remove(QLatin1Char{'_'}));
-        }
-    };
-    for (const auto name : {info.name, info.shortName, info.polishName, info.polishShort}) {
-        add(name);
-    }
-    std::ranges::for_each(info.extraAliases, add);
-    return out;
 }
 
 const tools::CommandInfo* infoOf(const QString& command) {
@@ -290,10 +263,9 @@ QString HelpView::foundPage(const QString& text) const {
         const QStringList names = info != nullptr ? namesOf(*info) : QStringList{};
         const QString inNames = folded(names.join(QLatin1Char{' '}));
         const QString everywhere = inNames + QLatin1Char{' '} + folded(tl(help.about));
-        const auto in = [&](const QString& where) { return std::ranges::all_of(words, [&](const QString& word) { return where.contains(word); }); };
-        if (in(inNames)) {
+        if (hasAll(inNames, words)) {
             byName += listed(help);
-        } else if (in(everywhere)) {
+        } else if (hasAll(everywhere, words)) {
             byText += listed(help);
         }
     }

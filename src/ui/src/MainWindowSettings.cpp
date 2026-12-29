@@ -23,6 +23,7 @@ void MainWindow::setupSettings() {
     commandHandlers_.insert_or_assign("OPTIONS", [this] { openSettings(); });
     commandHandlers_.insert_or_assign("SHORTCUTS", [this] { openShortcuts(); });
     commandHandlers_.insert_or_assign("HELP", [this] { toggleHelp(); }); // before the toolbars, which grey out the rest
+    commandHandlers_.insert_or_assign("SEARCH", [this] { openSearch(); });
     commandHandlers_.insert_or_assign("CLEANSCREENON", [this] { toggleCleanScreen(); });
     commandHandlers_.insert_or_assign("COMMANDLINE", [this] { commandDock_->setVisible(commandDock_->isHidden()); });
     commandHandlers_.insert_or_assign("OSNAP", [this] { openObjectSnap(); });
@@ -66,8 +67,7 @@ void MainWindow::addStatusToggle(
     });
 }
 
-void MainWindow::openSettings() {
-    canvasWidget_->cancelActiveTool();
+SettingsPage& MainWindow::settingsPage() {
     if (settingsPage_ == nullptr) {
         settingsPage_ = new SettingsPage{*chatServices_, centralStack_};
         centralStack_->addWidget(settingsPage_);
@@ -77,7 +77,12 @@ void MainWindow::openSettings() {
         connect(settingsPage_, &SettingsPage::forgetChatsRequested, chatPanel_, &ChatPanel::forgetAllChats);
         settingsPage_->setValues(savedPreferences_, program_);
     }
-    settingsPage_->setKeyActions(keyActionRows());
+    return *settingsPage_;
+}
+
+void MainWindow::openSettings() {
+    canvasWidget_->cancelActiveTool();
+    settingsPage().setKeyActions(keyActionRows());
     settingsOpen_ = true;
     switchToSettingsTab();
 }

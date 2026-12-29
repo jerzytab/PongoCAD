@@ -60,6 +60,10 @@ bool MainWindow::runBesideTool(const QString& name) {
         toggleHelp();
         return true;
     }
+    if (is("SEARCH")) {
+        openSearch();
+        return true;
+    }
     if (canvasWidget_ == nullptr || canvasWidget_->activeDrawTool() == ActiveDrawTool::None) {
         return false;
     }

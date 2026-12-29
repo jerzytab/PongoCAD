@@ -795,6 +795,7 @@ void MainWindow::setupMenuBar() {
         menuParametric->menuAction()
     };
     addMenuItem(menuPomoc, tl("&Help"), QStringLiteral("HELP"), CadIconId::HelpQuestion);
+    addMenuItem(menuPomoc, tl("&Search Everywhere..."), QStringLiteral("SEARCH"), CadIconId::SearchMagnifier);
     addMenuItem(menuPomoc, tl("&Keyboard Shortcuts"), QStringLiteral("SHORTCUTS"));
     menuPomoc->addSeparator();
     addMenuItem(menuPomoc, tl("Report a &Bug"), QStringLiteral("REPORTBUG"));

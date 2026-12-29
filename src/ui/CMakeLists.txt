@@ -152,6 +152,11 @@ add_library(pongocad_ui STATIC
     src/RecentList.hpp
     src/ApplicationMenu.hpp
     src/MainWindowApplicationMenu.cpp
+    src/MainWindowSearch.cpp
+    src/SearchText.cpp
+    src/SearchText.hpp
+    src/SearchWindow.cpp
+    src/SearchWindow.hpp
     src/TitleBar.hpp
     src/WindowFrame.cpp
     src/WindowFrame.hpp

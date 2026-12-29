@@ -38,6 +38,9 @@ inline constexpr int kColorItems = 9;
 /// Of commands of the catalog.
 [[nodiscard]] CadIconId commandIcon(std::string_view name) noexcept;
 
+/// What the help says about it, in one or two sentences.
+[[nodiscard]] QString plainAbout(std::string_view command);
+
 /// Where file dialogs open: the last folder used.
 [[nodiscard]] QString startFolder();
 void rememberFolder(const QString& filePath);

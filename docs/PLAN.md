@@ -55,15 +55,15 @@ Specification, architecture and roadmap (version 1.0 of the plan).
 | Version | Name | In one sentence |
 |---|---|---|
 | 0.1 | Prototypus | The first public version, released on 2026-12-29 |
-| 0.2 | Aquaductus | Connects PongoCAD with other programs and data, as an aqueduct does, and makes everyday drawing quicker |
+| 0.2 | Aquaeductus | Connects PongoCAD with other programs and data, as an aqueduct does, and makes everyday drawing quicker |
 | 0.3 | Lingua | Speaks other languages |
 | 0.4 | Inserere | Grows by modules that users make and add |
 | 1.0 | Universalis | The official version |
 
-**0.2 Aquaductus**, in this order
+**0.2 Aquaeductus**, in this order
 - Repairs of what users report, all the time.
 - Trimming by dragging across the parts to remove. Done.
-- One search field (Ctrl+K) for commands, layers and settings.
+- One search field (Ctrl+Shift+K, as Ctrl+K opens hyperlinks) for commands, layers, settings and drawings. Done.
 - Health of the drawing: `AUDIT` also finds gaps in outlines, objects that partly cover each other and lines that could be joined, and repairs them one by one or all at once.
 - Comparing two drawings: what was added, removed and changed.
 - Own data of objects, such as the number and the owner of a plot. GIS needs them, and tables can use them.
@@ -224,3 +224,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - automatic checks on GitHub ([ADR 0134](adr/0134-checks-on-github.md))
   - damaged files fed to the readers at random ([ADR 0135](adr/0135-fuzzing.md))
   - trimming and extending by dragging across objects ([ADR 0136](adr/0136-trimming-by-dragging.md))
+  - one search field for the whole program ([ADR 0137](adr/0137-search-everywhere.md))
