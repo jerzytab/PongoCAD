@@ -76,10 +76,8 @@ The name comes from *Pongo*, the Latin name of the orangutan you can see in the 
 
 ## Getting PongoCAD
 
-> [!NOTE]
-> The first version is not published yet. When it is, its files will be on the
-> [releases page](https://github.com/jerzytab/PongoCAD/releases). Until then you can
-> [build PongoCAD yourself](docs/BUILDING.md): one command makes the installer or the packages below.
+Download the file for your system from the [releases page](https://github.com/jerzytab/PongoCAD/releases).
+You can also [build PongoCAD yourself](docs/BUILDING.md): one command makes the installer or the packages below.
 
 ### Platforms
 
