@@ -2743,7 +2743,7 @@ RawFile rawFileOf(const std::string& dxf) {
         }
         if (code == "0") {
             inHatch = value == "HATCH";
-            inPattern = false;
+            inPattern = polyline = inSpline = false; // the one before can be cut short
             if (inHatch) {
                 all.emplace_back();
             }

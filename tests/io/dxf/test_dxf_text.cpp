@@ -110,6 +110,15 @@ TEST_CASE("MTEXT with its contents repeated is read at once", "[io][dxf][text]")
     CHECK(std::get<Text>(result.document.entities()[0].geometry).content == "raz");
 }
 
+TEST_CASE("A hatch cut short in a spline does not spoil the next one", "[io][dxf][hatch]") {
+    const auto result = importEntities("AC1021", {
+        "0", "HATCH", "8", "0", "91", "1", "92", "1", "93", "1", "72", "4", "94", "3",
+        "0", "HATCH", "8", "0", "91", "1", "40", "1.0", "10", "1.0", "20", "1.0",
+        "0", "LINE", "8", "0", "10", "0.0", "20", "0.0", "30", "0.0", "11", "4.0", "21", "0.0", "31", "0.0",
+    });
+    CHECK(result.document.entityCount() == 1);
+}
+
 TEST_CASE("ELLIPSE drawn from below keeps its world position", "[io][dxf]") {
     // Normal (0,0,-1): the parameter runs clockwise, centre and axis do not change.
     const auto result = importEntities("AC1021", {
