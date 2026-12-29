@@ -68,4 +68,5 @@ jobs:
           pacboy: gcc:p cmake:p ninja:p qt6-base:p qt6-svg:p python:p
       - run: cmake --preset ci-windows
       - run: cmake --build --preset ci-windows --parallel 4
-      - run: bash tests/run-each.sh build/ci-windows
+      # The copy of Qt beside the programs does not know where MSYS2 keeps its plugins.
+      - run: QT_PLUGIN_PATH="$(cygpath -m "$MINGW_PREFIX/share/qt6/plugins")" bash tests/run-each.sh build/ci-windows

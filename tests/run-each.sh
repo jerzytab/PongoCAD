@@ -42,7 +42,9 @@ run() {
 for program in $(find "$build" -name 'pongocad*tests.exe' -not -path '*/CMakeFiles/*'); do
     name=$(basename "$program" .exe)
     if ! run "$seconds" "$name" "$program"; then
-        for file in $("$program" -# --list-tags < /dev/null | grep -o '\[#[^]]*\]'); do
+        files=$(timeout -s KILL 60 "$program" -# --list-tags < /dev/null | grep -o '\[#[^]]*\]')
+        [ -z "$files" ] && report "$name does not even start: is a DLL or a plugin of Qt missing?"
+        for file in $files; do
             run "$seconds_for_file" "$name $file" "$program" -# "$file"
         done
     fi

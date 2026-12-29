@@ -73,8 +73,10 @@ if(WIN32)
             )
         endif()
 
-        # Also support vcpkg layout where plugins live in Qt6/plugins/platforms or plugins/platforms
+        # All of them, not only qwindows: the tests run on qoffscreen, and without it Qt waits in a message box.
+        # The first is where Qt itself says they are (share/qt6/plugins in MSYS2), the others are for vcpkg.
         foreach(_plugins_candidate
+            "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_PLUGINS}/platforms"
             "${_qt_prefix_dir}/Qt6/plugins/platforms"
             "${_qt_prefix_dir}/plugins/platforms"
             "${_qt_prefix_dir}/debug/Qt6/plugins/platforms"
