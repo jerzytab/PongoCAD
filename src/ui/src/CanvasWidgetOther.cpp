@@ -32,6 +32,7 @@ void CanvasWidget::paintOther(QPainter& painter, OtherView& other) {
         currentMousePos_ = worldToScreen(cursor);
         paintsOther_ = true;
         drawSceneLayer(painter);
+        drawCompared(painter);
         drawConstraints(painter);
         drawBlockParameters(painter);
         drawHoverHighlight(painter);

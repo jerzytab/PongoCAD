@@ -1,6 +1,7 @@
 #pragma once
 
 #include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/commands/Tables.hpp>
 #include <pongocad/core/geometry/Vec2.hpp>
 #include <pongocad/core/model/Document.hpp>
 
@@ -59,14 +60,8 @@ private:
     std::vector<model::Layout> layoutsBefore_{};
     std::vector<model::Layout> layoutsAfter_{};
     std::vector<model::Entity> added_{};
-    std::vector<model::Layer> layersBefore_{};
+    TablesBefore tables_{};
     std::vector<model::Layer> layersAfter_{};
-    model::TextStyles textStylesBefore_{};
-    model::DimensionStyles dimensionStylesBefore_{};
-    model::LeaderStyles leaderStylesBefore_{};
-    model::MultilineStyles multilineStylesBefore_{};
-    model::TableStyles tableStylesBefore_{};
-    std::vector<model::BlockPtr> blocksBefore_{};
     model::BlockBehavior tiesBefore_{};
     model::BlockBehavior tiesAfter_{};
 };

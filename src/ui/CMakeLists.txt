@@ -57,6 +57,7 @@ add_library(pongocad_ui STATIC
     include/pongocad/ui/BlockManagerDialog.hpp
     include/pongocad/ui/PurgeDialog.hpp
     include/pongocad/ui/AuditDialog.hpp
+    include/pongocad/ui/CompareDialog.hpp
     include/pongocad/ui/FindDialog.hpp
     include/pongocad/ui/Transmit.hpp
     include/pongocad/ui/TransmitDialog.hpp
@@ -77,6 +78,7 @@ add_library(pongocad_ui STATIC
     src/CadIcons.cpp
     src/CanvasWidget.cpp
     src/CanvasWidgetOnceSnap.cpp
+    src/CanvasWidgetCompare.cpp
     src/CanvasWidgetOther.cpp
     src/CanvasWidgetOverlays.cpp
     src/CanvasWidgetPaint.cpp
@@ -208,6 +210,7 @@ add_library(pongocad_ui STATIC
     src/BlockManagerDialog.cpp
     src/PurgeDialog.cpp
     src/AuditDialog.cpp
+    src/CompareDialog.cpp
     src/FindDialog.cpp
     src/MainWindowUtilities.cpp
     src/MainWindowWriteBlock.cpp

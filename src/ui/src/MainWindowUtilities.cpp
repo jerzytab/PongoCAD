@@ -7,6 +7,7 @@
 #include <pongocad/core/model/Units.hpp>
 #include <pongocad/ui/AuditDialog.hpp>
 #include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/CompareDialog.hpp>
 #include <pongocad/ui/DocumentFile.hpp>
 #include <pongocad/ui/FindDialog.hpp>
 #include <pongocad/ui/TransmitDialog.hpp>
@@ -14,6 +15,7 @@
 #include "MainWindowShared.hpp"
 #include "Translated.hpp"
 
+#include <QDateTime>
 #include <QDir>
 #include <QFileDialog>
 #include <QFileInfo>
@@ -34,6 +36,7 @@ void MainWindow::registerUtilityCommands() {
     };
     on("ETRANSMIT", [this] { askForTransmit(); });
     on("AUDIT", [this] { auditDrawing(); });
+    on("COMPARE", [this] { askForComparison(); });
     on("FIND", [this] { openFind(); });
 }
 
@@ -124,6 +127,14 @@ void MainWindow::showObjects(core::model::SpaceId space, const core::geometry::B
         const auto* layer = document_.findLayer(document_.findEntity(id)->layerId);
         return layer != nullptr && layer->locked;
     });
+    showArea(space, area);
+    if (!ids.empty()) {
+        canvasWidget_->setSelection(ids);
+        refreshPropertiesPanel();
+    }
+}
+
+void MainWindow::showArea(core::model::SpaceId space, const core::geometry::BoundingBox& area) {
     canvasWidget_->cancelActiveTool();
     canvasWidget_->leaveSheetView();
     const auto& layouts = document_.layouts();
@@ -134,10 +145,6 @@ void MainWindow::showObjects(core::model::SpaceId space, const core::geometry::B
     canvasWidget_->rememberView();
     if (std::isfinite(area.min.x + area.min.y + area.max.x + area.max.y)) { // a damaged object may have no place
         canvasWidget_->zoomTo(area.inflated(std::max(area.width(), area.height()) * kAround));
-    }
-    if (!ids.empty()) {
-        canvasWidget_->setSelection(ids);
-        refreshPropertiesPanel();
     }
 }
 
@@ -190,6 +197,74 @@ AuditDialog::Drawing MainWindow::auditedDrawing() {
         },
         .state = [this] { return std::pair{activeDocTabIndex_, document_.revision()}; },
     };
+}
+
+void MainWindow::askForComparison() {
+    canvasWidget_->finishTextEditing();
+    canvasWidget_->cancelActiveTool();
+    if (blockEdit_) {
+        appendHistory(tl("COMPARE Close the block editor first."));
+        return;
+    }
+    const QString path = QFileDialog::getOpenFileName(this, tl("Compare with a Drawing"), startFolder(), openFilter());
+    if (!path.isEmpty()) {
+        compareWith(path);
+    }
+}
+
+bool MainWindow::compareWith(const QString& path) {
+    if (activeDocTabIndex_ < 0 || blockEdit_) {
+        return false;
+    }
+    QGuiApplication::setOverrideCursor(Qt::WaitCursor);
+    auto loaded = loadDrawing(toPath(path));
+    QGuiApplication::restoreOverrideCursor();
+    if (!loaded) {
+        QMessageBox::warning(this, tl("Compare Drawings"), QStringLiteral("%1\n\n%2").arg(QDir::toNativeSeparators(path), loaded.error()));
+        return false;
+    }
+    rememberFolder(path);
+    const QFileInfo other{path};
+    const bool saved = filePath_ && !isDrawingModified(activeDocTabIndex_);
+    const bool newer = saved && other.lastModified() > QFileInfo{toQString(*filePath_)}.lastModified();
+    canvasWidget_->clearSelection(); // its colour would hide those of the differences
+    auto& dialog = compareDialog();
+    dialog.compareWith({std::move(loaded->document), other.fileName(), newer});
+    dialog.show();
+    dialog.raise();
+    dialog.activateWindow();
+    return true;
+}
+
+CompareDialog& MainWindow::compareDialog() {
+    if (auto* known = findChild<CompareDialog*>()) {
+        return *known;
+    }
+    auto* dialog = new CompareDialog{
+        {
+            .document = [this]() -> const core::model::Document& { return document_; },
+            .number = [this] { return activeDocTabIndex_; },
+            .look = [this](std::optional<ComparedLook> look) { canvasWidget_->setComparedLook(std::move(look)); },
+            .show = [this](const core::commands::Change& change) {
+                canvasWidget_->clearSelection();
+                showArea(change.space, change.area);
+            },
+            .takeOver = [this](const core::commands::Comparison& comparison, std::span<const core::commands::Change> chosen) {
+                canvasWidget_->finishTextEditing();
+                canvasWidget_->cancelActiveTool();
+                if (auto change = core::commands::takeOver(document_, comparison, chosen)) {
+                    canvasWidget_->clearSelection();
+                    undoStack_.executeAndPush(std::move(change), document_);
+                }
+            },
+            .length = [this](double value) { return QString::fromStdString(formatLength(document_.units(), value, core::model::Zeros::Trim)); },
+            .nameOfSpace = [this](core::model::SpaceId space) { return nameOfSpace(space); },
+            .chooseOther = [this] { askForComparison(); },
+        },
+        this
+    };
+    placeInCorner(*dialog);
+    return *dialog;
 }
 
 void MainWindow::placeInCorner(QWidget& window) const {

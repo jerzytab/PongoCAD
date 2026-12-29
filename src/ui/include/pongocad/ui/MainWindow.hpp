@@ -12,6 +12,7 @@
 #include <pongocad/tools/Tool.hpp>
 #include <pongocad/ui/AuditDialog.hpp>
 #include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/CompareDialog.hpp>
 #include <pongocad/ui/ModelDivision.hpp>
 #include <pongocad/ui/ProgramSettings.hpp>
 #include <pongocad/ui/DocumentFile.hpp>
@@ -97,6 +98,8 @@ public:
     /// Adds the objects of a .pongo or .dxf file to the current space, where
     /// they are in the file, in the units of this drawing.
     bool importFile(const QString& path);
+    /// Shows how a .pongo or .dxf file differs from the drawing.
+    bool compareWith(const QString& path);
     /// Adds layouts of another drawing, with everything on them; asks which when there are several.
     bool addLayoutsOf(const QString& path);
     /// Asks first when it is not a page or a drawing of this computer.
@@ -408,10 +411,14 @@ private:
     void askForTransmit();
     void auditDrawing();
     [[nodiscard]] AuditDialog::Drawing auditedDrawing();
+    void askForComparison();
+    [[nodiscard]] CompareDialog& compareDialog();
     void openFind();
     void showFound(const core::commands::TextMatch& match);
     /// Turns to the space, zooms to the area and selects the objects.
     void showObjects(core::model::SpaceId space, const core::geometry::BoundingBox& area, std::vector<core::model::EntityId> ids);
+    /// The same without objects.
+    void showArea(core::model::SpaceId space, const core::geometry::BoundingBox& area);
     /// Of the drawing area, where a window covers the least.
     void placeInCorner(QWidget& window) const;
     /// The selected insert, or a choice from the manager.

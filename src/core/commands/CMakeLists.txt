@@ -3,6 +3,7 @@ add_library(pongocad_core_commands STATIC
     src/Audit.cpp
     src/BlockAttributes.cpp
     src/BlockCommands.cpp
+    src/Compare.cpp
     src/FindText.cpp
     src/LayerCommands.cpp
     src/Paste.cpp
@@ -17,6 +18,8 @@ add_library(pongocad_core_commands STATIC
     src/WidePipes.cpp
     src/Signs.cpp
     src/Slopes.cpp
+    src/TableMatcher.hpp
+    src/Tables.cpp
 )
 add_library(PongoCAD::core_commands ALIAS pongocad_core_commands)
 

@@ -3,6 +3,7 @@
 #include <pongocad/core/model/References.hpp>
 #include <pongocad/ui/AboutDialog.hpp>
 #include <pongocad/ui/MainWindow.hpp>
+#include <pongocad/ui/CompareDialog.hpp>
 
 #include <pongocad/ui/CadIcons.hpp>
 #include <pongocad/ui/CanvasWidget.hpp>
@@ -293,6 +294,9 @@ void MainWindow::onDocumentChanged() {
     }
     if (chatDraft_) {
         chatDraft_->drawingChanged();
+    }
+    if (auto* compared = findChild<CompareDialog*>()) {
+        compared->drawingChanged();
     }
     refreshLayoutTabs();
     refreshBlockLooks();

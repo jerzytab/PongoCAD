@@ -53,6 +53,23 @@ struct DraftLook {
     std::vector<core::model::EntityId> gone{};     ///< removed there, or how the different ones are now
 };
 
+/// How another drawing differs from the one shown (COMPARE).
+struct ComparedLook {
+    std::shared_ptr<const core::model::Document> other{}; ///< in the layers and units of the one shown
+    bool otherIsNewer{true};
+    std::vector<core::model::EntityId> onlyHere{};
+    std::vector<core::model::EntityId> onlyThere{};
+    std::vector<core::model::EntityId> changedHere{};
+    std::vector<core::model::EntityId> changedThere{};
+
+    struct Colors {
+        QColor there; ///< of what is only in the other drawing
+        QColor here;
+        QColor changed;
+    };
+    [[nodiscard]] static Colors colors(bool otherIsNewer);
+};
+
 class CanvasWidget final : public QWidget {
     Q_OBJECT
 
@@ -319,6 +336,9 @@ public:
     void zoomTo(const core::geometry::BoundingBox& box);
     /// Shown until another drawing is set.
     void setDraftLook(std::optional<DraftLook> look);
+    /// The same.
+    void setComparedLook(std::optional<ComparedLook> look);
+    [[nodiscard]] bool showsComparison() const noexcept { return comparedLook_.has_value(); }
     void rotateView90(int deltaQuarterTurns);
     /// PLAN: makes a direction of the drawing level on the screen. Sheets stay upright.
     void turnView(core::geometry::Angle level);
@@ -452,6 +472,8 @@ private:
     void drawLeaving(QPainter& painter, const tools::PreviewLeaving& leaving) const;
     void drawActiveToolPreview(QPainter& painter) const;
     void drawDraft(QPainter& painter) const;
+    void drawCompared(QPainter& painter);
+    void drawDifferences(QPainter& painter) const;
     void drawPolarTrackingGuide(QPainter& painter) const;
     void drawOsnapMarker(QPainter& painter) const;
     /// A badge being typed into, or with a value that holds.
@@ -687,6 +709,18 @@ private:
     QString typedText_{}; ///< the line being typed into a text tool
     mutable GlyphPainter glyphs_{};
     std::optional<DraftLook> draftLook_{};
+    std::optional<ComparedLook> comparedLook_{};
+    /// Drawn once for a view: there may be thousands of differences.
+    struct ComparedPicture {
+        struct Key {
+            std::uint64_t document{0};
+            std::uint64_t view{0};
+            std::uint64_t space{0};
+            bool operator==(const Key&) const = default;
+        };
+        std::optional<Key> key{};
+        QPixmap picture{};
+    } compared_{};
     int dynamicSelectedIndex_{0};
     std::vector<DynamicSuggestion> dynamicSuggestions_{};
     std::vector<PromptOption> promptOptions_{};

@@ -58,6 +58,7 @@ void CanvasWidget::paintEvent(QPaintEvent* /*event*/) {
 
 
     drawSceneLayer(painter);
+    drawCompared(painter);
     drawActiveView(painter);
     drawConstraints(painter);
     drawBlockParameters(painter);

@@ -97,6 +97,7 @@ constexpr std::array kStandardCommands = std::to_array<CommandInfo>({
     {"PURGE", "PU", "CZYŚĆ", "CZ", {"OCZYŚĆ", "WYCZYŚĆ"}},
     {"FIND", "", "ZNAJDŹ", "ZN", {"ZAMIEŃ"}},
     {"AUDIT", "", "SPRAWDŹ", "", {"TESTUJ"}},
+    {"COMPARE", "", "PORÓWNAJ", ""},
     {"ETRANSMIT", "", "SPAKUJ", ""},
     {"PUBLISH", "", "OPUBLIKUJ", "", {"PUBLIKUJ"}},
     {"SELECTLAYOUTS", "", "ZAZNACZUKŁADY", ""},

@@ -101,6 +101,7 @@ void MainWindow::showApplicationMenu() {
                 {CadIconId::UnitsIcon, tl("Units"), tl("Sets how lengths and angles are written and how precisely."), command("UNITS")},
                 {CadIconId::ExternalRefs, tl("External References"), tl("Lists attached drawings and images. Reloads them and finds moved files."), command("EXTERNALREFERENCES")},
                 {CadIconId::FileAudit, tl("Audit"), tl("Finds gaps, doubles and other faults, and repairs them."), command("AUDIT")},
+                {CadIconId::FileCompare, tl("Compare"), tl("Shows how another drawing differs from this one, and takes its changes over."), command("COMPARE")},
                 {CadIconId::FilePurge, tl("Purge"), tl("Deletes blocks, layers, styles and linetypes that nothing uses."), command("PURGE")},
             },
         }},

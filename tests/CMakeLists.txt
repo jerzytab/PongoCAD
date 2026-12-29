@@ -57,6 +57,7 @@ add_executable(pongocad_tests
     core/commands/test_block_commands.cpp
     core/commands/test_block_attributes.cpp
     core/commands/test_audit.cpp
+    core/commands/test_compare.cpp
     core/commands/test_find_text.cpp
     core/commands/test_purge.cpp
     core/commands/test_format.cpp
@@ -157,6 +158,7 @@ if(TARGET PongoCAD::ui)
         ui/test_application_menu.cpp
         ui/test_search.cpp
         ui/test_audit_ui.cpp
+        ui/test_compare_ui.cpp
         ui/test_transmit.cpp
         ui/test_find.cpp
         ui/test_views.cpp
@@ -324,6 +326,7 @@ if(TARGET PongoCAD::io_native)
 
     add_executable(pongocad_io_tests
         io/test_annotations.cpp
+        io/test_compare_files.cpp
         io/test_block_lengths.cpp
         io/test_images.cpp
         io/test_frames_and_leaders.cpp

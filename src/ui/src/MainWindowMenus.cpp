@@ -564,6 +564,7 @@ void MainWindow::setupMenuBar() {
 
     auto* narzedziaRysMenu = menuPlik->addMenu(tl("Drawing &Utilities"));
     addMenuItem(narzedziaRysMenu, tl("&Audit..."), QStringLiteral("AUDIT"), CadIconId::FileAudit);
+    addMenuItem(narzedziaRysMenu, tl("&Compare..."), QStringLiteral("COMPARE"), CadIconId::FileCompare);
     addMenuItem(narzedziaRysMenu, tl("&Purge..."), QStringLiteral("PURGE"), CadIconId::FilePurge);
 
     addMenuItem(menuPlik, tl("Drawing Propert&ies..."), QStringLiteral("DWGPROPS"), CadIconId::DrawingProps);

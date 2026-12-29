@@ -67,6 +67,7 @@ CadIconId commandIcon(std::string_view name) noexcept {
         {"IMPORT", CadIconId::FileImport},
         {"PURGE", CadIconId::FilePurge},
         {"AUDIT", CadIconId::FileAudit},
+        {"COMPARE", CadIconId::FileCompare},
         {"FIND", CadIconId::FindText},
         {"ETRANSMIT", CadIconId::ETransmit},
         {"EXPORTDXF", CadIconId::FileDxf},
@@ -465,6 +466,8 @@ void CanvasWidget::setDocumentAndUndoStack(
     currentSnap_ = {};
     walkedLayers_.reset();
     draftLook_.reset();
+    comparedLook_.reset();
+    compared_ = {};
     seenViews_.clear();
     panHand_ = false;
     space_ = document != nullptr ? document->currentSpace() : core::model::SpaceId::model();

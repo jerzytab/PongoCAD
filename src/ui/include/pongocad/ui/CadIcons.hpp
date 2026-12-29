@@ -22,6 +22,7 @@ enum class CadIconId {
     FileCloseAll,
     FilePurge,
     FileAudit,
+    FileCompare,
     PlotPrint,
     PrintPreview,
     Publish,
