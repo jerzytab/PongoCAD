@@ -1133,6 +1133,7 @@ void CanvasWidget::startTool(std::unique_ptr<tools::Tool> tool) {
     heldCurves_.clear();
     trackingHit_.reset();
     tool_.reset();
+    stroke_.clear();
     awaitingToolSelection_ = false;
     dropGrip();
     onceSnap_.reset();
@@ -1326,6 +1327,11 @@ void CanvasWidget::finishActiveTool() {
 }
 
 void CanvasWidget::cancelActiveTool() {
+    if (!stroke_.empty()) {
+        stroke_.clear();
+        update();
+        return;
+    }
     if (activeGrip_.has_value()) {
         dropGrip();
         onceSnap_.reset();
@@ -2373,6 +2379,23 @@ void CanvasWidget::extendLasso(const QPointF& to) {
     }
 }
 
+void CanvasWidget::extendStroke(const QPointF& to) {
+    if (stroke_.empty()) {
+        return;
+    }
+    const double step = stroke_.size() == 1 ? kLassoFrom : 3.0;
+    if (QLineF{worldToScreen(stroke_.back()), to}.length() >= step) {
+        stroke_.push_back(screenToWorld(to));
+    }
+}
+
+void CanvasWidget::finishStroke() {
+    const auto stroke = std::exchange(stroke_, {});
+    withActiveTool([&](tools::Tool& t, tools::ToolHost& host) {
+        stroke.size() > 1 ? t.onStroke(host, stroke) : t.onPoint(host, stroke.front());
+    });
+}
+
 void CanvasWidget::finalizeLasso(bool shiftHeld) {
     selectionBoxActive_ = false;
     const auto outline = std::exchange(lasso_, {});
@@ -2464,8 +2487,11 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
     } else if (panHand_) {
         setCursor(Qt::OpenHandCursor);
     } else {
-        if (selectionBoxActive_ && (event->buttons() & Qt::LeftButton) != 0) {
-            extendLasso(currentMousePos_);
+        if ((event->buttons() & Qt::LeftButton) != 0) {
+            if (selectionBoxActive_) {
+                extendLasso(currentMousePos_);
+            }
+            extendStroke(currentMousePos_);
         }
         hoveringViewCube_ = !isPaperSpace() && prefs_.viewCube && viewCubeHoverZone().contains(currentMousePos_);
         if (hoveringViewCube_) {
@@ -2611,6 +2637,11 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
 
             // 3. If in active drawing/modify tool (not awaiting object selection), commit point
             if (tool_ && !awaitingToolSelection_) {
+                if (tool_->takesStrokes()) {
+                    stroke_ = {screenToWorld(clickPos)};
+                    event->accept();
+                    return;
+                }
                 const auto point = effectiveTargetWorldPoint();
                 const auto touch = touch_;
                 withActiveTool([&](tools::Tool& t, tools::ToolHost& host) {
@@ -2694,6 +2725,12 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
 }
 
 void CanvasWidget::mouseReleaseEvent(QMouseEvent* event) {
+    if (event->button() == Qt::LeftButton && !stroke_.empty()) {
+        extendStroke(event->position());
+        finishStroke();
+        event->accept();
+        return;
+    }
     if (event->button() == Qt::LeftButton && selectionBoxActive_) {
         // A click begins a box; dragging draws a lasso.
         extendLasso(event->position());

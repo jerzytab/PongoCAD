@@ -214,6 +214,46 @@ TEST_CASE("Tangent switched on works for both ends of a line", "[ui][snap][tange
     CHECK(geo::areClose(desk.last().end, {200.0, 190.0}, 1e-6));
 }
 
+TEST_CASE("Dragging in TRIM removes what it crosses, a click one part", "[ui][trim]") {
+    Desk desk;
+    const pongocad::core::model::LayerId layer{1};
+    desk.doc.addEntity(geo::LineSegment{{0.0, 20.0}, {100.0, 20.0}}, layer);
+    desk.doc.addEntity(geo::LineSegment{{50.0, -40.0}, {50.0, 60.0}}, layer);
+    const auto mouse = [&](QEvent::Type type, const geo::Vec2& world) {
+        const QPointF at = desk.canvas.worldToScreen(world);
+        const auto button = type == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton;
+        const auto held = type == QEvent::MouseButtonRelease ? Qt::NoButton : Qt::LeftButton;
+        QMouseEvent event{type, at, desk.canvas.mapToGlobal(at), button, held, Qt::NoModifier};
+        QApplication::sendEvent(&desk.canvas, &event);
+    };
+    const auto end = [&](std::size_t i) { return std::get<geo::LineSegment>(desk.doc.entities()[i].geometry).end.x; };
+    desk.canvas.startDrawTool(ToolKind::Trim);
+
+    mouse(QEvent::MouseButtonPress, {80.0, 40.0});
+    mouse(QEvent::MouseMove, {80.0, 10.0});
+    mouse(QEvent::MouseMove, {80.0, -20.0});
+    (void)desk.canvas.grab();
+    CHECK(end(0) == 100.0); // not before the button is let go
+    SECTION("let go") {
+        mouse(QEvent::MouseButtonRelease, {80.0, -20.0});
+        CHECK(geo::isClose(end(0), 50.0));
+        CHECK(geo::isClose(end(1), 50.0));
+        CHECK(desk.canvas.activeDrawTool() == ToolKind::Trim);
+        desk.undo.undo(desk.doc);
+        CHECK(end(1) == 100.0);
+    }
+    SECTION("given up") {
+        desk.canvas.cancelActiveTool();
+        mouse(QEvent::MouseButtonRelease, {80.0, -20.0});
+        CHECK(end(0) == 100.0);
+        CHECK(desk.canvas.activeDrawTool() == ToolKind::Trim);
+        mouse(QEvent::MouseButtonPress, {80.0, 0.0});
+        mouse(QEvent::MouseButtonRelease, {80.0, 0.0});
+        CHECK(geo::isClose(end(0), 50.0));
+        CHECK(end(1) == 100.0);
+    }
+}
+
 TEST_CASE("TRIM fades the part that a click takes away", "[ui][trim]") {
     Desk desk;
     desk.doc.addEntity(geo::LineSegment{{50.0, -40.0}, {50.0, 40.0}}, pongocad::core::model::LayerId{1});

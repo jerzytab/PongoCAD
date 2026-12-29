@@ -211,7 +211,7 @@ public:
             const auto parts = partsOf(document);
             const auto* cloud = document.findEntity(cloud_);
             if (parts && cloud != nullptr) {
-                out.leaving = PreviewLeaving{cloud_, {joined(kept(*parts, target))}};
+                out.leaving.push_back({cloud_, {joined(kept(*parts, target))}});
             }
             return out;
         }

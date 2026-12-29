@@ -50,6 +50,54 @@ Specification, architecture and roadmap (version 1.0 of the plan).
 - `app` — `main()`, settings, shortcuts (everything)
 
 ## 4. Roadmap
+
+### Versions
+| Version | Name | In one sentence |
+|---|---|---|
+| 0.1 | Prototypus | The first public version, released on 2026-12-29 |
+| 0.2 | Aquaductus | Connects PongoCAD with other programs and data, as an aqueduct does, and makes everyday drawing quicker |
+| 0.3 | Lingua | Speaks other languages |
+| 0.4 | Inserere | Grows by modules that users make and add |
+| 1.0 | Universalis | The official version |
+
+**0.2 Aquaductus**, in this order
+- Repairs of what users report, all the time.
+- Trimming by dragging across the parts to remove. Done.
+- One search field (Ctrl+K) for commands, layers and settings.
+- Health of the drawing: `AUDIT` also finds gaps in outlines, objects that partly cover each other and lines that could be joined, and repairs them one by one or all at once.
+- Comparing two drawings: what was added, removed and changed.
+- Own data of objects, such as the number and the owner of a plot. GIS needs them, and tables can use them.
+- PDF as an underlay.
+- The design of the modules of 0.4, so that what follows already fits it.
+- DWG files. To be decided: only opening, or saving too.
+- GIS: data of maps and coordinate systems. To be decided: which formats.
+
+**0.3 Lingua**
+- More languages of the program, its commands and its help.
+- Languages as packages in the Marketplace, so that anybody can make one.
+
+**0.4 Inserere**
+- An architecture of modules, designed during 0.2. Open questions:
+  - Python only, or C++ too?
+  - What may a module add: panels, buttons, commands, kinds of objects?
+  - How is the user protected from a harmful one?
+  - How does it keep working when the program changes?
+- Own tools with their own panels and toolbars.
+- LISP, macros and a built-in editor of scripts.
+- Work without a window: converting files, printing to PDF and running scripts from a terminal.
+- The first modules, which show that the architecture works:
+  - repeated shapes turned into blocks,
+  - notes pinned to objects, with a state, a picture and a report in PDF,
+  - commands suggested beside the selected objects.
+
+**1.0 Universalis**
+- No new large features: everything above polished, stable and described.
+- Promises: drawings and modules made for 1.0 will work in later 1.x versions.
+- A DOI from Zenodo.
+
+**Not planned:** 3D, BIM and point clouds; several people in one drawing at once, which needs a server and accounts; drawings made or corrected automatically from marked PDF files; commands by voice.
+
+### Stages
 - **Stage 0. Skeleton** — Repository, CMake + presets, vcpkg, clang-format/tidy, Catch2, CI, an empty Qt window
 - **Stage 1. Geometry** — `Vec2`, `Angle`, `EPS`/`isClose`, `Line`, `Circle`, `Arc`, distances, intersections
 - **Stage 2. View** — Own canvas widget, world↔screen transformations, pan, zoom to the cursor, grid, coordinates in the status bar
@@ -175,3 +223,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - the AppImage ([ADR 0133](adr/0133-appimage.md))
   - automatic checks on GitHub ([ADR 0134](adr/0134-checks-on-github.md))
   - damaged files fed to the readers at random ([ADR 0135](adr/0135-fuzzing.md))
+  - trimming and extending by dragging across objects ([ADR 0136](adr/0136-trimming-by-dragging.md))

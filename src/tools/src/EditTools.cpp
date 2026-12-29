@@ -15,6 +15,7 @@
 #include <cmath>
 #include <expected>
 #include <format>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <utility>
@@ -187,6 +188,39 @@ public:
         }
     }
 
+    [[nodiscard]] bool takesStrokes() const noexcept override { return asked_ == Asked::Piece; }
+
+    void onStroke(ToolHost& host, std::span<const geo::Vec2> stroke) override {
+        const EntityGeometry path = pathOf(stroke);
+        const auto touched = editAll(host, std::get<geo::Polyline>(path).boundingBox(), [&](const model::Entity& entity) {
+            return editedAlong(host.document(), entity, path);
+        });
+        if (!touched) {
+            host.prompt(trims() ? "TRIM There is nothing to trim there. Drag across the parts to remove:"
+                                : "EXTEND There is nothing to extend there. Drag across objects near their ends:");
+            return;
+        }
+        ask(host, Asked::Piece);
+    }
+
+    [[nodiscard]] ToolPreview strokePreview(const model::Document& document, std::span<const geo::Vec2> stroke) const override {
+        const EntityGeometry path = pathOf(stroke);
+        ToolPreview out;
+        out.shapes.push_back({path, PreviewStyle::Guide});
+        if (!trims()) {
+            return out; // looking for boundaries in the whole drawing takes too long for each move
+        }
+        for (const auto* entity : document.queryEntities(std::get<geo::Polyline>(path).boundingBox())) {
+            if (!mayChange(document, *entity)) {
+                continue;
+            }
+            if (auto left = editedAlong(document, *entity, path)) {
+                out.leaving.push_back({entity->id, std::move(*left)});
+            }
+        }
+        return out;
+    }
+
     [[nodiscard]] ToolPreview preview(
         const model::Document& document, std::span<const model::EntityId> /*selection*/, const geo::Vec2& target
     ) const override {
@@ -201,7 +235,7 @@ public:
             return out;
         }
         if (auto left = edited(document, *entity, target)) {
-            out.leaving = PreviewLeaving{entity->id, std::move(*left)};
+            out.leaving.push_back({entity->id, std::move(*left)});
         }
         return out;
     }
@@ -260,22 +294,55 @@ private:
         return inside || !crossings.empty() ? std::optional{nearest->point} : std::nullopt;
     }
 
-    /// All that the window touches, as one step.
-    void editCrossed(ToolHost& host, const geo::Vec2& point) {
-        const auto window = windowTo(point);
-        ToolPreview outline;
-        addFrame(outline, window, level_);
-        const auto& frame = outline.shapes.front().geometry;
-        std::vector<model::EntityId> removed;
-        std::vector<AddEntitiesCommand::NewEntitySpec> specs;
-        for (const auto* entity : host.document().queryEntities(std::get<geo::Polyline>(frame).boundingBox())) {
-            const auto* layer = host.document().findLayer(entity->layerId);
-            if (!isOnVisibleLayer(host.document(), *entity) || (layer != nullptr && layer->locked)) {
+    [[nodiscard]] static geo::Polyline pathOf(std::span<const geo::Vec2> stroke) {
+        geo::Polyline out;
+        out.vertices.assign(stroke.begin(), stroke.end());
+        return out;
+    }
+
+    /// The object after every part that the path crosses was clicked; nullopt when nothing comes of it.
+    [[nodiscard]] std::optional<std::vector<EntityGeometry>> editedAlong(
+        const model::Document& document, const model::Entity& entity, const EntityGeometry& path
+    ) const {
+        const double reach = std::max(1e-6, 0.01 * pickReach());
+        std::vector<EntityGeometry> pieces{entity.geometry};
+        bool changed = false;
+        for (const auto& at : model::intersectGeometries(entity.geometry, path)) {
+            auto part = entity;
+            const auto piece = std::ranges::find_if(pieces, [&](const EntityGeometry& geometry) {
+                part.geometry = geometry;
+                return part.distanceToPoint(at) <= reach;
+            });
+            if (piece == pieces.end()) {
+                continue; // an earlier crossing took it away
+            }
+            auto result = edited(document, part, at);
+            if (!result || result->empty()) {
                 continue;
             }
-            const auto at = pickIn(window, frame, entity->geometry);
-            const auto result = at ? edited(host.document(), *entity, *at) : std::vector<EntityGeometry>{};
-            if (!result || result->empty()) {
+            pieces.erase(piece);
+            std::ranges::move(*result, std::back_inserter(pieces));
+            changed = true;
+            if (!trims()) {
+                break; // once: at the same end it would go on to the next boundary
+            }
+        }
+        return changed ? std::optional{std::move(pieces)} : std::nullopt;
+    }
+
+    [[nodiscard]] static bool mayChange(const model::Document& document, const model::Entity& entity) {
+        const auto* layer = document.findLayer(entity.layerId);
+        return isOnVisibleLayer(document, entity) && (layer == nullptr || !layer->locked);
+    }
+
+    /// Changes what `change` gives something for, as one step; false when there is no such object.
+    template <class Change>
+    bool editAll(ToolHost& host, const geo::BoundingBox& area, const Change& change) {
+        std::vector<model::EntityId> removed;
+        std::vector<AddEntitiesCommand::NewEntitySpec> specs;
+        for (const auto* entity : host.document().queryEntities(area)) {
+            const auto result = mayChange(host.document(), *entity) ? change(*entity) : std::nullopt;
+            if (!result) {
                 continue;
             }
             removed.push_back(entity->id);
@@ -286,10 +353,25 @@ private:
                 }
             }
         }
-        if (!removed.empty()) {
-            host.execute(std::make_unique<ReplaceEntitiesCommand>(std::move(removed), std::move(specs), std::string{name()}));
-            ++steps_;
+        if (removed.empty()) {
+            return false;
         }
+        host.execute(std::make_unique<ReplaceEntitiesCommand>(std::move(removed), std::move(specs), std::string{name()}));
+        ++steps_;
+        return true;
+    }
+
+    /// All that the window touches, as one step.
+    void editCrossed(ToolHost& host, const geo::Vec2& point) {
+        const auto window = windowTo(point);
+        ToolPreview outline;
+        addFrame(outline, window, level_);
+        const auto& frame = outline.shapes.front().geometry;
+        editAll(host, std::get<geo::Polyline>(frame).boundingBox(), [&](const model::Entity& entity) -> std::optional<std::vector<EntityGeometry>> {
+            const auto at = pickIn(window, frame, entity.geometry);
+            auto result = at ? edited(host.document(), entity, *at) : std::vector<EntityGeometry>{};
+            return result && !result->empty() ? std::optional{std::move(*result)} : std::nullopt;
+        });
         ask(host, Asked::Piece);
     }
 
@@ -298,8 +380,8 @@ private:
         switch (asked) {
             case Asked::Piece:
                 host.prompt(
-                    trims() ? "TRIM Select the part to remove or [Cutting edges (T)/Crossing (C)/Mode (O)/Erase (R)/Undo (U)] [Enter = done]:"
-                            : "EXTEND Select an object near the end to extend or [Boundary edges (B)/Crossing (C)/Mode (O)/Undo (U)] [Enter = done]:"
+                    trims() ? "TRIM Select the part to remove, drag across several or [Cutting edges (T)/Crossing (C)/Mode (O)/Erase (R)/Undo (U)] [Enter = done]:"
+                            : "EXTEND Select an object near the end to extend, drag across several or [Boundary edges (B)/Crossing (C)/Mode (O)/Undo (U)] [Enter = done]:"
                 );
                 break;
             case Asked::Edges:

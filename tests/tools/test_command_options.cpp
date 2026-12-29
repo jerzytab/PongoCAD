@@ -214,6 +214,21 @@ TEST_CASE("MOVE by a displacement, ROTATE and SCALE by a reference or as a copy"
     }
 }
 
+TEST_CASE("EXTEND lengthens all that is dragged across", "[tools][options]") {
+    FakeHost host;
+    line(host, {0.0, 0.0}, {30.0, 0.0});
+    line(host, {0.0, 20.0}, {40.0, 20.0});
+    line(host, {50.0, -10.0}, {50.0, 30.0});
+    line(host, {80.0, -10.0}, {80.0, 30.0});
+    auto tool = started(ToolKind::Extend, host);
+    tool->onStroke(host, std::vector<geo::Vec2>{{25.0, 30.0}, {25.0, -5.0}, {27.0, 5.0}}); // the first line twice
+    CHECK(lengthOf(host.doc.entities()[0]) == Approx(50.0));
+    CHECK(lengthOf(host.doc.entities()[1]) == Approx(50.0));
+    host.undoLast();
+    CHECK(lengthOf(host.doc.entities()[0]) == Approx(30.0));
+    CHECK(lengthOf(host.doc.entities()[1]) == Approx(40.0));
+}
+
 TEST_CASE("TRIM with chosen edges, a window, erasing and undo", "[tools][options]") {
     FakeHost host;
     line(host, {0.0, 0.0}, {100.0, 0.0});
@@ -245,6 +260,36 @@ TEST_CASE("TRIM with chosen edges, a window, erasing and undo", "[tools][options
         CHECK(total == Approx(70.0 + 70.0 + 40.0 + 40.0));
         REQUIRE(tool->onKeyword(host, "U")); // one step
         CHECK(length(1) == Approx(100.0));
+    }
+    SECTION("dragging across several parts") {
+        const std::vector<geo::Vec2> stroke{{85.0, 30.0}, {85.0, 10.0}, {85.0, -5.0}, {10.0, -5.0}, {10.0, 5.0}};
+        REQUIRE(tool->takesStrokes());
+        CHECK(tool->strokePreview(host.doc, stroke).leaving.size() == 4);
+        tool->onStroke(host, stroke);
+        // Both ends of the lower line, the right one of the upper line, the lower ends of the others.
+        std::vector<double> lengths;
+        for (const auto& entity : host.doc.entities()) {
+            lengths.push_back(lengthOf(entity));
+        }
+        std::ranges::sort(lengths);
+        REQUIRE(lengths.size() == 4);
+        CHECK(lengths[0] == Approx(30.0));
+        CHECK(lengths[1] == Approx(30.0));
+        CHECK(lengths[2] == Approx(30.0));
+        CHECK(lengths[3] == Approx(70.0));
+        REQUIRE(tool->onKeyword(host, "U")); // one step
+        CHECK(length(0) == Approx(100.0));
+        CHECK(length(3) == Approx(40.0));
+    }
+    SECTION("dragging across nothing") {
+        tool->onStroke(host, std::vector<geo::Vec2>{{200.0, 0.0}, {200.0, 50.0}});
+        CHECK(host.doc.entities().size() == 4);
+        CHECK_FALSE(host.undo.canUndo());
+        CHECK_FALSE(tool->isFinished());
+    }
+    SECTION("no dragging while something else is asked") {
+        REQUIRE(tool->onKeyword(host, "C"));
+        CHECK_FALSE(tool->takesStrokes());
     }
     SECTION("erase") {
         REQUIRE(tool->onKeyword(host, "R"));

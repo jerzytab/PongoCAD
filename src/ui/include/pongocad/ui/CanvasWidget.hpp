@@ -447,6 +447,8 @@ private:
     [[nodiscard]] bool gripsShown() const noexcept;
     void drawSelectionWindow(QPainter& painter) const;
     [[nodiscard]] tools::ToolPreview toolPreview() const;
+    void extendStroke(const QPointF& to);
+    void finishStroke();
     void drawLeaving(QPainter& painter, const tools::PreviewLeaving& leaving) const;
     void drawActiveToolPreview(QPainter& painter) const;
     void drawDraft(QPainter& painter) const;
@@ -604,6 +606,7 @@ private:
     QPointF selectionBoxStartScreen_{};
     core::geometry::Vec2 selectionBoxStartWorld_{};
     std::vector<core::geometry::Vec2> lasso_{}; ///< drawn with the button held, in place of the box
+    std::vector<core::geometry::Vec2> stroke_{}; ///< across objects, for a tool that takes it; from the press of the button
     std::optional<bool> lassoIsWindow_{};       ///< told by the side it was begun to
 
     core::snap::SnapEngine snapEngine_{};

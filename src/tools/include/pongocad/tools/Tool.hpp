@@ -444,7 +444,7 @@ struct PreviewLeaving {
 };
 
 struct ToolPreview {
-    std::optional<PreviewLeaving> leaving{};
+    std::vector<PreviewLeaving> leaving{};
     std::vector<PreviewShape> shapes;
     std::vector<PreviewLabel> labels;
     std::vector<PreviewMeasure> measures{};
@@ -482,6 +482,15 @@ public:
     /// exactly it is touched is found later.
     [[nodiscard]] virtual TouchUse touchUse() const noexcept { return TouchUse::None; }
     virtual void onTouch(ToolHost& /*host*/, const core::snap::Touch& /*touch*/) {}
+    /// Whether dragging with the button held goes to onStroke() now. A click is then taken when the button is let go.
+    [[nodiscard]] virtual bool takesStrokes() const noexcept { return false; }
+    virtual void onStroke(ToolHost& /*host*/, std::span<const core::geometry::Vec2> /*stroke*/) {}
+    /// What it would do.
+    [[nodiscard]] virtual ToolPreview strokePreview(
+        const core::model::Document& /*document*/, std::span<const core::geometry::Vec2> /*stroke*/
+    ) const {
+        return {};
+    }
     /// A typed number (length, radius, angle, factor, distance). `cursor` is
     /// the current target point, used for direction. Returns false if the
     /// number means nothing to the tool in its current state.

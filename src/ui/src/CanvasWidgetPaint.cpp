@@ -263,7 +263,7 @@ void CanvasWidget::drawHoverHighlight(QPainter& painter) const {
     if (!entity || !entityPainter().isLayerShown(*entity)) {
         return;
     }
-    if (tool_ && !awaitingToolSelection_ && toolPreview().leaving) {
+    if (!stroke_.empty() || (tool_ && !awaitingToolSelection_ && !toolPreview().leaving.empty())) {
         return; // that shows what a click does
     }
     painter.save();
@@ -954,6 +954,9 @@ void CanvasWidget::drawDraft(QPainter& painter) const {
 tools::ToolPreview CanvasWidget::toolPreview() const {
     tool_->setPickReach(viewport_.pixelsToWorld(pickReach()));
     tool_->setPointedEntity(hoveredEntityId_);
+    if (stroke_.size() > 1) {
+        return tool_->strokePreview(*document_, stroke_);
+    }
     return tool_->preview(*document_, selection_.ids(), effectiveTargetWorldPoint());
 }
 
@@ -979,16 +982,14 @@ void CanvasWidget::drawActiveToolPreview(QPainter& painter) const {
         return;
     }
     const auto preview = toolPreview();
-    if (preview.shapes.empty() && preview.labels.empty() && preview.measures.empty() && !preview.leaving) {
+    if (preview.shapes.empty() && preview.labels.empty() && preview.measures.empty() && preview.leaving.empty()) {
         return;
     }
 
     painter.save();
     painter.setRenderHint(QPainter::Antialiasing, true);
 
-    if (preview.leaving) {
-        drawLeaving(painter, *preview.leaving);
-    }
+    std::ranges::for_each(preview.leaving, [&](const auto& leaving) { drawLeaving(painter, leaving); });
     const auto shapes = entityPainter();
     const QPen rubberPen{isOnLight() ? QColor{0x1e, 0x1f, 0x22} : QColor{0xe6, 0xeb, 0xf2}, 1.35};
     const QPen ghostPen{QColor{0x54, 0x8a, 0xf7, 215}, 1.4};
