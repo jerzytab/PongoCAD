@@ -23,6 +23,9 @@ QString gitProgram() {
 }
 
 std::expected<QByteArray, QString> askGit(const GitCall& call) {
+    if (call.folder.isEmpty()) { // git would take the folder PongoCAD was started in
+        return std::unexpected{tl("The folder of the repository is not known.")};
+    }
     QProcess git;
     auto environment = QProcessEnvironment::systemEnvironment();
     environment.insert(QStringLiteral("GIT_TERMINAL_PROMPT"), QStringLiteral("0"));

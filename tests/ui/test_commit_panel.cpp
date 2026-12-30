@@ -163,6 +163,19 @@ TEST_CASE("Changes since the last commit are found", "[ui][commit]") {
     CHECK(state.files[2] == ui::ChangedFile{QStringLiteral("rzut żółty 2.pongo"), Kind::New});
 }
 
+TEST_CASE("The repository of a drawing in a folder of it is found", "[ui][commit]") {
+    const Repository repository;
+    REQUIRE(QDir{repository.folder.path()}.mkpath(QStringLiteral("piętro 1/rzuty")));
+    repository.save(lines(1), QStringLiteral("piętro 1/rzuty/a.pongo"));
+    const auto state = ui::readRepository(repository.folder.filePath(QStringLiteral("piętro 1/rzuty/a.pongo")), {}, false);
+    REQUIRE(state);
+    CHECK(state->root == QDir{repository.folder.path()}.canonicalPath());
+    CHECK(state->files == std::vector<ui::ChangedFile>{{QStringLiteral("piętro 1/rzuty/a.pongo"), Kind::New}});
+
+    // Never the repository that happens to be where the program was started.
+    CHECK_FALSE(ui::readRepository(repository.folder.filePath(QStringLiteral("none/a.pongo")), {}, false));
+}
+
 TEST_CASE("Only the chosen files are committed", "[ui][commit]") {
     const Repository repository;
     repository.save(lines(2), QStringLiteral("plan.pongo"));

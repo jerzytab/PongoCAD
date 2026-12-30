@@ -66,9 +66,15 @@ std::expected<OwnPrograms, QString> ownPrograms(const QString& root, const std::
 QStringList hooksOf(const QString& root, const QStringList& wanted, const std::atomic<bool>* stop) {
     const auto folder = askGit({.folder = root, .arguments = words("rev-parse --git-path hooks"), .stop = stop});
     if (!folder) {
-        return {};
+        return {folder.error()}; // not known, so ask
     }
-    const QDir hooks{QDir{root}.absoluteFilePath(QString::fromUtf8(*folder).trimmed())};
+    const auto name = QString::fromUtf8(*folder).trimmed();
+    const QDir hooks{QDir{root}.absoluteFilePath(name)};
+#ifdef _WIN32
+    if (name.startsWith(QLatin1Char{'/'}) && !hooks.exists()) { // a path of MSYS2 or Cygwin
+        return {name};
+    }
+#endif
     QStringList out;
     std::ranges::copy_if(wanted, std::back_inserter(out), [&](const QString& name) { return hooks.exists(name); });
     return out;
@@ -189,11 +195,13 @@ bool hasGit() { return !gitProgram().isEmpty(); }
 std::expected<RepositoryState, QString> readRepository(
     const QString& path, const QStringList& unsaved, bool trusted, const std::atomic<bool>* stop
 ) {
-    const auto root = askGit({.folder = QFileInfo{path}.absolutePath(), .arguments = words("rev-parse --show-toplevel"), .stop = stop});
-    if (!root) {
-        return std::unexpected{root.error()};
+    // The way up and not the whole path: git of MSYS2 and Cygwin writes those as "/c/...".
+    const auto folder = QDir{QFileInfo{path}.absolutePath()}.canonicalPath();
+    const auto up = askGit({.folder = folder, .arguments = words("rev-parse --show-cdup"), .stop = stop});
+    if (!up) {
+        return std::unexpected{up.error()};
     }
-    RepositoryState state{.root = QFileInfo{QString::fromUtf8(*root).trimmed()}.canonicalFilePath()};
+    RepositoryState state{.root = QDir::cleanPath(folder + QLatin1Char{'/'} + QString::fromUtf8(*up).trimmed())};
     const auto programs = ownPrograms(state.root, stop);
     if (!programs) {
         return std::unexpected{programs.error()};

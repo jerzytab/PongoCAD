@@ -2371,6 +2371,7 @@ constexpr auto kWindows = std::to_array<Translation>({
     {"A new drawing. Objects: %1", "Nowy rysunek. Obiekty: %1"},
     {"No objects have changed since the last commit.", "Od ostatniego commita żaden obiekt się nie zmienił."},
     {"Changes since the last commit: %1", "Zmiany od ostatniego commita: %1"},
+    {"The folder of the repository is not known.", "Nie wiadomo, w którym folderze jest repozytorium."},
     {"Commit and Send", "Commit i wyślij"},
     {"Send", "Wyślij"},
     {"Stop", "Zatrzymaj"},
