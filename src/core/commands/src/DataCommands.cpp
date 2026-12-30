@@ -2,6 +2,8 @@
 
 #include "ChangeEverywhere.hpp"
 
+#include <pongocad/core/model/Fields.hpp>
+
 #include <algorithm>
 #include <utility>
 
@@ -43,6 +45,21 @@ Followed follow(const model::ObjectData& data, std::span<const EditedDataSet> se
     return out;
 }
 
+/// Fields of texts go with the new names. Those of what is gone stay and show that it is lost.
+/// True when the field changes.
+bool rename(geometry::TextField& field, std::span<const EditedDataSet> sets) {
+    const auto set = std::ranges::find(sets, std::optional{field.dataSet}, &EditedDataSet::was);
+    if (field.value != geometry::TextObjectValue::Data || set == sets.end()) {
+        return false;
+    }
+    const auto before = field;
+    field.dataSet = set->now.name;
+    if (const auto were = std::ranges::find(set->fieldsWere, std::optional{field.dataField}); were != set->fieldsWere.end()) {
+        field.dataField = set->now.fields[static_cast<std::size_t>(were - set->fieldsWere.begin())].name;
+    }
+    return field != before;
+}
+
 } // namespace
 
 SetDataSetsCommand::SetDataSetsCommand(std::vector<model::DataSet> sets) noexcept : newSets_{std::move(sets)} {}
@@ -69,17 +86,19 @@ DataSetsChange changeDataSets(const model::Document& document, std::span<const E
         all->add(std::make_unique<SetDataSetsCommand>(std::move(table)));
     }
     auto values = changeEverywhere(document, "DATASETS", [&](const model::Entity& entity) -> std::optional<model::Entity> {
-        if (!entity.data) {
-            return std::nullopt;
-        }
-        auto followed = follow(*entity.data, sets);
-        if (followed.data == *entity.data) {
-            return std::nullopt;
-        }
-        out.losing += followed.loses ? 1 : 0;
         auto after = entity;
-        after.data = shared(std::move(followed.data));
-        return after;
+        if (entity.data) {
+            auto followed = follow(*entity.data, sets);
+            out.losing += followed.loses ? 1 : 0;
+            if (followed.data != *entity.data) {
+                after.data = shared(std::move(followed.data));
+            }
+        }
+        bool changed = after.data != entity.data;
+        if (model::hasDataFields(entity.geometry)) {
+            model::changeEachField(after.geometry, [&](geometry::TextField& field) { changed = rename(field, sets) || changed; });
+        }
+        return changed ? std::optional{std::move(after)} : std::nullopt;
     });
     if (values) {
         all->add(std::move(values));

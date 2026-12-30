@@ -75,6 +75,16 @@ constexpr std::array kLengths = std::to_array<Conversion>({
     {"mm → cm", 0.1}, {"mm → m", 0.001}, {"cm → m", 0.01}, {"m → km", 0.001}, {"m → mm", 1000.0},
 });
 
+constexpr int kSetRole = Qt::UserRole + 1; ///< this and the next one: names of a set and a field of data
+constexpr int kFieldRole = Qt::UserRole + 2;
+
+QStringList dateFormats() {
+    return {
+        QStringLiteral("dd.MM.yyyy"), QStringLiteral("yyyy-MM-dd"), QStringLiteral("dd/MM/yyyy"), QStringLiteral("MM.yyyy"),
+        QStringLiteral("yyyy")
+    };
+}
+
 bool isSame(double a, double b) {
     return geo::isClose(a / b, 1.0);
 }
@@ -131,10 +141,7 @@ QWidget* FieldDialog::makeDatePage(const geo::TextField& field) {
     format_ = new QComboBox{page};
     format_->setObjectName(QStringLiteral("fieldFormat"));
     format_->setEditable(true);
-    format_->addItems({
-        QStringLiteral("dd.MM.yyyy"), QStringLiteral("yyyy-MM-dd"), QStringLiteral("dd/MM/yyyy"), QStringLiteral("MM.yyyy"),
-        QStringLiteral("yyyy"), QStringLiteral("dd.MM.yyyy HH:mm")
-    });
+    format_->addItems(dateFormats() << QStringLiteral("dd.MM.yyyy HH:mm"));
     if (!field.format.empty()) {
         format_->setCurrentText(QString::fromStdString(field.format));
     }
@@ -186,7 +193,23 @@ QWidget* FieldDialog::makeObjectPage(const geo::TextField& field) {
             value_->addItem(tl(valueName), static_cast<int>(value));
         }
     }
-    value_->setCurrentIndex(std::max(value_->findData(static_cast<int>(field.value)), 0));
+    int chosen = std::max(value_->findData(static_cast<int>(field.value)), 0);
+    if (entity != nullptr && entity->data) {
+        for (const auto& set : document_.dataSets()) {
+            for (const auto& own : entity->data->sets.contains(set.name) ? set.fields : std::vector<model::DataField>{}) {
+                const auto setName = QString::fromStdString(set.name);
+                const auto fieldName = QString::fromStdString(own.name);
+                const int at = value_->count();
+                value_->addItem(QStringLiteral("%1: %2").arg(setName, fieldName), static_cast<int>(Value::Data));
+                value_->setItemData(at, setName, kSetRole);
+                value_->setItemData(at, fieldName, kFieldRole);
+                if (field.value == Value::Data && field.dataSet == set.name && field.dataField == own.name) {
+                    chosen = at;
+                }
+            }
+        }
+    }
+    value_->setCurrentIndex(chosen);
     decimals_ = addCombo(tl("Precision:"), "fieldDecimals");
     decimals_->addItem(tl("As in the drawing units"));
     for (int places = 0; places <= model::DrawingUnits::kMostPrecision; ++places) {
@@ -196,6 +219,13 @@ QWidget* FieldDialog::makeObjectPage(const geo::TextField& field) {
     }
     decimals_->setCurrentIndex(field.decimals ? std::max(decimals_->findData(*field.decimals), 0) : 0);
     factor_ = addCombo(tl("Convert:"), "fieldFactor");
+    dataFormat_ = addCombo(tl("Date format:"), "fieldDataFormat");
+    dataFormat_->setEditable(true);
+    dataFormat_->addItems(dateFormats());
+    if (!field.format.empty()) {
+        dataFormat_->setCurrentText(QString::fromStdString(field.format));
+    }
+    connect(dataFormat_, &QComboBox::currentTextChanged, this, &FieldDialog::refresh);
     fillFactors(field.factor);
     connect(value_, &QComboBox::currentIndexChanged, this, [this] {
         fillFactors(1.0);
@@ -210,13 +240,21 @@ Value FieldDialog::objectValue() const {
     return static_cast<Value>(value_->currentData().toInt());
 }
 
+const model::DataField* FieldDialog::dataField() const {
+    if (value_->currentIndex() < 0 || objectValue() != Value::Data) {
+        return nullptr;
+    }
+    const auto* set = model::findDataSet(document_.dataSets(), value_->currentData(kSetRole).toString().toStdString());
+    return set != nullptr ? set->find(value_->currentData(kFieldRole).toString().toStdString()) : nullptr;
+}
+
 void FieldDialog::fillFactors(double chosen) {
     const QSignalBlocker quiet{factor_};
     factor_->clear();
     factor_->addItem(tl("No"), 1.0);
     const auto value = objectValue();
     const std::span<const Conversion> known = value == Value::Area ? std::span<const Conversion>{kAreas}
-        : value == Value::Layer                                     ? std::span<const Conversion>{}
+        : value == Value::Layer || value == Value::Data             ? std::span<const Conversion>{}
                                                                     : std::span<const Conversion>{kLengths};
     for (const auto& [name, factor] : known) {
         factor_->addItem(QString::fromUtf8(name), factor);
@@ -227,9 +265,14 @@ void FieldDialog::fillFactors(double chosen) {
             break;
         }
     }
-    const bool number = value != Value::Layer && document_.findEntity(object_) != nullptr;
+    const auto* own = dataField();
+    const bool number = value != Value::Layer && value != Value::Data && document_.findEntity(object_) != nullptr;
+    const bool ownNumber = own != nullptr && own->kind == model::DataKind::Number;
     factor_->setEnabled(number);
-    decimals_->setEnabled(number);
+    decimals_->setEnabled(number || ownNumber);
+    decimals_->setItemText(0, ownNumber ? tl("As filled in") : tl("As in the drawing units"));
+    static_cast<QFormLayout*>(dataFormat_->parentWidget()->layout())
+        ->setRowVisible(dataFormat_, own != nullptr && own->kind == model::DataKind::Date);
 }
 
 geo::TextField FieldDialog::field() const {
@@ -240,7 +283,14 @@ geo::TextField FieldDialog::field() const {
             out.object = object_.value;
             out.value = objectValue();
             out.factor = factor_->currentData().toDouble();
-            if (decimals_->currentIndex() > 0) {
+            if (const auto* own = dataField()) {
+                out.dataSet = value_->currentData(kSetRole).toString().toStdString();
+                out.dataField = own->name;
+                if (own->kind == model::DataKind::Date) {
+                    out.format = dataFormat_->currentText().toStdString();
+                }
+            }
+            if (decimals_->currentIndex() > 0 && decimals_->isEnabled()) {
                 out.decimals = decimals_->currentData().toInt();
             }
             break;

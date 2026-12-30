@@ -85,7 +85,7 @@ constexpr std::array kSignNames{"symbol", "line", "area", "area_along", "slope",
 constexpr std::array kFieldKinds{
     "date", "save_date", "file_name", "file_path", "title", "author", "notes", "sheet_name", "sheet_number", "sheet_count", "object"
 };
-constexpr std::array kObjectValues{"area", "length", "radius", "diameter", "x", "y", "layer"};
+constexpr std::array kObjectValues{"area", "length", "radius", "diameter", "x", "y", "layer", "data"};
 
 QJsonObject fieldObject(const geo::TextField& field) {
     QJsonObject out{{"kind", QLatin1String{kFieldKinds[static_cast<std::size_t>(field.kind)]}}};
@@ -99,6 +99,10 @@ QJsonObject fieldObject(const geo::TextField& field) {
         out.insert(QStringLiteral("object"), idValue(field.object));
         out.insert(QStringLiteral("value"), QLatin1String{kObjectValues[static_cast<std::size_t>(field.value)]});
         out.insert(QStringLiteral("factor"), field.factor);
+        if (field.value == geo::TextObjectValue::Data) {
+            out.insert(QStringLiteral("data_set"), qstr(field.dataSet));
+            out.insert(QStringLiteral("data_field"), qstr(field.dataField));
+        }
         if (field.decimals) {
             out.insert(QStringLiteral("decimals"), *field.decimals);
         }
@@ -1589,6 +1593,8 @@ Result<geo::TextField> readField(const QJsonObject& object, const QString& where
         field.value = static_cast<geo::TextObjectValue>(*value);
         field.object = static_cast<std::uint64_t>(std::max<qint64>(object.value(QLatin1String{"object"}).toInteger(), 0));
         field.factor = object.value(QLatin1String{"factor"}).toDouble(1.0);
+        field.dataSet = object.value(QLatin1String{"data_set"}).toString().toStdString();
+        field.dataField = object.value(QLatin1String{"data_field"}).toString().toStdString();
         if (object.contains(QLatin1String{"decimals"})) {
             field.decimals = object.value(QLatin1String{"decimals"}).toInt();
         }
@@ -3385,6 +3391,9 @@ std::uint32_t neededVersion(const model::Document& document) {
             }
             if (dimension != nullptr && dimension->level.radians() != 0.0) {
                 needed = std::max(needed, 46U);
+            }
+            if (model::hasDataFields(entity.geometry)) {
+                needed = std::max(needed, 64U);
             }
             if (model::hasFields(entity.geometry)) {
                 needed = std::max(needed, 48U);

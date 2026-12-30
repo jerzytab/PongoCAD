@@ -64,3 +64,38 @@ TEST_CASE("Objects are filtered by their properties", "[tools][filter]") {
     CHECK(conditionsLike(doc, Ids{small, line}).size() == 2); // of different types
     CHECK(filterObjects(doc, {.conditions = conditionsLike(doc, Ids{small})}) == Ids{small, large});
 }
+
+TEST_CASE("Numbers and dates in the data have an order", "[tools][filter][data]") {
+    model::Document doc;
+    doc.setDataSets({{"Plot", {{"Size", model::DataKind::Number, {}}, {"Bought", model::DataKind::Date, {}}}}});
+    const auto add = [&](model::ObjectData::Values values) {
+        const auto id = doc.addEntity(geo::Circle{{0, 0}, 20});
+        auto entity = *doc.findEntity(id);
+        model::ObjectData data;
+        data.sets["Plot"] = std::move(values);
+        entity.data = std::make_shared<const model::ObjectData>(std::move(data));
+        doc.updateEntity(entity);
+        return id;
+    };
+    const auto small = add({{"Size", "90"}, {"Bought", "2025-05-01"}});
+    const auto large = add({{"Size", "1200.5"}, {"Bought", "2026-01-15"}});
+    const auto empty = add({});
+    doc.addEntity(geo::Circle{{0, 0}, 20}); // without the set
+    const auto found = [&](const char* field, FilterComparison comparison, FilterValue value) {
+        return filterObjects(doc, {.conditions = {{.key = std::string{"data:Plot\x1f"} + field, .comparison = comparison, .value = std::move(value)}}});
+    };
+    CHECK(found("Size", Greater, 500.0) == Ids{large}); // as texts 90 would be more
+    CHECK(found("Size", LessOrEqual, 90.0) == Ids{small});
+    CHECK(found("Size", Equal, 1200.5) == Ids{large});
+    CHECK(found("Size", NotEqual, 90.0) == Ids{large, empty});
+    CHECK(found("Size", Equal, std::string{}) == Ids{empty});
+    CHECK(found("Size", NotEqual, std::string{}) == Ids{small, large});
+    CHECK(found("Bought", Less, std::string{"2026-01-01"}) == Ids{small});
+    CHECK(found("Bought", GreaterOrEqual, std::string{"2025-05-01"}) == Ids{small, large});
+    CHECK(found("Bought", Equal, std::string{"2026-*"}) == Ids{large});
+
+    const auto properties = filterProperties(doc);
+    const auto size = std::ranges::find(properties, "data:Plot\x1fSize", [](const auto& p) { return p.row.key; });
+    REQUIRE(size != properties.end());
+    CHECK(size->values == std::vector<FilterValue>{std::string{}, 90.0, 1200.5});
+}

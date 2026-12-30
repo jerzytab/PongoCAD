@@ -54,7 +54,8 @@ struct FilterProperty {
 /// Whether the object meets the filter; false when it has no conditions. An
 /// object without the property does not meet a condition, not even "≠".
 /// Numbers that read the same are equal. In texts * and ? are wildcards, and
-/// capitals do not matter.
+/// capitals do not matter. What is not filled in in the data is an empty text,
+/// also in a field of numbers. Dates are texts such as 2026-12-30.
 [[nodiscard]] bool matches(const core::model::Document& document, const core::model::Entity& entity, const ObjectFilter& filter);
 
 /// Ids of the matching objects that can be selected, in draw order.

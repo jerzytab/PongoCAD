@@ -23,6 +23,12 @@ namespace pongocad::ui {
 using Role = tools::DataColumn::Role;
 using Kind = tools::DataOptions::Kind;
 
+namespace {
+
+constexpr int kSetRole = Qt::UserRole + 1; ///< the name of the set of data
+
+} // namespace
+
 DataExtractionDialog::DataExtractionDialog(
     const core::model::Document& document, std::span<const core::model::EntityId> selection, QWidget* parent
 )
@@ -43,6 +49,11 @@ DataExtractionDialog::DataExtractionDialog(
     kind_->setObjectName(QStringLiteral("dataKind"));
     kind_->addItem(tl("Blocks: how many of each"), static_cast<int>(Kind::Blocks));
     kind_->addItem(tl("Lengths and areas by layers"), static_cast<int>(Kind::Quantities));
+    for (const auto& set : document.dataSets()) {
+        const auto name = QString::fromStdString(set.name);
+        kind_->addItem(tl("Data of objects: %1").arg(name), static_cast<int>(Kind::Data));
+        kind_->setItemData(kind_->count() - 1, name, kSetRole);
+    }
     form->addRow(tl("List:"), kind_);
     const auto addBox = [&](const char* name, const QString& text, bool on, const QString& toolTip = {}) {
         auto* box = new QCheckBox{text, this};
@@ -60,6 +71,7 @@ DataExtractionDialog::DataExtractionDialog(
     );
     layers_ = addBox("dataLayers", tl("Each layer separately"), false);
     objects_ = addBox("dataObjects", tl("Each kind of objects separately"), true);
+    measures_ = addBox("dataMeasures", tl("With lengths and areas from the drawing"), false);
     const double millimetres = core::model::insertUnits()[static_cast<std::size_t>(document.units().insertUnit)].millimetres;
     meters_ = addBox(
         "dataMeters", tl("In meters and square meters"), millimetres > 0.0, tl("Otherwise in the units of the drawing")
@@ -107,7 +119,9 @@ QString DataExtractionDialog::nameOf(const tools::DataColumn& column) const {
     switch (column.role) {
         case Role::Block: return tl("Block");
         case Role::Layer: return tl("Layer");
-        case Role::Value: return QString::fromStdString(column.name);
+        case Role::Value:
+        case Role::Number:
+        case Role::Flag: return QString::fromStdString(column.name);
         case Role::Object: return tl("Object");
         case Role::Count: return tl("Quantity");
         case Role::Length: return meters_->isChecked() ? tl("Length [m]") : tl("Length");
@@ -118,10 +132,11 @@ QString DataExtractionDialog::nameOf(const tools::DataColumn& column) const {
 
 std::string DataExtractionDialog::textOf(const tools::DataColumn& column, const tools::DataCell& cell) const {
     if (const auto* text = std::get_if<std::string>(&cell)) {
-        return column.role == Role::Object ? tl(*text).toStdString() : *text;
+        return column.role == Role::Object || column.role == Role::Flag ? tl(*text).toStdString() : *text;
     }
     const auto* number = std::get_if<double>(&cell);
-    return number != nullptr ? tools::dataNumber(*number, decimals_->value(), document_.currentTableStyle().decimalSeparator)
+    const int decimals = column.role == Role::Number ? decimals_->maximum() : decimals_->value(); // typed ones are not rounded
+    return number != nullptr ? tools::dataNumber(*number, decimals, document_.currentTableStyle().decimalSeparator)
                              : std::string{};
 }
 
@@ -129,10 +144,14 @@ void DataExtractionDialog::refresh() {
     tools::DataOptions options;
     options.kind = static_cast<Kind>(kind_->currentData().toInt());
     const bool blocks = options.kind == Kind::Blocks;
+    const bool data = options.kind == Kind::Data;
     values_->setVisible(blocks);
     layers_->setVisible(blocks);
-    objects_->setVisible(!blocks);
-    meters_->setVisible(!blocks);
+    objects_->setVisible(options.kind == Kind::Quantities);
+    measures_->setVisible(data);
+    meters_->setVisible(options.kind == Kind::Quantities || (data && measures_->isChecked()));
+    options.measures = measures_->isChecked();
+    options.set = kind_->currentData(kSetRole).toString().toStdString();
     options.layers = layers_->isChecked();
     options.values = values_->isChecked();
     options.objects = objects_->isChecked();
@@ -152,7 +171,7 @@ void DataExtractionDialog::refresh() {
             cells.push_back(textOf(sheet.columns[i], row[i]));
         }
     }
-    if (sheet.total) {
+    if (sheet.total && texts_.rows.back().front().empty()) {
         texts_.rows.back().front() = tl("Total").toStdString();
     }
 
@@ -180,8 +199,10 @@ void DataExtractionDialog::refresh() {
 
 core::geometry::Table DataExtractionDialog::table(double textHeight) const {
     const auto& style = document_.currentTableStyle();
-    const bool blocks = static_cast<Kind>(kind_->currentData().toInt()) == Kind::Blocks;
-    const auto title = blocks ? tl("List of blocks") : tl("Lengths and areas");
+    const auto kind = static_cast<Kind>(kind_->currentData().toInt());
+    const auto title = kind == Kind::Blocks ? tl("List of blocks")
+        : kind == Kind::Data                ? kind_->currentData(kSetRole).toString()
+                                            : tl("Lengths and areas");
     return tools::dataTable(texts_, title.toStdString(), style, textHeight / style.dataHeight);
 }
 

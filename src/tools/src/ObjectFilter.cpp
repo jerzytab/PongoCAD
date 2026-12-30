@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <cmath>
 #include <format>
 #include <map>
@@ -28,8 +29,25 @@ PropertyRow typeRow(std::string name = {}) {
     return row;
 }
 
+/// Numbers in the data are kept as text. One that is not filled in stays an empty text.
+void readDataNumber(const model::Document& document, PropertyRow& row) {
+    const auto* set = isDataRow(row) ? model::findDataSet(document.dataSets(), row.group) : nullptr;
+    const auto* field = set != nullptr ? set->find(row.label) : nullptr;
+    if (field == nullptr || field->kind != model::DataKind::Number) {
+        return;
+    }
+    row.kind = PropertyKind::Factor;
+    if (const auto* text = row.value ? std::get_if<std::string>(&*row.value) : nullptr) {
+        double number = 0.0;
+        if (std::from_chars(text->data(), text->data() + text->size(), number).ec == std::errc{}) {
+            row.value = number;
+        }
+    }
+}
+
 std::vector<PropertyRow> rowsOf(const model::Document& document, const model::Entity& entity) {
     auto rows = describeSelection(document, std::array{entity.id}, false).rows;
+    std::ranges::for_each(rows, [&](PropertyRow& row) { readDataNumber(document, row); });
     rows.insert(rows.begin(), typeRow(std::string{entityTypeName(entity.geometry)}));
     return rows;
 }
@@ -84,11 +102,33 @@ bool compare(double has, FilterComparison comparison, double wanted) {
     return false;
 }
 
+/// Written as 2026-12-30, so the order of letters is the order of time.
+bool compareDates(const std::string& has, FilterComparison comparison, const std::string& wanted) {
+    if (comparison == FilterComparison::Equal || comparison == FilterComparison::NotEqual) {
+        return compare(has, comparison, wanted);
+    }
+    if (has.empty() || wanted.empty()) {
+        return false;
+    }
+    switch (comparison) {
+        case FilterComparison::Greater: return has > wanted;
+        case FilterComparison::GreaterOrEqual: return has >= wanted;
+        case FilterComparison::Less: return has < wanted;
+        default: return has <= wanted;
+    }
+}
+
 bool isMet(const model::Document& document, std::span<const PropertyRow> rows, const FilterCondition& condition) {
     const auto row = std::ranges::find(rows, condition.key, &PropertyRow::key);
     const auto has = row != rows.end() ? valueOf(document, *row) : std::nullopt;
-    if (!has || has->index() != condition.value.index()) {
+    if (!has) {
         return false;
+    }
+    if (has->index() != condition.value.index()) { // a number, and one that is not filled in
+        return isDataRow(*row) && condition.comparison == FilterComparison::NotEqual;
+    }
+    if (row->kind == PropertyKind::Date) {
+        return compareDates(std::get<std::string>(*has), condition.comparison, std::get<std::string>(condition.value));
     }
     return std::visit(
         [&](const auto& value) {

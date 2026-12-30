@@ -22,11 +22,16 @@ with attributes, which are texts in the drawing. GIS files need them for any obj
   objects, and undo brings them back.
 - In `.pongo` files data come with schema 63. In DXF the values are extended data of the application `PONGOCAD_DATA`, and
   the sets are records in a dictionary of the drawing, so that other programs keep both without knowing them.
-- `COMPARE`, `HISTORY` and `COMMIT` tell which value has changed. `LIST` shows the data and `FILTER` finds objects by them.
+- `COMPARE`, `HISTORY` and `COMMIT` tell which value has changed. `LIST` shows the data.
+- `FILTER` compares numbers and dates by their order, and finds what is not filled in.
+- A field in a text or in a cell of a table can show a value of the data. It keeps the names of the set and the field and
+  goes with the new ones. Drawings with such fields need schema 64, and DXF gets their letters only.
+- `DATAEXTRACTION` lists the objects of a set, one in a row, with their lengths and areas if wanted. Numbers in texts are
+  sorted by value, so that plot 2 comes before plot 10.
 
 ## Consequences
 
 - An object can have about 15 kB of data in DXF, which is the limit of the format. Values that do not fit are left out of
   the DXF file, without a message.
-- `FILTER` compares the values as texts so far: it cannot find areas larger than some number.
+- A list made by `DATAEXTRACTION` does not follow later changes, as those of blocks do not.
 - Copies, and the pieces of a split object, have the same data as the original.

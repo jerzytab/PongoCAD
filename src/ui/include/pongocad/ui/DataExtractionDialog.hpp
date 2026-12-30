@@ -49,6 +49,7 @@ private:
     QCheckBox* layers_{nullptr};
     QCheckBox* values_{nullptr};
     QCheckBox* objects_{nullptr};
+    QCheckBox* measures_{nullptr};
     QCheckBox* total_{nullptr};
     QCheckBox* meters_{nullptr};
     QSpinBox* decimals_{nullptr};

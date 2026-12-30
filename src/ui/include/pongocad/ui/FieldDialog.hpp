@@ -35,6 +35,8 @@ private:
     [[nodiscard]] QWidget* makeFilePage(const core::geometry::TextField& field);
     [[nodiscard]] QWidget* makeObjectPage(const core::geometry::TextField& field);
     [[nodiscard]] core::geometry::TextObjectValue objectValue() const;
+    /// The chosen field of the own data of the object; null for its other values.
+    [[nodiscard]] const core::model::DataField* dataField() const;
     /// Which conversions make sense depends on the value.
     void fillFactors(double chosen);
     void refresh();
@@ -49,6 +51,7 @@ private:
     QComboBox* value_{nullptr};
     QComboBox* decimals_{nullptr};
     QComboBox* factor_{nullptr};
+    QComboBox* dataFormat_{nullptr};
     QLabel* sample_{nullptr};
     QPushButton* ok_{nullptr};
 };

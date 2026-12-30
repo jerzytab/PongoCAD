@@ -47,7 +47,7 @@ inline constexpr std::string_view kLostField = "####";
 [[nodiscard]] std::optional<std::string> cellFieldValue(
     const Document& document, SpaceId space, const geometry::Table& table, const geometry::TextField& field, const FieldFacts* facts
 );
-/// Whether the object has the value at all; for choosing it.
+/// Whether the shape of the object has the value; for choosing it. Never for Data.
 [[nodiscard]] bool hasFieldValue(const EntityGeometry& geometry, geometry::TextObjectValue value);
 
 /// Texts and tables whose fields have other values now, with the new ones. Without
@@ -55,6 +55,10 @@ inline constexpr std::string_view kLostField = "####";
 [[nodiscard]] std::vector<Entity> textsWithNewFields(const Document& document, const FieldFacts* facts = nullptr);
 
 [[nodiscard]] bool hasFields(const EntityGeometry& geometry) noexcept;
+/// Whether some field tells what is in the own data of an object.
+[[nodiscard]] bool hasDataFields(const EntityGeometry& geometry);
+/// Calls `change` for every field; the letters stay.
+void changeEachField(EntityGeometry& geometry, const std::function<void(geometry::TextField&)>& change);
 /// The letters stay.
 void dropFields(EntityGeometry& geometry);
 /// Gives fields of objects other objects to tell about; a field that gets none

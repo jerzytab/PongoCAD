@@ -2,7 +2,10 @@
 
 #include <pongocad/core/geometry/Primitives.hpp>
 #include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/DataExtractionDialog.hpp>
 #include <pongocad/ui/DataSetsDialog.hpp>
+#include <pongocad/ui/FieldDialog.hpp>
+#include <pongocad/ui/FilterDialog.hpp>
 #include <pongocad/io/native/NativeSerializer.hpp>
 #include <pongocad/ui/DocumentFile.hpp>
 #include <pongocad/ui/MainWindow.hpp>
@@ -220,4 +223,70 @@ TEST_CASE("DATASETS changes the sets of the drawing", "[ui][data]") {
     CHECK(o.document().findEntity(o.ids[0])->data->value("Parcel", "Number") == "7");
     o.run("_U");
     CHECK(o.value(0, "Number") == "7");
+}
+
+TEST_CASE("Data are chosen for a field, filtered and listed", "[ui][data]") {
+    model::Document doc;
+    doc.setDataSets(plot());
+    const auto add = [&](model::ObjectData::Values values) {
+        auto entity = *doc.findEntity(doc.addEntity(geo::Circle{{0, 0}, 10.0}));
+        model::ObjectData data;
+        data.sets["Plot"] = std::move(values);
+        entity.data = std::make_shared<const model::ObjectData>(std::move(data));
+        doc.updateEntity(entity);
+        return entity.id;
+    };
+    const auto first = add({{"Number", "10"}, {"Area", "90.125"}, {"Bought", "2026-12-30"}});
+    const auto second = add({{"Number", "9"}, {"Area", "1200"}, {"Fenced", "1"}});
+
+    geo::TextField field{geo::TextFieldKind::Object};
+    field.object = first.value;
+    FieldDialog fields{doc, {}, field};
+    fields.show();
+    auto* value = fields.findChild<QComboBox*>(QStringLiteral("fieldValue"));
+    auto* date = fields.findChild<QComboBox*>(QStringLiteral("fieldDataFormat"));
+    CHECK_FALSE(date->isVisible());
+    value->setCurrentIndex(value->findText(QStringLiteral("Plot: Area")));
+    CHECK(fields.letters() == "90.125");
+    CHECK(fields.findChild<QComboBox*>(QStringLiteral("fieldDecimals"))->isEnabled());
+    CHECK_FALSE(fields.findChild<QComboBox*>(QStringLiteral("fieldFactor"))->isEnabled());
+    value->setCurrentIndex(value->findText(QStringLiteral("Plot: Bought")));
+    CHECK(date->isVisible());
+    CHECK(fields.letters() == "30.12.2026");
+    const FieldDialog again{doc, {}, fields.field()};
+    CHECK(again.field() == fields.field());
+
+    FilterDialog filter{doc, {}};
+    const auto choose = [&](const QString& property, int comparison, const QString& text) {
+        auto* box = filter.findChild<QComboBox*>(QStringLiteral("filterProperty"));
+        REQUIRE(box->findText(property) >= 0);
+        box->setCurrentIndex(box->findText(property));
+        filter.findChild<QComboBox*>(QStringLiteral("filterComparison"))->setCurrentIndex(comparison);
+        filter.findChild<QComboBox*>(QStringLiteral("filterValue"))->setCurrentText(text);
+        press(filter, "filterAdd");
+        auto out = filter.found();
+        filter.findChild<QListWidget*>(QStringLiteral("filterConditions"))->setCurrentRow(0);
+        press(filter, "filterRemove");
+        return out;
+    };
+    using Ids = std::vector<model::EntityId>;
+    CHECK(choose(QStringLiteral("Plot: Area"), 2, QStringLiteral("500,5")) == Ids{second});
+    CHECK(choose(QStringLiteral("Plot: Bought"), 3, QStringLiteral("30.12.2026")) == Ids{first});
+    CHECK(choose(QStringLiteral("Plot: Bought"), 0, QStringLiteral("(niewypełnione)")) == Ids{second});
+
+    DataExtractionDialog list{doc, {}};
+    list.show();
+    auto* kind = list.findChild<QComboBox*>(QStringLiteral("dataKind"));
+    kind->setCurrentIndex(kind->findText(QStringLiteral("Dane obiektów: Plot")));
+    const auto* preview = list.findChild<QTableWidget*>(QStringLiteral("dataPreview"));
+    REQUIRE(preview->rowCount() == 3);
+    CHECK(preview->item(0, 0)->text() == QStringLiteral("9"));
+    CHECK(preview->item(0, 4)->text() == QStringLiteral("Tak"));
+    CHECK(preview->item(1, 1)->text() == QStringLiteral("90,125")); // as it was filled in
+    CHECK(preview->item(2, 1)->text() == QStringLiteral("1290,125"));
+    auto* measures = list.findChild<QCheckBox*>(QStringLiteral("dataMeasures"));
+    CHECK(measures->isVisible());
+    measures->setChecked(true);
+    CHECK(preview->columnCount() == 7);
+    CHECK(list.table(2.5).cell(0, 0) == "Plot");
 }

@@ -67,18 +67,20 @@ enum class TextFieldKind {
     Object    ///< a value of an object
 };
 
-enum class TextObjectValue { Area, Length, Radius, Diameter, X, Y, Layer };
+enum class TextObjectValue { Area, Length, Radius, Diameter, X, Y, Layer, Data };
 
 /// What a part of a text tells about. The letters are written by the model
 /// (see model/Fields.hpp); the text only keeps them together.
 struct TextField {
     TextFieldKind kind{TextFieldKind::Date};
-    std::string format{};     ///< of a date, e.g. "dd.MM.yyyy"
+    std::string format{};     ///< of a date, also of one in Data, e.g. "dd.MM.yyyy"
     bool extension{true};     ///< of the name of a file
     std::uint64_t object{0};  ///< its id in the drawing
     TextObjectValue value{TextObjectValue::Area};
     std::optional<int> decimals{}; ///< none: as in the units of the drawing
     double factor{1.0};            ///< e.g. from square millimetres to metres
+    std::string dataSet{};         ///< this and the next one: of a value of Data
+    std::string dataField{};
 
     [[nodiscard]] bool operator==(const TextField&) const = default;
 };

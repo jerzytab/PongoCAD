@@ -1,3 +1,4 @@
+#include <pongocad/core/model/ObjectData.hpp>
 #include <pongocad/ui/FilterDialog.hpp>
 
 #include <pongocad/core/model/Ucs.hpp>
@@ -361,6 +362,9 @@ QString FilterDialog::textOf(const tools::FilterProperty* property, const Filter
         return QString::fromStdString(tools::valueText(document_, row));
     }
     const auto& text = std::get<std::string>(value);
+    if (text.empty() && property != nullptr && tools::isDataRow(property->row)) {
+        return tl("(not filled in)");
+    }
     if (property == nullptr) {
         return QString::fromStdString(text);
     }
@@ -400,7 +404,8 @@ void FilterDialog::showValues() {
     const auto& chosen = chosenProperty();
     const auto kept = comparison_->currentIndex();
     comparison_->clear();
-    const std::size_t signs = isNumber(chosen.row.kind) ? kSigns.size() : 2;
+    const bool hasOrder = isNumber(chosen.row.kind) || chosen.row.kind == PropertyKind::Date;
+    const std::size_t signs = hasOrder ? kSigns.size() : 2;
     for (std::size_t i = 0; i < signs; ++i) {
         comparison_->addItem(signOf(static_cast<FilterComparison>(i)));
     }
@@ -446,6 +451,15 @@ std::optional<FilterValue> FilterDialog::typedValue() const {
     if (const auto at = value_->findText(text, Qt::MatchExactly | Qt::MatchCaseSensitive); at >= 0) {
         return chosen.values[static_cast<std::size_t>(at)];
     }
+    if (tools::isDataRow(chosen.row) && (text.isEmpty() || text == tl("(not filled in)"))) {
+        return FilterValue{std::string{}};
+    }
+    if (chosen.row.kind == PropertyKind::Date) {
+        if (auto date = core::model::dataValueFrom({{}, core::model::DataKind::Date, {}}, text.toStdString())) {
+            return FilterValue{*std::move(date)};
+        }
+        return comparison_->currentIndex() < 2 ? std::optional{FilterValue{text.toStdString()}} : std::nullopt; // 2026-*
+    }
     if (!isNumber(chosen.row.kind)) {
         return FilterValue{text.toStdString()};
     }
@@ -456,7 +470,8 @@ std::optional<FilterValue> FilterDialog::typedValue() const {
 void FilterDialog::putCondition(bool asNew) {
     const auto value = typedValue();
     if (!value) {
-        QMessageBox::information(this, windowTitle(), tl("Type a number."));
+        const bool isDate = chosenProperty().row.kind == PropertyKind::Date;
+        QMessageBox::information(this, windowTitle(), isDate ? tl("Type a date, such as 2026-12-30.") : tl("Type a number."));
         return;
     }
     const auto& row = chosenProperty().row;

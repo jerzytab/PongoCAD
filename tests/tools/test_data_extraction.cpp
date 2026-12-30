@@ -141,3 +141,41 @@ TEST_CASE("Lists become tables and files", "[tools][data]") {
     CHECK(shown[5] == " =1+1"); // not 2
     CHECK(table.columns[0] > table.columns[1]);
 }
+
+TEST_CASE("Data of objects are listed one object a row", "[tools][data]") {
+    model::Document doc;
+    doc.setDataSets({{"Plot", {{"Number", model::DataKind::Text, {}}, {"Size", model::DataKind::Number, {}}, {"Fenced", model::DataKind::Flag, {}}}}});
+    const auto add = [&](model::ObjectData::Values values) {
+        auto entity = *doc.findEntity(doc.addEntity(geo::Polyline::makeRectangle({0, 0}, {2000, 1000})));
+        model::ObjectData data;
+        data.sets["Plot"] = std::move(values);
+        entity.data = std::make_shared<const model::ObjectData>(std::move(data));
+        doc.updateEntity(entity);
+    };
+    add({{"Number", "10"}, {"Size", "1.125"}});
+    add({{"Number", "2/11"}, {"Size", "2"}, {"Fenced", "1"}});
+    add({{"Number", "2/2"}});
+    add({{"Number", "2/2"}});
+    doc.addEntity(geo::Circle{{0, 0}, 5});
+    DataOptions options{.kind = DataOptions::Kind::Data, .set = "Plot", .unit = 0.001};
+    const auto sheet = extractData(doc, everything(doc), options);
+    REQUIRE(sheet.columns == std::vector<DataColumn>{{Role::Value, "Number"}, {Role::Number, "Size"}, {Role::Flag, "Fenced"}});
+    REQUIRE(sheet.rows.size() == 5);
+    CHECK(text(sheet.rows[0][0]) == "2/2"); // the same ones are not put together
+    CHECK(text(sheet.rows[1][0]) == "2/2");
+    CHECK(std::holds_alternative<std::monostate>(sheet.rows[0][1]));
+    CHECK(text(sheet.rows[0][2]) == "No");
+    CHECK(text(sheet.rows[2][0]) == "2/11");
+    CHECK(text(sheet.rows[2][2]) == "Yes");
+    CHECK(text(sheet.rows[3][0]) == "10");
+    REQUIRE(sheet.total);
+    CHECK(number(sheet.rows[4][1]) == 3.125);
+
+    options.measures = true;
+    const auto measured = extractData(doc, everything(doc), options);
+    REQUIRE(measured.columns.size() == 5);
+    CHECK(geo::isClose(number(measured.rows[0][3]), 6.0));
+    CHECK(geo::isClose(number(measured.rows[4][4]), 8.0));
+    options.set = "Pipe";
+    CHECK(extractData(doc, everything(doc), options).rows.empty());
+}

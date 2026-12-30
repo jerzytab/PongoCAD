@@ -89,3 +89,24 @@ TEST_CASE("DXF gets the letters of fields", "[field][dxf]") {
     }
     CHECK(seen == 2);
 }
+
+TEST_CASE("Fields of the data of an object are kept in the file", "[field][native][data]") {
+    model::Document doc;
+    doc.setDataSets({{"Działka", {{"Numer", model::DataKind::Text, {}}}}});
+    geo::TextField field{geo::TextFieldKind::Object};
+    field.object = doc.addEntity(geo::Circle{{0, 0}, 5.0}).value;
+    field.value = geo::TextObjectValue::Data;
+    field.dataSet = "Działka";
+    field.dataField = "Numer";
+    geo::Text text;
+    text.content = "12";
+    geo::TextFormat format;
+    format.field = field;
+    text.setRuns({{0, 2, std::move(format)}});
+    const auto id = doc.addEntity(text);
+    const auto written = pongocad::io::native::serialize(doc);
+    CHECK(written.contains("\"schema_version\": 64"));
+    const auto read = pongocad::io::native::deserialize(written);
+    REQUIRE(read);
+    CHECK(std::get<geo::Text>(read->findEntity(id)->geometry).runs.at(0).format.field == field);
+}

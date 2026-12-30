@@ -4,11 +4,14 @@
 #include <pongocad/core/model/Block.hpp>
 #include <pongocad/core/model/BlockParameters.hpp>
 #include <pongocad/core/model/Measure.hpp>
+#include <pongocad/core/model/ObjectData.hpp>
 #include <pongocad/core/model/References.hpp>
 #include <pongocad/tools/EntityProperties.hpp>
 
 #include <algorithm>
+#include <charconv>
 #include <cmath>
+#include <compare>
 #include <format>
 #include <iterator>
 #include <map>
@@ -132,6 +135,19 @@ Rows countBlocks(
     return rows;
 }
 
+/// Of one object; the count is 0 when there is nothing to measure.
+Sums measuresOf(const model::Entity& entity, double unit) {
+    const auto length = model::curveLength(entity.geometry);
+    auto area = model::measureArea(entity.geometry);
+    if (area && !area->closed) {
+        area.reset();
+    }
+    return {
+        length || area ? 1.0 : 0.0, length.value_or(0.0) * unit, area ? area->area * unit * unit : 0.0, length.has_value(),
+        area.has_value()
+    };
+}
+
 Rows measureObjects(
     const model::Document& document, std::span<const model::Entity* const> entities, const DataOptions& options,
     std::vector<DataColumn>& columns
@@ -145,27 +161,128 @@ Rows measureObjects(
         if (const auto* hatch = std::get_if<core::geometry::Hatch>(&entity->geometry); hatch != nullptr && hatch->cover) {
             continue;
         }
-        const auto length = model::curveLength(entity->geometry);
-        auto area = model::measureArea(entity->geometry);
-        if (area && !area->closed) {
-            area.reset();
-        }
-        if (!length && !area) {
+        const auto measures = measuresOf(*entity, options.unit);
+        if (!measures.hasLength && !measures.hasArea) {
             continue;
         }
         std::vector<DataCell> key{layerName(document, *entity)};
         if (options.objects) {
             key.emplace_back(std::string{entityTypeName(entity->geometry)});
         }
-        rows[std::move(key)].add({
-            1.0, length.value_or(0.0) * options.unit, area ? area->area * options.unit * options.unit : 0.0,
-            length.has_value(), area.has_value()
-        });
+        rows[std::move(key)].add(measures);
     }
     columns.push_back({Role::Count});
     columns.push_back({Role::Length});
     columns.push_back({Role::Area});
     return rows;
+}
+
+/// Numbers in texts go by their value: plot 2 before plot 10.
+std::strong_ordering naturalOrder(std::string_view a, std::string_view b) {
+    const auto isDigit = [](char c) { return c >= '0' && c <= '9'; };
+    const auto takeNumber = [&](std::string_view& text) {
+        const auto end = static_cast<std::size_t>(std::ranges::find_if_not(text, isDigit) - text.begin());
+        auto digits = text.substr(0, end);
+        digits.remove_prefix(std::min(digits.find_first_not_of('0'), digits.size()));
+        text.remove_prefix(end);
+        return digits;
+    };
+    while (!a.empty() && !b.empty()) {
+        if (isDigit(a.front()) && isDigit(b.front())) {
+            const auto first = takeNumber(a);
+            const auto second = takeNumber(b);
+            if (const auto order = std::pair{first.size(), first} <=> std::pair{second.size(), second}; order != 0) {
+                return order;
+            }
+        } else if (a.front() != b.front()) {
+            return static_cast<unsigned char>(a.front()) <=> static_cast<unsigned char>(b.front());
+        } else {
+            a.remove_prefix(1);
+            b.remove_prefix(1);
+        }
+    }
+    return a.size() <=> b.size();
+}
+
+bool isBefore(const std::vector<DataCell>& a, const std::vector<DataCell>& b) {
+    for (std::size_t i = 0; i < a.size(); ++i) {
+        const auto* first = std::get_if<std::string>(&a[i]);
+        const auto* second = std::get_if<std::string>(&b[i]);
+        if (first != nullptr && second != nullptr) {
+            if (const auto order = naturalOrder(*first, *second); order != 0) {
+                return order < 0;
+            }
+        } else if (a[i] != b[i]) {
+            return a[i] < b[i];
+        }
+    }
+    return false;
+}
+
+DataCell dataCell(const model::ObjectData& data, const std::string& set, const model::DataField& field) {
+    const auto value = data.value(set, field.name);
+    if (field.kind == model::DataKind::Flag) {
+        return std::string{value == model::kDataYes ? "Yes" : "No"};
+    }
+    double number = 0.0;
+    if (field.kind == model::DataKind::Number && std::from_chars(value.data(), value.data() + value.size(), number).ec == std::errc{}) {
+        return number;
+    }
+    return value.empty() ? DataCell{} : DataCell{std::string{value}};
+}
+
+/// The last row: sums of the columns with numbers.
+std::vector<DataCell> sumsOf(const DataSheet& sheet) {
+    std::vector<DataCell> out(sheet.columns.size());
+    for (const auto& row : sheet.rows) {
+        for (std::size_t i = 0; i < row.size(); ++i) {
+            if (const auto* number = std::get_if<double>(&row[i])) {
+                const auto* sum = std::get_if<double>(&out[i]);
+                out[i] = *number + (sum != nullptr ? *sum : 0.0);
+            }
+        }
+    }
+    return out;
+}
+
+DataSheet listData(const model::Document& document, std::span<const model::Entity* const> entities, const DataOptions& options) {
+    DataSheet sheet;
+    const auto* set = model::findDataSet(document.dataSets(), options.set);
+    if (set == nullptr || set->fields.empty()) {
+        return sheet;
+    }
+    for (const auto& field : set->fields) {
+        const auto role = field.kind == model::DataKind::Number ? Role::Number
+            : field.kind == model::DataKind::Flag               ? Role::Flag
+                                                                : Role::Value;
+        sheet.columns.push_back({role, field.name});
+    }
+    if (options.measures) {
+        sheet.columns.push_back({Role::Length});
+        sheet.columns.push_back({Role::Area});
+    }
+    for (const auto* entity : entities) {
+        if (!entity->data || !entity->data->sets.contains(set->name)) {
+            continue;
+        }
+        auto& row = sheet.rows.emplace_back();
+        for (const auto& field : set->fields) {
+            row.push_back(dataCell(*entity->data, set->name, field));
+        }
+        if (options.measures) {
+            auto cells = measuresOf(*entity, options.unit).cells(true);
+            std::move(cells.begin() + 1, cells.end(), std::back_inserter(row)); // without the count
+        }
+    }
+    std::ranges::stable_sort(sheet.rows, isBefore);
+    if (options.total && sheet.rows.size() > 1) {
+        auto sums = sumsOf(sheet);
+        if (std::ranges::any_of(sums, [](const DataCell& cell) { return std::holds_alternative<double>(cell); })) {
+            sheet.rows.push_back(std::move(sums));
+            sheet.total = true;
+        }
+    }
+    return sheet;
 }
 
 bool isNumber(std::string_view text) {
@@ -197,6 +314,9 @@ std::string csvField(const std::string& text, char divider) {
 DataSheet extractData(
     const model::Document& document, std::span<const model::Entity* const> entities, const DataOptions& options
 ) {
+    if (options.kind == DataOptions::Kind::Data) {
+        return listData(document, entities, options);
+    }
     const bool quantities = options.kind == DataOptions::Kind::Quantities;
     DataSheet sheet;
     const auto rows = quantities ? measureObjects(document, entities, options, sheet.columns)

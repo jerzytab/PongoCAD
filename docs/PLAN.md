@@ -72,7 +72,7 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - Changes since the last commit and commits, in a panel too, with sending them to a server. Done.
 - Own data of objects, such as the number and the owner of a plot. GIS needs them, and tables can use them.
   - Sets of fields, filling them in for many objects at once, saving in both formats. Done.
-  - Numbers and dates compared in filters, fields in texts, tables of the data.
+  - Numbers and dates compared in filters, fields in texts, tables of the data. Done.
 - PDF as an underlay.
 - The design of the modules of 0.4, so that what follows already fits it.
 - DWG files. To be decided: only opening, or saving too.

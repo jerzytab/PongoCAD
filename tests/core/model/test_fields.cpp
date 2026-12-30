@@ -1,9 +1,11 @@
 // Fields: parts of texts and cells of tables that tell about the drawing.
 
 #include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/commands/DataCommands.hpp>
 #include <pongocad/core/commands/Paste.hpp>
 #include <pongocad/core/model/Block.hpp>
 #include <pongocad/core/model/Fields.hpp>
+#include <pongocad/core/model/ObjectData.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -262,4 +264,59 @@ TEST_CASE("Cells of a table can be fields", "[field][table]") {
         CHECK(now.cell(1, 1) == "400,00"); // the separator of the table
         CHECK(now.shownCells()[5] == "800");
     }
+}
+
+TEST_CASE("Fields tell what is in the data of an object", "[field][data]") {
+    Desk desk;
+    desk.doc.setDataSets({{"Plot", {{"Number", model::DataKind::Text, {}}, {"Size", model::DataKind::Number, {}},
+                                    {"Bought", model::DataKind::Date, {}}, {"Fenced", model::DataKind::Flag, {}}}}});
+    const auto id = desk.add(kSquare);
+    geo::TextField field{Kind::Object};
+    field.object = id.value;
+    field.value = Value::Data;
+    field.dataSet = "Plot";
+    const auto shown = [&](const char* name) {
+        field.dataField = name;
+        return model::fieldValue(desk.doc, desk.doc.currentSpace(), field, nullptr).value_or("none");
+    };
+    CHECK(shown("Number") == model::kLostField); // the object does not have the set
+    const auto tell = [&](model::ObjectData::Values values) {
+        const std::array ids{id};
+        desk.undo.executeAndPush(
+            commands::changeObjectData(desk.doc, ids, [&](model::ObjectData& data) { data.sets["Plot"] = values; }), desk.doc
+        );
+    };
+    tell({});
+    CHECK(shown("Number") == model::kEmptyField);
+    CHECK(shown("Owner") == model::kLostField);
+
+    field.dataField = "Number";
+    const auto text = desk.add(about(field));
+    tell({{"Number", "12/3.5"}, {"Size", "450.5"}, {"Bought", "2026-12-30"}, {"Fenced", "1"}});
+    CHECK(desk.text(text).content == "Area: 12/3.5 m2"); // at once
+    CHECK(shown("Size") == "450.5");
+    CHECK(shown("Bought") == "2026-12-30");
+    CHECK(shown("Fenced") != model::kLostField);
+    field.format = "d.MM.yyyy";
+    CHECK(shown("Bought") == "30.12.2026");
+    field.decimals = 2;
+    CHECK(shown("Size") == "450.50");
+
+    geo::Table table;
+    table.style.decimalSeparator = ',';
+    CHECK(model::cellFieldValue(desk.doc, desk.doc.currentSpace(), table, field, nullptr) == "450,50");
+    field.dataField = "Number";
+    CHECK(model::cellFieldValue(desk.doc, desk.doc.currentSpace(), table, field, nullptr) == "12/3.5"); // not a number
+
+    // The field goes with the new names, and undo brings the old ones back.
+    auto sets = desk.doc.dataSets();
+    sets[0].name = "Parcel";
+    sets[0].fields[0].name = "No";
+    const std::vector<commands::EditedDataSet> edited{{sets[0], "Plot", {"Number", "Size", "Bought", "Fenced"}}};
+    desk.undo.executeAndPush(commands::changeDataSets(desk.doc, edited).command, desk.doc);
+    CHECK(desk.text(text).content == "Area: 12/3.5 m2");
+    CHECK(desk.text(text).runs[0].format.field->dataSet == "Parcel");
+    CHECK(desk.text(text).runs[0].format.field->dataField == "No");
+    desk.undo.undo(desk.doc);
+    CHECK(desk.text(text).runs[0].format.field->dataSet == "Plot");
 }

@@ -16,20 +16,23 @@ namespace pongocad::tools {
 struct DataOptions {
     enum class Kind {
         Blocks,    ///< how many of each
-        Quantities ///< lengths and areas by layers
+        Quantities, ///< lengths and areas by layers
+        Data        ///< what is told about each object that has the `set`
     };
     Kind kind{Kind::Blocks};
     bool layers{false};    ///< blocks of each layer separately
     bool values{true};     ///< blocks with other attributes, lengths or angles separately
     bool objects{true};    ///< lines, circles... of a layer separately
     bool total{true};      ///< the last row adds up the others
-    double unit{1.0};      ///< lengths of Quantities are multiplied by it, areas by its square
+    bool measures{false};  ///< the length and the area of each object of Data
+    std::string set{};     ///< of Data
+    double unit{1.0};      ///< lengths are multiplied by it, areas by its square
 };
 
 struct DataColumn {
-    enum class Role { Block, Layer, Value, Object, Count, Length, Area };
+    enum class Role { Block, Layer, Value, Number, Flag, Object, Count, Length, Area };
     Role role{Role::Block};
-    std::string name{}; ///< of a Value: the tag of an attribute or the name of a parameter
+    std::string name{}; ///< of a Value, Number or Flag: the tag of an attribute, the name of a parameter or of a field of data
 
     [[nodiscard]] bool operator==(const DataColumn&) const = default;
 };
@@ -37,7 +40,7 @@ struct DataColumn {
 /// An object has no such value; a text; or a number, angles in degrees.
 using DataCell = std::variant<std::monostate, std::string, double>;
 
-/// Objects are named as by entityTypeName().
+/// Objects are named as by entityTypeName(). Cells of a Flag are "Yes" or "No".
 struct DataSheet {
     std::vector<DataColumn> columns;
     std::vector<std::vector<DataCell>> rows; ///< sorted
