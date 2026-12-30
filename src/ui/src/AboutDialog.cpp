@@ -33,8 +33,8 @@ AboutDialog::AboutDialog(QWidget* parent) : QDialog{parent} {
         "software under the <a href='https://www.gnu.org/licenses/gpl-3.0.html'>GNU GPL version 3 or "
         "later</a>. You may redistribute and change it under its terms. The program comes with ABSOLUTELY NO "
         "WARRANTY.</p><p><a href='https://github.com/jerzytab/PongoCAD'>Source code</a></p><p>The "
-        "program uses the libraries Qt %2 (LGPL 3) and libdxfrw (GPL 2 or later). The license texts are in "
-        "the program folder: the file LICENSE and the folder licenses.</p>"
+        "program uses the libraries Qt %2 (LGPL 3) and libdxfrw (GPL 2 or later), and LibreDWG (GPL 3 or later) to "
+        "read DWG files. The license texts are in the program folder: the file LICENSE and the folder licenses.</p>"
     ).arg(QCoreApplication::applicationVersion(), QString::fromLatin1(qVersion())));
     row->addWidget(text, 1);
 

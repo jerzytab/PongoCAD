@@ -57,7 +57,7 @@ QJsonObject engineTexts() {
     for (const auto& [english, polish] : core::text::messageTranslations()) {
         add(english, polish);
     }
-    for (const char* text : {"Yes", "No", "Save As", "Drawings (*.pongo *.mcad *.dxf)"}) { // windows have them too
+    for (const char* text : {"Yes", "No", "Save As", "Drawings (*.pongo *.mcad *.dxf *.dwg)"}) { // windows have them too
         add(text, core::text::polish(text).value_or(text));
     }
     return out;

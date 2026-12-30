@@ -222,7 +222,8 @@ if(TARGET PongoCAD::ui)
             pongocad_warnings
             pongocad_sanitizers
     )
-    target_compile_definitions(pongocad_ui_tests PRIVATE PONGOCAD_PACKAGES="${CMAKE_SOURCE_DIR}/docs/paczki")
+    target_compile_definitions(pongocad_ui_tests PRIVATE PONGOCAD_PACKAGES="${CMAKE_SOURCE_DIR}/docs/paczki"
+        PONGOCAD_TEST_DRAWINGS="${CMAKE_CURRENT_SOURCE_DIR}/ui/data")
     # Next to the app so the Qt DLLs it deploys are found on Windows.
     set_target_properties(pongocad_ui_tests PROPERTIES
         AUTOMOC ON # a slot in test_insert.cpp
@@ -230,6 +231,9 @@ if(TARGET PongoCAD::ui)
     )
     if(TARGET pongocad_app)
         add_dependencies(pongocad_ui_tests pongocad_app)
+    endif()
+    if(TARGET pongocad_dwg2dxf)
+        add_dependencies(pongocad_ui_tests pongocad_dwg2dxf)
     endif()
     # There is one system clipboard for all of them.
     catch_discover_tests(pongocad_ui_tests DISCOVERY_MODE PRE_TEST TEST_SPEC "[clipboard]" PROPERTIES RESOURCE_LOCK clipboard)

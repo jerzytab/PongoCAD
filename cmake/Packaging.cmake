@@ -9,6 +9,8 @@ if(UNIX AND NOT APPLE)
     # Qt adds libraries of OpenGL that PongoCAD does not use and not every system has.
     target_link_options(pongocad_app PRIVATE LINKER:--as-needed)
     install(TARGETS pongocad_app RUNTIME DESTINATION bin COMPONENT ${_component})
+    # Not a command for users, so not in bin.
+    install(TARGETS pongocad_dwg2dxf RUNTIME DESTINATION lib/pongocad COMPONENT ${_component})
     install(FILES LICENSE DESTINATION share/licenses/pongocad COMPONENT ${_component})
     install(DIRECTORY licenses/ DESTINATION share/licenses/pongocad COMPONENT ${_component})
     install(FILES README.md packaging/linux/copyright DESTINATION share/doc/pongocad COMPONENT ${_component})
@@ -24,6 +26,7 @@ else()
         RUNTIME DESTINATION . COMPONENT ${_component}
         BUNDLE DESTINATION . COMPONENT ${_component}
     )
+    install(TARGETS pongocad_dwg2dxf RUNTIME DESTINATION . COMPONENT ${_component})
     install(FILES LICENSE README.md DESTINATION . COMPONENT ${_component})
     install(DIRECTORY licenses DESTINATION . COMPONENT ${_component})
 endif()
@@ -91,7 +94,7 @@ endif()
 set(CPACK_DEBIAN_PACKAGE_NAME pongocad)
 set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
 set(CPACK_DEBIAN_PACKAGE_MAINTAINER "PongoCAD authors")
-set(CPACK_DEBIAN_PACKAGE_DESCRIPTION "2D CAD program\nPongoCAD draws and edits 2D drawings, and reads and writes DXF files.")
+set(CPACK_DEBIAN_PACKAGE_DESCRIPTION "2D CAD program\nPongoCAD draws and edits 2D drawings, and reads and writes DXF files. It opens DWG files too.")
 set(CPACK_DEBIAN_PACKAGE_SECTION graphics)
 set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
 # Scripts, more kinds of pictures and windows without X11.
@@ -137,7 +140,7 @@ set(CPACK_SOURCE_PACKAGE_FILE_NAME "PongoCAD-${PROJECT_VERSION}-source")
 set(CPACK_SOURCE_INSTALLED_DIRECTORIES
     "${PROJECT_SOURCE_DIR}" /
 )
-# libdxfrw lies in a build folder, which is left out: SourceExtras.cmake adds it.
+# libdxfrw and LibreDWG lie in a build folder, which is left out: SourceExtras.cmake adds them.
 string(REGEX REPLACE "([][+.*()^$?|{}\\])" "\\\\\\1" _root "${PROJECT_SOURCE_DIR}")
 configure_file(cmake/SourceExtras.cmake.in SourceExtras.cmake @ONLY)
 set(CPACK_INSTALL_SCRIPTS "${PROJECT_BINARY_DIR}/SourceExtras.cmake")

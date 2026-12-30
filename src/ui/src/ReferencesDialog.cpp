@@ -181,7 +181,7 @@ void ReferencesDialog::fill(const std::string& chosen) {
     status_->setText(
         list_->topLevelItemCount() == 0
             ? tl(
-                "No file is attached to this drawing yet. An attached .pongo or .dxf drawing or an image is shown as "
+                "No file is attached to this drawing yet. An attached .pongo, .dxf or .dwg drawing or an image is shown as "
                 "an underlay, and Reload loads the changes in its file.")
             : QString{}
     );
@@ -297,7 +297,7 @@ void ReferencesDialog::askForFile() {
     const auto use = std::ranges::find(files, chosen(), &core::commands::ImageUse::file);
     const auto images = use != files.end() && isPdf(*use) ? pdfFilter() : imageFilter();
     const QString file = QFileDialog::getOpenFileName(
-        this, tl("Change Underlay File"), chosenFile(), isImageChosen() ? images : tl("Drawings (*.pongo *.mcad *.dxf)")
+        this, tl("Change Underlay File"), chosenFile(), isImageChosen() ? images : tl("Drawings (*.pongo *.mcad *.dxf *.dwg)")
     );
     if (!file.isEmpty()) {
         changeFile(QDir::cleanPath(file));

@@ -11,3 +11,8 @@ Files: third_party/libdxfrw/*
 Copyright: the libdxfrw and LibreCAD authors
 License: GPL-2.0-or-later
  On Debian systems the text is in /usr/share/common-licenses/GPL-2.
+
+Files: third_party/libredwg/*
+Copyright: the Free Software Foundation, Inc. and the LibreDWG authors
+License: GPL-3.0-or-later
+ On Debian systems the text is in /usr/share/common-licenses/GPL-3.

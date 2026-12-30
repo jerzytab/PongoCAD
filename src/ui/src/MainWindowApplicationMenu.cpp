@@ -48,7 +48,7 @@ void MainWindow::showApplicationMenu() {
         }},
         {CadIconId::OpenFile, tl("Open"), command("OPEN"), {
             .heading = tl("Open a File"),
-            .options = {{CadIconId::FileDrawing, tl("Saved Drawing"), tl("Opens PongoCAD (.pongo) and DXF drawings, each in its own tab."), command("OPEN")}},
+            .options = {{CadIconId::FileDrawing, tl("Saved Drawing"), tl("Opens PongoCAD (.pongo), DXF and DWG drawings, each in its own tab."), command("OPEN")}},
         }},
         {CadIconId::SaveFile, tl("Save"), command("QSAVE")},
         {CadIconId::SaveAsFile, tl("Save As"), command("SAVEAS"), {
@@ -62,7 +62,7 @@ void MainWindow::showApplicationMenu() {
         {CadIconId::FileImport, tl("Import"), {}, {
             .heading = tl("Import Into the Current Drawing"),
             .options = {
-                {CadIconId::FileDxf, tl("Objects of a Drawing"), tl("Adds the objects of a DXF or .pongo file to the current drawing."), command("IMPORT")},
+                {CadIconId::FileDxf, tl("Objects of a Drawing"), tl("Adds the objects of a DXF, DWG or .pongo file to the current drawing."), command("IMPORT")},
                 {CadIconId::ExternalRefs, tl("Drawing as an Underlay"), tl("Attaches another drawing by a link: it follows the changes of its file."), command("XATTACH")},
                 {CadIconId::RasterImage, tl("Image"), tl("Puts a picture, a scan or an aerial photo under the drawing."), command("IMAGEATTACH")},
                 {CadIconId::PdfUnderlay, tl("PDF"), tl("Puts a page of a PDF file under the drawing."), command("PDFATTACH")},

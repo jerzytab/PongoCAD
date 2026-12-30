@@ -1056,7 +1056,7 @@ def ask_folder(prompt: str = "") -> pathlib.Path:
 
 
 def ask_files(prompt: str = "", *, filter: str = "") -> list[pathlib.Path]:
-    return [pathlib.Path(path) for path in _ask("files", prompt or _say("Choose drawings"), filter=filter or _say("Drawings (*.pongo *.mcad *.dxf)"))]
+    return [pathlib.Path(path) for path in _ask("files", prompt or _say("Choose drawings"), filter=filter or _say("Drawings (*.pongo *.mcad *.dxf *.dwg)"))]
 
 
 def ask_save_file(prompt: str = "", *, name: str = "", filter: str = "") -> pathlib.Path:

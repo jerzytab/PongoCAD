@@ -25,7 +25,7 @@ bool isDwg(const fs::path& file) {
 }
 
 fs::path readableDrawing(const fs::path& file) {
-    if (isDwg(file)) {
+    if (isDwg(file) && !isThere(file)) {
         for (const char* ext : {".dxf", ".pongo", ".mcad"}) {
             auto other = file;
             other.replace_extension(ext);

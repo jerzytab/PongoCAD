@@ -10,6 +10,7 @@ Specification, architecture and roadmap (version 1.0 of the plan).
 | GUI | Qt 6 Widgets |
 | Build | CMake + vcpkg |
 | DXF | libdxfrw (through an adapter) |
+| DWG | dwg2dxf of LibreDWG (a separate process) |
 | License | GPL-3.0-or-later |
 | Character | Personal project (learning and portfolio) |
 | Name | PongoCAD |
@@ -76,8 +77,7 @@ Specification, architecture and roadmap (version 1.0 of the plan).
 - PDF as an underlay.
   - A page under the drawing: fitting, clipping, fading, printing, saving in both formats. Done.
   - Snapping to the lines of the page. Done.
-- The design of the modules of 0.4, so that what follows already fits it.
-- DWG files. To be decided: only opening, or saving too.
+- DWG files: opening, attaching and inserting. Done. Saving is left out for now, as AutoCAD opens our DXF files.
 - GIS: data of maps and coordinate systems. To be decided: which formats.
 
 **0.3 Lingua**
@@ -85,7 +85,7 @@ Specification, architecture and roadmap (version 1.0 of the plan).
 - Languages as packages in the Marketplace, so that anybody can make one.
 
 **0.4 Inserere**
-- An architecture of modules, designed during 0.2. Open questions:
+- An architecture of modules. It is designed at the beginning of 0.4, as much of the program may have to change for it. Open questions:
   - Python only, or C++ too?
   - What may a module add: panels, buttons, commands, kinds of objects?
   - How is the user protected from a harmful one?
@@ -242,3 +242,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - own data of objects ([ADR 0144](adr/0144-own-data-of-objects.md))
   - pages of PDF files under the drawing ([ADR 0145](adr/0145-pdf-underlays.md))
   - snapping to the lines of PDF pages ([ADR 0146](adr/0146-snapping-to-lines-of-pdf-pages.md))
+  - opening DWG files ([ADR 0147](adr/0147-opening-dwg-files.md))

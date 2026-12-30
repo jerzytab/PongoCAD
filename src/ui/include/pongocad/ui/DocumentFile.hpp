@@ -17,20 +17,23 @@ namespace pongocad::ui {
 enum class FileFormat {
     Native, // .pongo: lossless
     Dxf,    // .dxf: exchange format, keeps only what DXF and PongoCAD share
+    Dwg,    // .dwg: only read, as the DXF that LibreDWG makes of it
 };
 
 /// By extension, case-insensitive. std::nullopt for anything else.
 [[nodiscard]] std::optional<FileFormat> formatForPath(const std::filesystem::path& path);
+/// The same for a file to be written: nothing for one that can only be read.
+[[nodiscard]] std::optional<FileFormat> formatToSave(const std::filesystem::path& path);
 
 struct LoadedDrawing {
     core::model::Document document;
-    /// Set for DXF imports: what was kept and what had to be skipped.
+    /// Set for DXF and DWG files: what was kept and what had to be skipped.
     std::optional<io::dxf::ImportReport> importReport{};
     /// References that could not be read, each with the reason, for the user.
     QStringList missingReferences{};
 };
 
-/// Opens a PongoCAD or DXF drawing with its references. Errors are messages for
+/// Opens a PongoCAD, DXF or DWG drawing with its references. Errors are messages for
 /// the user. `original` is the drawing that the file is only a copy of.
 [[nodiscard]] std::expected<LoadedDrawing, QString> loadDrawing(const std::filesystem::path& path, const std::filesystem::path& original = {});
 

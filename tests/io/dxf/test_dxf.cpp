@@ -508,6 +508,65 @@ TEST_CASE("DXF files describe layouts the way AutoCAD expects", "[io][dxf][layou
     CHECK(next > handles.back());
 }
 
+TEST_CASE("The sheet itself is not a view in layouts that AutoCAD did not number", "[io][dxf][layout]") {
+    const auto file = [](const char* first, const char* second) {
+        return dxfText({
+            "0", "SECTION", "2", "HEADER", "9", "$ACADVER", "1", "AC1021", "0", "ENDSEC",
+            "0", "SECTION", "2", "TABLES", "0", "TABLE", "2", "BLOCK_RECORD", "70", "1",
+            "0", "BLOCK_RECORD", "5", "1B", "100", "AcDbSymbolTableRecord", "100", "AcDbBlockTableRecord", "2", "*Paper_Space0",
+            "0", "ENDTAB", "0", "ENDSEC",
+            "0", "SECTION", "2", "BLOCKS",
+            "0", "BLOCK", "5", "1C", "330", "1B", "100", "AcDbEntity", "8", "0", "100", "AcDbBlockBegin", "2", "*Paper_Space0", "70", "0",
+            "10", "0", "20", "0", "30", "0", "3", "*Paper_Space0", "1", "",
+            "0", "VIEWPORT", "5", "51", "100", "AcDbEntity", "67", "1", "8", "0", "100", "AcDbViewport",
+            "10", "5", "20", "4", "30", "0", "40", "10", "41", "8", "68", first, "69", first, "12", "5", "22", "4",
+            "16", "0", "26", "0", "36", "1", "17", "0", "27", "0", "37", "0", "45", "8", "51", "0",
+            "0", "VIEWPORT", "5", "52", "100", "AcDbEntity", "67", "1", "8", "0", "100", "AcDbViewport",
+            "10", "5", "20", "4", "30", "0", "40", "6", "41", "4", "68", second, "69", second, "12", "100", "22", "50",
+            "16", "0", "26", "0", "36", "1", "17", "10", "27", "0", "37", "0", "45", "200", "51", "0",
+            "0", "ENDBLK", "5", "1D", "100", "AcDbEntity", "8", "0", "100", "AcDbBlockEnd", "0", "ENDSEC",
+            "0", "SECTION", "2", "OBJECTS",
+            "0", "LAYOUT", "5", "60", "330", "1A", "100", "AcDbPlotSettings",
+            "40", "0", "41", "0", "42", "0", "43", "0", "44", "210", "45", "297", "72", "1", "73", "0",
+            "100", "AcDbLayout", "1", "Arkusz", "71", "1", "330", "1B",
+            "0", "ENDSEC", "0", "EOF",
+        });
+    };
+    for (const auto& text : {file("0", "0"), file("1", "2")}) { // as AutoCAD and as other programs
+        const auto imported = readText(text);
+        REQUIRE(imported.document.entityCount() == 1);
+        CHECK(isClose(std::get<pongocad::core::model::SheetView>(imported.document.entities()[0].geometry).height, 4.0));
+    }
+}
+
+TEST_CASE("Files that LibreDWG makes of DWG files are completed", "[io][dxf][dwg]") {
+    const std::string text = dxfText({
+        "999", "LibreDWG 0.15.9686",
+        "0", "SECTION", "2", "HEADER", "9", "$ACADVER", "1", "AC1021", "0", "ENDSEC",
+        "0", "SECTION", "2", "TABLES", "0", "TABLE", "2", "BLOCK_RECORD", "70", "1",
+        "0", "BLOCK_RECORD", "5", "A1", "100", "AcDbSymbolTableRecord", "100", "AcDbBlockTableRecord", "2", "STARY",
+        "102", "{BLKREFS", "331", "A5", "102", "}",
+        "0", "ENDTAB", "0", "ENDSEC",
+        "0", "SECTION", "2", "BLOCKS",
+        "0", "BLOCK", "5", "A2", "330", "A1", "100", "AcDbEntity", "8", "0", "100", "AcDbBlockBegin", "2", "STARY", "70", "0",
+        "10", "0", "20", "0", "30", "0", "3", "STARY", "1", "",
+        "0", "LINE", "5", "A3", "100", "AcDbEntity", "8", "0", "100", "AcDbLine",
+        "10", "0.0", "20", "0.0", "30", "0.0", "11", "1.0", "21", "0.0", "31", "0.0",
+        "0", "ENDBLK", "5", "A4", "100", "AcDbEntity", "8", "0", "100", "AcDbBlockEnd", "0", "ENDSEC",
+        "0", "SECTION", "2", "ENTITIES",
+        "0", "INSERT", "5", "A5", "100", "AcDbEntity", "8", "0", "100", "AcDbBlockReference", "2", "NOWY",
+        "10", "5", "20", "5", "30", "0",
+        "0", "ENDSEC", "0", "EOF",
+    });
+    const auto imported = readText(text);
+    CHECK(imported.report.skippedEntities == 0);
+    CHECK(imported.document.findBlock("NOWY") != nullptr); // the name in the insert
+    CHECK(imported.document.findBlock("STARY") == nullptr);
+    REQUIRE(imported.document.entityCount() == 1);
+    // Files of other programs are left alone.
+    CHECK(readText(text.substr(text.find("0\nSECTION"))).report.skippedEntities == 1);
+}
+
 TEST_CASE("DXF layouts written by other programs", "[io][dxf][layout]") {
     // A4 landscape fed in portrait, inches, margins; one plain and one 3D view.
     const auto path = tempPath(u8"obcy_uklad.dxf");

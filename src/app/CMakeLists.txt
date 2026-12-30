@@ -39,6 +39,10 @@ if(WIN32)
     endif()
 endif()
 
+if(TARGET pongocad_dwg2dxf)
+    add_dependencies(pongocad_app pongocad_dwg2dxf)
+endif()
+
 # Put executable in the top-level build directory for convenience in CLion
 set_target_properties(pongocad_app PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"

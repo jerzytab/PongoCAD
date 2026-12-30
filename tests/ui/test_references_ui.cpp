@@ -161,7 +161,17 @@ TEST_CASE("Clip of an underlay is kept in both kinds of files", "[ui][reference]
     }
 }
 
-TEST_CASE("DWG reference of a DXF is read from the DXF saved beside it", "[ui][reference][file]") {
+TEST_CASE("DWG files are attached like other drawings", "[ui][reference][file][dwg]") {
+    const Folder folder;
+    REQUIRE(QFile::copy(QStringLiteral(PONGOCAD_TEST_DRAWINGS "/plan_2000.dwg"), folder.file("mapa.dwg")));
+    folder.save("mapa.dxf", lines(7)); // no longer needed when the DWG is there
+    folder.save("projekt.dxf", over(folder.file("mapa.dwg"), lines(1)));
+    const auto loaded = folder.load("projekt.dxf");
+    CHECK(loaded.missingReferences.isEmpty());
+    CHECK(loaded.document.findLayerByName("mapa|Ściany") != nullptr);
+}
+
+TEST_CASE("DWG reference of a DXF is read from the DXF saved beside it when it is missing", "[ui][reference][file]") {
     const Folder folder;
     folder.save("mapy/mapa.dxf", lines(4));
     folder.save("projekt.dxf", over(folder.file("mapy/mapa.dwg"), lines(1)));
@@ -203,7 +213,7 @@ TEST_CASE("DWG reference of a DXF is read from the DXF saved beside it", "[ui][r
     put(moved);
     const auto lost = folder.load("projekt.dxf");
     REQUIRE(lost.missingReferences.size() == 1);
-    CHECK(lost.missingReferences.front().contains(QStringLiteral("DWG")));
+    CHECK(lost.missingReferences.front().contains(QStringLiteral("mapa.dwg")));
     folder.save("mapa.dxf", lines(6));
     CHECK(shownObjects(folder.load("projekt.dxf").document) == 6);
     auto old = moved; // before 2007: in the encoding of Windows

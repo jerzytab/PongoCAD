@@ -1,0 +1,66 @@
+/* What LibreDWG has to know about the system, for the parts that PongoCAD builds. */
+#pragma once
+
+#define HAVE_ATTRIBUTE_VISIBILITY_DEFAULT 1
+#define HAVE_BASENAME 1
+#define HAVE_C99 1
+#define HAVE_C11 1
+#define HAVE_CTYPE_H 1
+#define HAVE_FLOAT_H 1
+#define HAVE_INTTYPES_H 1
+#define HAVE_LIMITS_H 1
+#define HAVE_STDDEF_H 1
+#define HAVE_STDINT_H 1
+#define HAVE_STDLIB_H 1
+#define HAVE_STRCASECMP 1
+#define HAVE_STRING_H 1
+#define HAVE_STRTOULL 1
+#define HAVE_SYS_STAT_H 1
+#define HAVE_SYS_TYPES_H 1
+#define HAVE_WCHAR_H 1
+#define HAVE_WCTYPE_H 1
+#define HAVE__BOOL 1
+#define STDC_HEADERS 1
+#ifdef _MSC_VER
+#define AX_STRCASECMP_HEADER <string.h>
+#else
+#define AX_STRCASECMP_HEADER <strings.h>
+#define HAVE_STRINGS_H 1
+#endif
+#ifdef __GNUC__
+#define HAVE_FUNC_ATTRIBUTE_ALIGNED 1
+#define HAVE_FUNC_ATTRIBUTE_FORMAT 1
+#define HAVE_FUNC_ATTRIBUTE_MALLOC 1
+#define HAVE_FUNC_ATTRIBUTE_NORETURN 1
+#define HAVE_FUNC_ATTRIBUTE_RETURNS_NONNULL 1
+#endif
+
+#cmakedefine HAVE_ALLOCA_H 1
+#ifdef HAVE_ALLOCA_H
+#define HAVE_ALLOCA 1
+#endif
+#cmakedefine HAVE_BYTESWAP_H 1
+#cmakedefine HAVE_ENDIAN_H 1
+#cmakedefine HAVE_GETOPT_H 1
+#ifdef HAVE_GETOPT_H
+#define HAVE_GETOPT_LONG 1
+#endif
+#cmakedefine HAVE_LIBGEN_H 1
+#cmakedefine HAVE_MALLOC_H 1
+#cmakedefine HAVE_SYS_MMAN_H 1
+#cmakedefine HAVE_SYS_PARAM_H 1
+#cmakedefine HAVE_SYS_TIME_H 1
+#cmakedefine HAVE_UNISTD_H 1
+#cmakedefine HAVE_WINSOCK2_H 1
+#cmakedefine HAVE_MEMMEM 1
+#cmakedefine HAVE_SETENV 1
+#cmakedefine HAVE_STRCASESTR 1
+#cmakedefine HAVE_STRNLEN 1
+#cmakedefine HAVE_WCSNLEN 1
+#define SIZEOF_SIZE_T @SIZEOF_SIZE_T@
+#define SIZEOF_WCHAR_T @SIZEOF_WCHAR_T@
+
+#define LIBREDWG_SO_VERSION ""
+#define DISABLE_JSON 1
+/* The objects of other programs built on AutoCAD (four fifths of the code) are taken for plug-ins, which are not made. */
+#define USE_PLUGINS 1

@@ -7,6 +7,7 @@
 ## Technology
 - C++23, Qt 6 Widgets, CMake + presets, vcpkg, Catch2.
 - DXF through libdxfrw, only behind the IDxfReader/IDxfWriter interfaces in src/io/dxf.
+- DWG is only read: dwg2dxf of LibreDWG (src/io/dwg), run as a separate process, makes a DXF of it.
 
 ## Architecture
 - src/core/* does not depend on Qt. STL only.

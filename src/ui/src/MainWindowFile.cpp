@@ -63,7 +63,7 @@ QString dxfFilter() {
 }
 
 QString openFilter() {
-    return tl("Drawings (*.pongo *.mcad *.dxf);;PongoCAD drawing (*.pongo);;AutoCAD DXF (*.dxf)");
+    return tl("Drawings (*.pongo *.mcad *.dxf *.dwg);;PongoCAD drawing (*.pongo);;AutoCAD DXF (*.dxf);;AutoCAD DWG (*.dwg)");
 }
 
 QString startFolder() {
@@ -195,7 +195,9 @@ bool MainWindow::openDrawingFile(const QString& path) {
         appendHistory(tl("This drawing is already open: %1").arg(QDir::toNativeSeparators(path)));
         return true;
     }
+    QGuiApplication::setOverrideCursor(Qt::WaitCursor);
     auto loaded = loadDrawing(toPath(path));
+    QGuiApplication::restoreOverrideCursor();
     if (!loaded) {
         QMessageBox::warning(
             this,
@@ -212,7 +214,9 @@ bool MainWindow::openDrawingFile(const QString& path) {
     const QString skipped = loaded->importReport ? describeSkipped(*loaded->importReport) : QString{};
     // Saving over a DXF would drop what PongoCAD could not read, so such a
     // drawing is not tied to its file: the next save asks for a new name.
-    const bool keepPath = skipped.isEmpty();
+    // Neither is a DWG, which cannot be written.
+    const bool fromDwg = formatForPath(toPath(path)) == FileFormat::Dwg;
+    const bool keepPath = skipped.isEmpty() && !fromDwg;
     // Before it is shown: dates and names of files are not a change of the user.
     const auto facts = fieldFacts(toPath(path));
     if (auto texts = core::model::textsWithNewFields(loaded->document, &facts); !texts.empty()) {
@@ -225,11 +229,14 @@ bool MainWindow::openDrawingFile(const QString& path) {
     appendHistory(tl("Opened: %1 (%2 objects)")
                       .arg(QDir::toNativeSeparators(path))
                       .arg(document_.entityCount()));
+    if (fromDwg) {
+        appendHistory(tl("The DWG file stays as it is: the drawing will be saved in a new file, .pongo or .dxf."));
+    }
     if (!skipped.isEmpty()) {
         appendHistory(skipped);
         QMessageBox::information(
             this,
-            tl("DXF Import"),
+            fromDwg ? tl("DWG Import") : tl("DXF Import"),
             tl(
                 "%1.\n\nTo keep these objects in the original file, the drawing will be saved under a new name.")
                 .arg(skipped)
@@ -260,11 +267,11 @@ bool MainWindow::saveDrawingAs(std::optional<FileFormat> only) {
     QString suggested = QDir{startFolder()}.filePath(documentDisplayName());
     if (only) {
         const QFileInfo now{suggested};
-        if (formatForPath(toPath(suggested)) && formatForPath(toPath(suggested)) != only) {
+        if (formatToSave(toPath(suggested)) && formatToSave(toPath(suggested)) != only) {
             suggested = now.dir().filePath(now.completeBaseName());
         }
     }
-    if (!formatForPath(toPath(suggested))) {
+    if (!formatToSave(toPath(suggested))) {
         suggested += selectedFilter == dxfFilter()
             ? QStringLiteral(".dxf")
             : QString::fromUtf8(io::native::kFileExtension.data(), static_cast<qsizetype>(io::native::kFileExtension.size()));
@@ -279,7 +286,7 @@ bool MainWindow::saveDrawingAs(std::optional<FileFormat> only) {
     if (path.isEmpty()) {
         return false;
     }
-    if (!formatForPath(toPath(path))) {
+    if (!formatToSave(toPath(path))) {
         path += selectedFilter == dxfFilter() ? QStringLiteral(".dxf") : QStringLiteral(".pongo");
     }
     return saveDrawingTo(toPath(path));

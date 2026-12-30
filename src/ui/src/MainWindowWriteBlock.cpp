@@ -150,7 +150,7 @@ void MainWindow::writeObjects(
     if (path.isEmpty()) {
         return;
     }
-    if (!formatForPath(toPath(path))) {
+    if (!formatToSave(toPath(path))) {
         path += filter == dxfFilter() ? QStringLiteral(".dxf") : QStringLiteral(".pongo");
     }
     const QString shown = QDir::toNativeSeparators(path);

@@ -726,6 +726,7 @@ constexpr auto kTranslations = std::to_array<Translation>({
     {"Drawing closed: %1", "Zamknięto rysunek: %1"},
     {"New drawing created: %1", "Utworzono nowy rysunek: %1"},
     {"This drawing is already open: %1", "Ten rysunek jest już otwarty: %1"},
+    {"The DWG file stays as it is: the drawing will be saved in a new file, .pongo or .dxf.", "Plik DWG zostaje bez zmian: rysunek zapisze się w nowym pliku, .pongo albo .dxf."},
     {"Opened: %1 (%2 objects)", "Otwarto: %1 (%2 obiektów)"},
     {"Saved: %1", "Zapisano: %1"},
     {"In a DXF file .pongo and .dxf underlays are saved as plain blocks, without a link to the files.", "W pliku DXF podkłady .pongo i .dxf są zapisane na stałe jako bloki, bez powiązania z plikami."},

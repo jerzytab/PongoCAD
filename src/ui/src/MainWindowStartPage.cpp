@@ -44,6 +44,7 @@ const QString kSidebarButtonStyle = QStringLiteral(
 QString formatLabel(const QString& path) {
     switch (formatForPath(toPath(path)).value_or(FileFormat::Native)) {
         case FileFormat::Dxf: return QStringLiteral("DXF");
+        case FileFormat::Dwg: return QStringLiteral("DWG");
         case FileFormat::Native: return QStringLiteral("PongoCAD");
     }
     return {};
@@ -81,7 +82,7 @@ QWidget* MainWindow::createStartPageWidget(QWidget* parent) {
         bindCommand(button, command);
         sideLayout->addWidget(button);
     };
-    addSideButton(tl("Open..."), CadIconId::OpenFile, QStringLiteral("OPEN"), tl("Ctrl+O · .pongo and .dxf files"));
+    addSideButton(tl("Open..."), CadIconId::OpenFile, QStringLiteral("OPEN"), tl("Ctrl+O · .pongo, .dxf and .dwg files"));
     addSideButton(tl("New Drawing"), CadIconId::NewFile, QStringLiteral("NEW"), QStringLiteral("Ctrl+N"));
     addSideButton(QStringLiteral("Marketplace..."), CadIconId::Marketplace, QStringLiteral("MARKETPLACE"), tl(
         "packages of symbols and scripts"));
@@ -176,7 +177,7 @@ void MainWindow::refreshStartPage() {
     startEmptyLabel_->setVisible(shown == 0);
     startEmptyLabel_->setText(
         recentFiles_.paths().isEmpty()
-            ? tl("There are no recent drawings yet.\nOpen a .pongo or .dxf file or start a new drawing.")
+            ? tl("There are no recent drawings yet.\nOpen a .pongo, .dxf or .dwg file or start a new drawing.")
             : tl("No drawings match “%1”.").arg(filter)
     );
 }

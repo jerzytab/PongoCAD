@@ -1,9 +1,13 @@
 #include <pongocad/ui/DocumentFile.hpp>
+#include <pongocad/ui/MainWindow.hpp>
 
 #include <pongocad/core/geometry/Primitives.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <QTemporaryDir>
+
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 
@@ -17,6 +21,7 @@ using pongocad::io::dxf::ImportReport;
 using pongocad::ui::describeSkipped;
 using pongocad::ui::FileFormat;
 using pongocad::ui::formatForPath;
+using pongocad::ui::formatToSave;
 using pongocad::ui::loadDrawing;
 using pongocad::ui::RecentFiles;
 using pongocad::ui::saveDrawing;
@@ -40,7 +45,9 @@ TEST_CASE("File format follows the extension", "[ui][file]") {
     CHECK(formatForPath("C:/x/stary.mcad") == FileFormat::Native);
     CHECK(formatForPath("plan.dxf") == FileFormat::Dxf);
     CHECK(formatForPath("plan.DXF") == FileFormat::Dxf);
-    CHECK_FALSE(formatForPath("plan.dwg").has_value());
+    CHECK(formatForPath("plan.DWG") == FileFormat::Dwg);
+    CHECK_FALSE(formatToSave("plan.dwg").has_value());
+    CHECK(formatToSave("plan.dxf") == FileFormat::Dxf);
     CHECK_FALSE(formatForPath("bez_rozszerzenia").has_value());
 }
 
@@ -58,6 +65,45 @@ TEST_CASE("Drawings are saved and opened in both formats", "[ui][file]") {
         CHECK(loaded->importReport.has_value() == (formatForPath(path) == FileFormat::Dxf));
         std::filesystem::remove(path);
     }
+}
+
+TEST_CASE("DWG files are opened through LibreDWG and never written", "[ui][file][dwg]") {
+    namespace model = pongocad::core::model;
+    const QTemporaryDir folder;
+    // Made in AutoCAD in the format of 2000, with Polish letters in the encoding of Windows.
+    const auto path = pongocad::ui::toPath(folder.filePath(QStringLiteral("żółty dom.dwg")));
+    std::filesystem::copy_file(std::filesystem::path{PONGOCAD_TEST_DRAWINGS} / "plan_2000.dwg", path);
+    const auto size = std::filesystem::file_size(path);
+
+    const auto loaded = loadDrawing(path);
+    REQUIRE(loaded.has_value());
+    const auto& document = loaded->document;
+    CHECK(document.name() == "żółty dom");
+    CHECK(loaded->importReport->skippedEntities == 0);
+    REQUIRE(document.findLayerByName("Ściany") != nullptr);
+    const auto block = document.findBlock("NOWY");
+    REQUIRE(block != nullptr);
+    REQUIRE(block->entities.size() == 1);
+    CHECK(std::get<pongocad::core::geometry::Text>(block->entities[0].geometry).content == "Łąka i źródło");
+    const auto lines = std::ranges::count_if(document.entities(), [](const model::Entity& entity) {
+        return std::holds_alternative<LineSegment>(entity.geometry);
+    });
+    CHECK(lines == 2); // in the model and on a sheet
+    CHECK(std::ranges::contains(document.layouts(), "Rzut", &model::Layout::name));
+
+    CHECK_FALSE(saveDrawing(document, path).has_value());
+    pongocad::ui::MainWindow window;
+    REQUIRE(window.openDrawingFile(pongocad::ui::toQString(path)));
+    CHECK(std::filesystem::file_size(path) == size);
+
+    // Damaged ones end with a message.
+    std::filesystem::resize_file(path, size / 3);
+    const auto cut = loadDrawing(path);
+    CHECK((cut.has_value() || !cut.error().isEmpty()));
+    { std::ofstream{path} << "AC1032 and nothing more"; }
+    const auto broken = loadDrawing(path);
+    REQUIRE_FALSE(broken.has_value());
+    CHECK(broken.error().contains(QStringLiteral("DWG")));
 }
 
 TEST_CASE("Unsupported or broken files give a message", "[ui][file]") {

@@ -19,6 +19,7 @@
 #include <utility>
 #include <vector>
 
+#include "DwgFile.hpp"
 #include "Translated.hpp"
 
 namespace pongocad::ui {
@@ -32,10 +33,7 @@ std::string lowerExtension(const std::filesystem::path& path) {
 }
 
 QString unsupportedFormat(const std::filesystem::path& path) {
-    if (io::dxf::isDwg(path)) {
-        return tl("PongoCAD does not read DWG files. Save this drawing in AutoCAD as DXF in the same folder and under the same name");
-    }
-    return tl("Unsupported file type: %1 (PongoCAD opens .pongo and .dxf files)")
+    return tl("Unsupported file type: %1 (PongoCAD opens .pongo, .dxf and .dwg files)")
         .arg(toQString(path.filename()));
 }
 
@@ -57,7 +55,15 @@ std::optional<FileFormat> formatForPath(const std::filesystem::path& path) {
     if (ext == ".dxf") {
         return FileFormat::Dxf;
     }
+    if (io::dxf::isDwg(path)) {
+        return FileFormat::Dwg;
+    }
     return std::nullopt;
+}
+
+std::optional<FileFormat> formatToSave(const std::filesystem::path& path) {
+    const auto format = formatForPath(path);
+    return format == FileFormat::Dwg ? std::nullopt : format;
 }
 
 namespace {
@@ -85,9 +91,24 @@ std::expected<LoadedDrawing, QString> readDrawing(const std::filesystem::path& p
         const auto& size = (*pages)[static_cast<std::size_t>(page) - 1];
         return core::geometry::Vec2{size.width(), size.height()};
     };
-    auto imported = io::dxf::makeDxfReader(pageSize)->readFile(path, folder);
+    auto dxf = path;
+    auto place = folder;
+    const QTemporaryDir converted;
+    if (*format == FileFormat::Dwg) {
+        const auto written = dwgAsDxf(toQString(path), converted.path());
+        if (!written) {
+            return std::unexpected{written.error()};
+        }
+        dxf = toPath(*written);
+        place = folder.empty() ? std::filesystem::absolute(path).parent_path() : folder;
+    }
+    auto imported = io::dxf::makeDxfReader(pageSize)->readFile(dxf, place);
     if (!imported) {
         return std::unexpected{QString::fromStdString(imported.error().message)};
+    }
+    if (*format == FileFormat::Dwg) {
+        const auto stem = path.stem().u8string();
+        imported->document.setName(std::string{stem.begin(), stem.end()});
     }
     return LoadedDrawing{std::move(imported->document), std::move(imported->report)};
 }
@@ -194,6 +215,9 @@ std::expected<void, QString> saveDrawing(const core::model::Document& document, 
     const auto format = formatForPath(path);
     if (!format) {
         return std::unexpected{unsupportedFormat(path)};
+    }
+    if (*format == FileFormat::Dwg) {
+        return std::unexpected{tl("PongoCAD does not save DWG files. Save the drawing as .pongo or .dxf, which AutoCAD opens too.")};
     }
     if (*format == FileFormat::Native) {
         if (auto saved = io::native::saveFile(document, path); !saved) {

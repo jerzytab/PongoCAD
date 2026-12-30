@@ -2,6 +2,7 @@
 
 #include "Translated.hpp"
 
+#include <pongocad/ui/DocumentFile.hpp>
 #include <pongocad/ui/Theme.hpp>
 
 #include <QActionGroup>
@@ -48,7 +49,8 @@ QToolButton* smallButton(CadIconId icon, const QString& name, const QString& tip
 } // namespace
 
 CadIconId drawingIcon(const QString& path) {
-    return QFileInfo{path}.suffix().compare(QLatin1String{"dxf"}, Qt::CaseInsensitive) == 0 ? CadIconId::FileDxf : CadIconId::FileDrawing;
+    const auto format = formatForPath(toPath(path));
+    return format == FileFormat::Dxf || format == FileFormat::Dwg ? CadIconId::FileDxf : CadIconId::FileDrawing;
 }
 
 RecentRow::RecentRow(const RecentDrawing& drawing, const QString& details, const RecentDrawings& source, QWidget* parent)

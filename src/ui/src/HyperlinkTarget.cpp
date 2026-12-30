@@ -9,7 +9,7 @@ namespace pongocad::ui {
 namespace {
 
 HyperlinkTarget::Kind kindOf(const QString& file) {
-    static const QStringList drawings{QStringLiteral("pongo"), QStringLiteral("mcad"), QStringLiteral("dxf")};
+    static const QStringList drawings{QStringLiteral("pongo"), QStringLiteral("mcad"), QStringLiteral("dxf"), QStringLiteral("dwg")};
     static const QStringList documents{
         QStringLiteral("pdf"),  QStringLiteral("txt"),  QStringLiteral("csv"),  QStringLiteral("rtf"),  QStringLiteral("md"),
         QStringLiteral("doc"),  QStringLiteral("docx"), QStringLiteral("odt"),  QStringLiteral("xls"),  QStringLiteral("xlsx"),

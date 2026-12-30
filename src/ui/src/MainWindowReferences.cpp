@@ -87,7 +87,7 @@ void MainWindow::askForReference() {
     }
     canvasWidget_->cancelActiveTool();
     const QString file = QFileDialog::getOpenFileName(
-        this, tl("Attach Reference"), startFolder(), tl("Drawings (*.pongo *.mcad *.dxf)")
+        this, tl("Attach Reference"), startFolder(), tl("Drawings (*.pongo *.mcad *.dxf *.dwg)")
     );
     if (file.isEmpty()) {
         return;

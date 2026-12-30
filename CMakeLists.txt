@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.25)
 project(PongoCAD
     VERSION 0.2.0
     DESCRIPTION "Desktop 2D CAD Editor in C++23 and Qt 6 with DXF support"
-    LANGUAGES CXX
+    LANGUAGES C CXX
 )
 set(PONGOCAD_RELEASE_NAME "Aquaeductus") # shown beside the version while the program starts
 
@@ -82,6 +82,9 @@ if(PONGOCAD_BUILD_APP)
     qt_standard_project_setup()
 
     add_subdirectory(src/io/native)
+    if(NOT PONGOCAD_BUILD_FUZZERS)
+        add_subdirectory(src/io/dwg)
+    endif()
     add_subdirectory(src/io/dxf)
     add_subdirectory(src/io/package)
     add_subdirectory(src/io/patterns)

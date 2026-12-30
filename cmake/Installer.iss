@@ -22,5 +22,6 @@ Type: files; Name: "{app}\languages.ini"
 Root: HKA; Subkey: "Software\Classes\.pongo"; ValueType: string; ValueData: "PongoCAD.Drawing"; Flags: uninsdeletevalue uninsdeletekeyifempty
 Root: HKA; Subkey: "Software\Classes\PongoCAD.Drawing"; ValueType: string; ValueData: "PongoCAD"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\Classes\PongoCAD.Drawing\shell\open\command"; ValueType: string; ValueData: """{app}\PongoCAD.exe"" ""%1"""
-; DXF files stay with the program that opens them now; PongoCAD is only on the list under Open with.
+; DXF and DWG files stay with the program that opens them now; PongoCAD is only on the list under Open with.
 Root: HKA; Subkey: "Software\Classes\.dxf\OpenWithProgids"; ValueType: string; ValueName: "PongoCAD.Drawing"; ValueData: ""; Flags: uninsdeletevalue uninsdeletekeyifempty
+Root: HKA; Subkey: "Software\Classes\.dwg\OpenWithProgids"; ValueType: string; ValueName: "PongoCAD.Drawing"; ValueData: ""; Flags: uninsdeletevalue uninsdeletekeyifempty

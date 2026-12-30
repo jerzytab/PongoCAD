@@ -14,6 +14,7 @@
 #include "DxfMultileaders.hpp"
 #include "DxfMultilines.hpp"
 #include "DxfPdfUnderlays.hpp"
+#include "DxfFromDwg.hpp"
 #include "DxfGroups.hpp"
 #include "DxfHyperlinks.hpp"
 #include "DxfImages.hpp"
@@ -515,7 +516,7 @@ public:
     // The pictures of dimensions ("*D1") are left out: we
     // draw dimensions ourselves.
     void addBlock(const DRW_Block& data) override {
-        inBlock_ = true;
+        inBlock_ = sheetsOwnView_ = true;
         firstHandle_ = blocksSeen_ < raw_.firstHandles.size() ? raw_.firstHandles[blocksSeen_] : 0;
         ++blocksSeen_;
         const auto startsWith = [&](std::string_view prefix) {
@@ -1201,8 +1202,10 @@ public:
         const auto raw = viewportsSeen_ < raw_.viewports.size() ? raw_.viewports[viewportsSeen_] : RawViewport{};
         ++viewportsSeen_;
         const bool onSheet = inBlock_ ? !sheet_.empty() : !inModelSpace(data);
-        if (!onSheet || data.vpID == 1) {
-            return; // number 1 is the sheet itself
+        // Number 1 is the sheet itself. AutoCAD numbers only those of the last used layout; in the others the sheet is the first.
+        const bool isFirst = std::exchange(sheetsOwnView_, false);
+        if (!onSheet || data.vpID == 1 || (inBlock_ && isFirst && data.vpID == 0)) {
+            return;
         }
         if (raw.viewHeight <= 0.0 || data.pswidth <= 0.0 || data.psheight <= 0.0 || !geo::isZero(raw.twist)
             || !geo::areClose(raw.direction, {})) {
@@ -2545,6 +2548,7 @@ private:
     std::size_t blocksSeen_{0};
     std::uint64_t firstHandle_{0}; ///< see RawFile::firstHandles
     std::string sheet_; ///< the paper space block being read
+    bool sheetsOwnView_{false}; ///< no viewport of it has been read yet
 };
 
 std::string readErrorText(DRW::error error) {
@@ -2849,9 +2853,12 @@ RawFile prepareFile(const std::filesystem::path& path) {
     if (content.starts_with("AutoCAD Binary DXF")) {
         return {};
     }
-    const bool renamed = !referencesIn(content).empty();
-    if (renamed) {
+    auto complete = withDetailsOfDwg(content);
+    bool changed = complete != content;
+    content = std::move(complete);
+    if (!referencesIn(content).empty()) {
         content = stylesOnTheirOwn(content);
+        changed = true;
     }
     auto cleaned = content.find("Embedded Object") != std::string::npos ? withoutEmbeddedObjects(content) : content;
     if (cleaned.find("MTEXT") != std::string::npos) {
@@ -2874,7 +2881,7 @@ RawFile prepareFile(const std::filesystem::path& path) {
     });
     RoundDimensions rounds;
     cleaned = roundDimensionsAsUsual(cleaned, rounds);
-    if (renamed || cleaned != content) {
+    if (changed || cleaned != content) {
         std::ofstream out{path, std::ios::binary | std::ios::trunc};
         out.write(cleaned.data(), static_cast<std::streamsize>(cleaned.size()));
     }
