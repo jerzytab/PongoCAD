@@ -29,6 +29,7 @@ add_library(pongocad_ui STATIC
     include/pongocad/ui/ScaleListDialog.hpp
     include/pongocad/ui/HyperlinkTarget.hpp
     include/pongocad/ui/GroupsDialog.hpp
+    include/pongocad/ui/DataSetsDialog.hpp
     include/pongocad/ui/NamedViewsDialog.hpp
     include/pongocad/ui/LayerWalkDialog.hpp
     include/pongocad/ui/DimensionStyleDialog.hpp
@@ -133,6 +134,7 @@ add_library(pongocad_ui STATIC
     src/LayerStateDialog.cpp
     src/NamedUcsDialog.cpp
     src/GroupsDialog.cpp
+    src/DataSetsDialog.cpp
     src/NamedViewsDialog.cpp
     src/CurrentColorDialog.cpp
     src/DataExtractionDialog.cpp

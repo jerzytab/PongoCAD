@@ -83,6 +83,7 @@ CadIconId commandIcon(std::string_view name) noexcept {
         {"SCALELISTEDIT", CadIconId::ScaleList},
         {"MLEADERSTYLE", CadIconId::MLeaderStyle},
         {"RENAME", CadIconId::RenameIcon},
+        {"DATASETS", CadIconId::DataExtraction},
         {"DATAEXTRACTION", CadIconId::DataExtraction},
         {"UCS", CadIconId::UcsNew},
         {"PLAN", CadIconId::UcsPlan},

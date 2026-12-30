@@ -5,6 +5,7 @@
 #include "DxfDynamicBlocks.hpp"
 #include "DxfAttributes.hpp"
 #include "DxfLayerStates.hpp"
+#include "DxfObjectData.hpp"
 #include "DxfViewLayers.hpp"
 #include "DxfWidths.hpp"
 #include "DxfWipeouts.hpp"
@@ -397,6 +398,7 @@ struct RawFile {
     std::vector<RawBlockRecord> blockRecords;
     std::vector<std::pair<std::string, std::string>> blockDescriptions; ///< name, text
     std::vector<RawLayerState> layerStates;
+    std::vector<model::DataSet> dataSets;
     std::vector<RawLayerLook> layerLooks; ///< in viewports
     RawAnnotations annotations;
     std::vector<RawGroup> groups;
@@ -1373,6 +1375,7 @@ public:
         }
         doc.setLayers(std::move(layers), active);
         doc.setLayerStates(layerStates(doc));
+        doc.setDataSets(raw_.dataSets);
 
         makeTables();
         for (std::size_t i = 0; i < textStyles_.styles.size(); ++i) {
@@ -1441,9 +1444,10 @@ public:
                 std::move(pending.geometry), pending.layer, pending.color,
                 linetypeId(doc, pending.linetype), pending.lineweight, pending.linetypeScale
             );
-            if (pending.hyperlink) {
+            if (pending.hyperlink || pending.data) {
                 auto own = *doc.findEntity(id);
                 own.hyperlink = std::move(pending.hyperlink);
+                own.data = std::move(pending.data);
                 doc.updateEntity(own);
             }
             if (!raw_.dynamics.drawing.spaces.empty() || !raw_.groups.empty()) {
@@ -1481,6 +1485,7 @@ public:
         if (!raw_.dynamics.drawing.spaces.empty()) {
             doc.setTies(tiesOf(raw_.dynamics.drawing, doc, ids));
         }
+        model::completeDataSets(doc);
         report_.importedEntities = doc.entityCount();
         result.report = std::move(report_);
         return result;
@@ -1524,6 +1529,7 @@ private:
         std::optional<double> lengthFactor{}; ///< of a dimension, instead of that of its style
         bool ordered{false};   ///< see model::Entity
         std::shared_ptr<const model::Hyperlink> hyperlink{};
+        model::ObjectDataPtr data{};
     };
 
     struct PendingBlock {
@@ -1653,6 +1659,7 @@ private:
         pending.linked = linked || (model::canBeLinked(pending.geometry) && isMarked(e, kLinkedMark));
         pending.ordered = isMarked(e, kOrderedMark);
         pending.hyperlink = hyperlinkOf(e);
+        pending.data = objectDataOf(e);
         if (std::holds_alternative<geo::Dimension>(pending.geometry)) {
             pending.lengthFactor = ownLengthFactor(e);
         }
@@ -1779,6 +1786,7 @@ private:
             });
             entities.back().ordered = pending.ordered;
             entities.back().hyperlink = pending.hyperlink;
+            entities.back().data = pending.data;
             entities.back().id = model::EntityId{entities.size()};
             if (looks != nullptr) {
                 entities.back().hiddenIn = looks->hiddenIn(pending.handle);
@@ -2864,6 +2872,14 @@ RawFile prepareFile(const std::filesystem::path& path) {
     file.rounds = std::move(rounds);
     file.breaks = dimensionBreaksIn(content);
     file.layerStates = layerStatesIn(content);
+    file.dataSets = dataSetsIn(content);
+    for (auto& set : file.dataSets) {
+        set.name = codec.toUtf8(set.name);
+        for (auto& field : set.fields) {
+            field.name = codec.toUtf8(field.name);
+            std::ranges::for_each(field.options, [&](auto& option) { option = codec.toUtf8(option); });
+        }
+    }
     file.layerLooks = layerLooksIn(content);
     file.annotations = annotationsIn(content);
     file.dynamics = dynamicBlocksIn(content);
@@ -2963,6 +2979,7 @@ public:
     /// The same for the looks that leave the entity out.
     [[nodiscard]] const std::vector<std::uint32_t>& hiddenIn() const noexcept { return hiddenIn_; }
     [[nodiscard]] const std::vector<std::shared_ptr<const model::Hyperlink>>& hyperlinks() const noexcept { return hyperlinks_; }
+    [[nodiscard]] const std::vector<model::ObjectDataPtr>& data() const noexcept { return data_; }
     /// The same for the ids of the objects of the drawing.
     [[nodiscard]] const std::vector<std::optional<model::EntityId>>& ids() const noexcept { return ids_; }
     /// The same for the numbers of annotative objects.
@@ -3236,6 +3253,13 @@ public:
             application.name = kHyperlinkApplication;
             writer_.writeAppId(&application);
         }
+        const auto told = [](const model::Entity& e) { return e.data != nullptr; };
+        if (std::ranges::any_of(entities_, told)
+            || std::ranges::any_of(document_.blocks(), [&](const auto& b) { return std::ranges::any_of(b->entities, told); })) {
+            DRW_AppId application;
+            application.name = kDataApplication;
+            writer_.writeAppId(&application);
+        }
         if (!tableBlocks_.empty() || marked || symbols) {
             DRW_AppId application;
             application.name = kTableApplication;
@@ -3321,6 +3345,7 @@ private:
         linetypeScales_.push_back(entity.linetypeScale);
         hiddenIn_.push_back(entity.space.isModel() ? entity.hiddenIn : 0U);
         hyperlinks_.push_back(entity.hyperlink);
+        data_.push_back(entity.data);
         ids_.push_back(isOfDrawing(entity) ? std::optional{entity.id} : std::nullopt);
         annotated_.emplace_back();
     }
@@ -3723,6 +3748,7 @@ private:
         linetypeScales_.push_back(1.0);
         hiddenIn_.push_back(0);
         hyperlinks_.emplace_back();
+        data_.emplace_back();
         ids_.emplace_back();
         annotated_.emplace_back();
     }
@@ -3888,6 +3914,7 @@ private:
     std::vector<Marks> marks_;
     std::vector<std::uint32_t> hiddenIn_;
     std::vector<std::shared_ptr<const model::Hyperlink>> hyperlinks_;
+    std::vector<model::ObjectDataPtr> data_;
     std::vector<std::optional<model::EntityId>> ids_;
     std::vector<const geo::Region*> regions_;
     std::vector<const geo::Spline*> splines_;
@@ -4138,6 +4165,7 @@ void completeFile(
     const std::vector<double>& scales,
     const std::vector<std::uint32_t>& hiddenIn,
     const std::vector<std::shared_ptr<const model::Hyperlink>>& hyperlinks,
+    const std::vector<model::ObjectDataPtr>& data,
     const std::vector<std::optional<model::EntityId>>& ids,
     const std::vector<std::optional<std::size_t>>& annotated,
     const std::vector<WrittenAnnotation>& annotations,
@@ -4572,6 +4600,9 @@ void completeFile(
             if (hyperlinks[next]) {
                 out += hyperlinkMark(next);
             }
+            if (data[next]) {
+                out += objectDataMark(next);
+            }
             if (annotated[next]) {
                 out += annotationMark(*annotated[next]);
             }
@@ -4585,6 +4616,7 @@ void completeFile(
     out = withHyperlinks(withWipeouts(std::move(out), hatches), hyperlinks);
     out = withAnnotations(textsAsTables(textsAsAttributes(out)), document, annotations);
     out = withGroups(withDimensionBreaks(withRoundDimensions(withDynamicBlocks(out, document, copies, tied))), document);
+    out = withObjectData(std::move(out), document, data);
     std::ofstream file{path, std::ios::binary | std::ios::trunc};
     file.write(out.data(), static_cast<std::streamsize>(out.size()));
 }
@@ -4606,6 +4638,7 @@ public:
         std::vector<double> linetypeScales;
         std::vector<std::uint32_t> hiddenIn;
         std::vector<std::shared_ptr<const model::Hyperlink>> hyperlinks;
+        std::vector<model::ObjectDataPtr> data;
         std::vector<std::optional<model::EntityId>> ids;
         std::vector<std::optional<std::size_t>> annotated;
         std::vector<WrittenAnnotation> annotations;
@@ -4628,6 +4661,7 @@ public:
             linetypeScales = emitter.linetypeScales();
             hiddenIn = emitter.hiddenIn();
             hyperlinks = emitter.hyperlinks();
+            data = emitter.data();
             ids = emitter.ids();
             annotated = emitter.annotated();
             annotations = emitter.annotations();
@@ -4646,7 +4680,7 @@ public:
         if (!std::filesystem::exists(scratch.path(), ec) || std::filesystem::file_size(scratch.path(), ec) == 0) {
             return fail(std::string{shown("A temporary DXF file cannot be created")});
         }
-        completeFile(scratch.path(), document, linetypeScales, hiddenIn, hyperlinks, ids, annotated, annotations, hatches, marks, regions, splines, leaders, inserts, images, multilines, views, copies, tiedSpaces(document, sheetBlock));
+        completeFile(scratch.path(), document, linetypeScales, hiddenIn, hyperlinks, data, ids, annotated, annotations, hatches, marks, regions, splines, leaders, inserts, images, multilines, views, copies, tiedSpaces(document, sheetBlock));
         // Next to the old file, then in its place: it stays whole if this fails.
         // (copy_file() of the runtime that comes with Qt cannot overwrite.)
         auto fresh = filePath;

@@ -58,6 +58,7 @@ add_library(pongocad_io_dxf STATIC
     src/DxfDrawingConstraints.cpp
     src/DxfDynamicBlocks.cpp
     src/DxfLayerStates.cpp
+    src/DxfObjectData.cpp
     src/DxfLineMarks.cpp
     src/DxfMultileaders.cpp
     src/DxfMultilines.cpp

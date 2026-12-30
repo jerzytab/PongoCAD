@@ -17,6 +17,8 @@
 #include <tuple>
 #include <utility>
 #include <variant>
+#include <set>
+#include <string>
 
 namespace pongocad::ui {
 
@@ -92,6 +94,35 @@ QString nameOf(const Differences& of, const Change& change) {
     return entity != nullptr ? kindName(entity->geometry) : QString{};
 }
 
+/// The first field that is told otherwise, and how many more there are.
+QString dataChange(const core::model::ObjectDataPtr& before, const core::model::ObjectDataPtr& after) {
+    const core::model::ObjectData none;
+    const auto& was = before ? *before : none;
+    const auto& now = after ? *after : none;
+    std::set<std::pair<std::string, std::string>> changed;
+    const auto collect = [&](const auto& from, const auto& other) {
+        for (const auto& [set, values] : from.sets) {
+            for (const auto& [field, value] : values) {
+                if (other.value(set, field) != value) {
+                    changed.emplace(set, field);
+                }
+            }
+        }
+    };
+    collect(was, now);
+    collect(now, was);
+    if (changed.empty()) {
+        return tl("Data");
+    }
+    const auto& [set, field] = *changed.begin();
+    const auto shown = [&](const core::model::ObjectData& data) {
+        const auto value = data.value(set, field);
+        return value.empty() ? QStringLiteral("\u2013") : firstLetters(std::string{value});
+    };
+    const auto first = QStringLiteral("%1: %2 \u2192 %3").arg(QString::fromStdString(field), shown(was), shown(now));
+    return changed.size() == 1 ? first : QStringLiteral("%1 (+%2)").arg(first).arg(changed.size() - 1);
+}
+
 QString whatOf(const Differences& of, const Change& change) {
     if (change.kind != Difference::Changed) {
         return {};
@@ -118,6 +149,9 @@ QString whatOf(const Differences& of, const Change& change) {
     }
     if (change.look) {
         parts << tl("Appearance");
+    }
+    if (change.data) {
+        parts << dataChange(before->data, after->data);
     }
     return parts.join(QStringLiteral(", "));
 }

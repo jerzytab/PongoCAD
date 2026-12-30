@@ -20,6 +20,13 @@ public:
     void match(model::Entity& entity) {
         entity.layerId = matchedLayer(entity.layerId);
         entity.linetype = matchedLinetype(entity.linetype);
+        if (entity.data) {
+            auto sets = to_.dataSets();
+            model::addDataSets(sets, from_.dataSets(), *entity.data);
+            if (sets != to_.dataSets()) {
+                to_.setDataSets(std::move(sets));
+            }
+        }
         if (auto* insert = std::get_if<model::Insert>(&entity.geometry); insert != nullptr && insert->block) {
             insert->block = model::withValuesOf(matchedBlock(model::definitionOf(insert->block)), *insert->block);
         } else if (auto* line = std::get_if<model::Multiline>(&entity.geometry)) {

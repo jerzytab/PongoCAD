@@ -1059,6 +1059,8 @@ constexpr auto kTranslations = std::to_array<Translation>({
     {"Objects in the group: {}. A click on one selects all of them.", "Obiekty w grupie: {}. Kliknięcie jednego zaznacza wszystkie."},
     {"There are no groups among the selected objects.", "Wśród zaznaczonych obiektów nie ma grup."},
     {"Groups taken apart: {}", "Rozbite grupy: {}"},
+    {"Close the block editor first: data sets belong to the whole drawing.", "Najpierw zamknij edytor bloku: zestawy danych należą do całego rysunku."},
+    {"Objects that lost some of their data: %1. Undo brings them back.", "Obiekty, które straciły część danych: %1. Cofnij je przywraca."},
     {"A click selects the whole group.", "Kliknięcie zaznacza całą grupę."},
     {"A click selects one object of a group.", "Kliknięcie zaznacza jeden obiekt grupy."},
     {"The second point has to be another one than the first.", "Drugi punkt musi być inny niż pierwszy."},

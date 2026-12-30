@@ -9,7 +9,8 @@ TablesBefore::TablesBefore(const model::Document& document)
     , leaderStyles_{document.leaderStyles()}
     , multilineStyles_{document.multilineStyles()}
     , tableStyles_{document.tableStyles()}
-    , blocks_{document.blocks()} {}
+    , blocks_{document.blocks()}
+    , dataSets_{document.dataSets()} {}
 
 void TablesBefore::restore(model::Document& document) const {
     if (document.blocks().size() != blocks_.size()) {
@@ -29,6 +30,9 @@ void TablesBefore::restore(model::Document& document) const {
     }
     if (document.textStyles() != textStyles_) {
         document.setTextStyles(textStyles_);
+    }
+    if (document.dataSets() != dataSets_) {
+        document.setDataSets(dataSets_);
     }
     if (document.layers().size() != layers_.size()) {
         document.setLayers(layers_, document.activeLayerId());

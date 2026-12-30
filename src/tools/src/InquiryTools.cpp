@@ -469,7 +469,7 @@ private:
         };
         const auto has = [&](std::string_view key) { return std::ranges::contains(sheet.rows, key, &PropertyRow::key); };
         for (const auto& row : sheet.rows) {
-            add(Message::ofProgram(row.label), valueText(document, row));
+            add(isDataRow(row) ? Message::verbatim(row.group + ", " + row.label) : Message::ofProgram(row.label), valueText(document, row));
         }
         // What the palette leaves out.
         if (const auto length = model::curveLength(entity.geometry);

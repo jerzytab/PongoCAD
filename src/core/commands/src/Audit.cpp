@@ -97,7 +97,7 @@ std::string opens(const model::Entity& entity) {
 bool looksSame(const model::Entity& a, const model::Entity& b) {
     return a.space == b.space && a.layerId == b.layerId && a.color == b.color && a.linetype == b.linetype
         && a.lineweight == b.lineweight && a.linetypeScale == b.linetypeScale && a.hiddenIn == b.hiddenIn && a.group == b.group
-        && opens(a) == opens(b);
+        && opens(a) == opens(b) && model::isSameData(a.data, b.data);
 }
 
 /// Something else decides about its shape.

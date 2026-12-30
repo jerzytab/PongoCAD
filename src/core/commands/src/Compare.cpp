@@ -508,7 +508,8 @@ private:
                 if (looks || its.other || !its.facts.isSame(one.facts)) {
                     return;
                 }
-                looks = its.entity->layerId == one.entity->layerId && looksSame(*its.entity, *one.entity);
+                looks = its.entity->layerId == one.entity->layerId && looksSame(*its.entity, *one.entity)
+                    && model::isSameData(its.entity->data, one.entity->data);
                 if (looks || !best) {
                     best = at;
                 }
@@ -648,6 +649,7 @@ class TakeOverCommand final : public Command {
 public:
     std::vector<model::Layer> layers{};       ///< new ones
     std::vector<model::Linetype> linetypes{}; ///< new ones
+    std::vector<model::DataSet> dataSets{};   ///< all of them
     std::vector<model::Entity> added{};
     std::vector<model::Entity> changed{};
     std::vector<model::EntityId> removed{};
@@ -668,6 +670,7 @@ public:
             all.insert(all.end(), layers.begin(), layers.end());
             document.setLayers(std::move(all), document.activeLayerId());
         }
+        document.setDataSets(dataSets);
         gone_ = document.removeEntities(removed);
         before_.clear();
         for (const auto& entity : changed) {
@@ -730,9 +733,13 @@ private:
 
 /// Those of the other drawing that this one lacks and the objects need.
 void addTables(TakeOverCommand& command, const model::Document& here, const model::Document& other) {
+    command.dataSets = here.dataSets();
     std::vector<model::LinetypeId> linetypes;
     const auto use = [&](const model::Entity& entity) {
         linetypes.push_back(entity.linetype);
+        if (entity.data) {
+            model::addDataSets(command.dataSets, other.dataSets(), *entity.data);
+        }
         const auto* layer = other.findLayer(entity.layerId);
         if (layer != nullptr && here.findLayer(layer->id) == nullptr && !std::ranges::contains(command.layers, layer->id, &model::Layer::id)) {
             command.layers.push_back(*layer);
@@ -782,7 +789,8 @@ Comparison compareDrawings(const model::Document& here, const model::Document& t
         Change change{.kind = Difference::Changed, .space = mine.space, .here = mine.id, .there = entity.id};
         change.layer = entity.layerId != mine.layerId;
         change.look = !looksSame(entity, mine);
-        if (sameShape && !change.layer && !change.look) {
+        change.data = !model::isSameData(entity.data, mine.data);
+        if (sameShape && !change.layer && !change.look && !change.data) {
             continue;
         }
         if (!sameShape) {

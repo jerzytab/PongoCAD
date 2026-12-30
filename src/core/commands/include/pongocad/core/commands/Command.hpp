@@ -88,13 +88,14 @@ public:
         /// What it is a copy of: fields and constraints of what is copied together are about the copies.
         std::optional<model::EntityId> source{};
         std::shared_ptr<const model::Hyperlink> hyperlink{};
+        model::ObjectDataPtr data{};
 
         /// New geometry that looks like an existing object: same layer,
         /// colour and line style.
         [[nodiscard]] static NewEntitySpec like(const model::Entity& style, model::EntityGeometry geometry) {
             return NewEntitySpec{
                 std::move(geometry), style.layerId, style.color, style.linetype, style.lineweight, style.linetypeScale,
-                style.links, std::nullopt, style.ordered, style.hiddenIn, style.id, style.hyperlink
+                style.links, std::nullopt, style.ordered, style.hiddenIn, style.id, style.hyperlink, style.data
             };
         }
     };

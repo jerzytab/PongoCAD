@@ -4,6 +4,7 @@ add_library(pongocad_core_commands STATIC
     src/BlockAttributes.cpp
     src/BlockCommands.cpp
     src/Compare.cpp
+    src/DataCommands.cpp
     src/FindText.cpp
     src/LayerCommands.cpp
     src/Paste.cpp

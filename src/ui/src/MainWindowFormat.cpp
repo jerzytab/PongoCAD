@@ -1,5 +1,6 @@
 // The Format menu: colours, points, scales, leader styles and names.
 
+#include <pongocad/ui/DataSetsDialog.hpp>
 #include <pongocad/ui/MainWindow.hpp>
 
 #include "MainWindowShared.hpp"
@@ -34,6 +35,7 @@ void MainWindow::registerFormatCommands() {
     commandHandlers_.insert_or_assign("MLEADERSTYLE", [this] { openLeaderStyleDialog(); });
     commandHandlers_.insert_or_assign("MLSTYLE", [this] { openMultilineStyleDialog(); });
     commandHandlers_.insert_or_assign("RENAME", [this] { openRename(); });
+    commandHandlers_.insert_or_assign("DATASETS", [this] { openDataSets(); });
 }
 
 void MainWindow::openCurrentColor() {
@@ -136,6 +138,25 @@ void MainWindow::openMultilineStyleDialog() {
     }
 }
 
+void MainWindow::openDataSets() {
+    if (blockEdit_) {
+        appendHistory(tl("DATASETS Close the block editor first: data sets belong to the whole drawing."));
+        return;
+    }
+    DataSetsDialog dialog{document_.dataSets(), this};
+    if (dialog.exec() != QDialog::Accepted) {
+        return;
+    }
+    auto change = commands::changeDataSets(document_, dialog.sets());
+    if (!change.command) {
+        return;
+    }
+    undoStack_.executeAndPush(std::move(change.command), document_);
+    if (change.losing > 0) {
+        appendHistory(tl("DATASETS Objects that lost some of their data: %1. Undo brings them back.").arg(change.losing));
+    }
+}
+
 QMenu* MainWindow::addFormatMenu(QMenuBar* bar) {
     auto* menu = bar->addMenu(tl("F&ormat"));
     addMenuItem(menu, tl("&Layer..."), QStringLiteral("LAYER"), CadIconId::LayerProps);
@@ -182,6 +203,7 @@ QMenu* MainWindow::addFormatMenu(QMenuBar* bar) {
     menu->addSeparator();
     addMenuItem(menu, tl("&Units..."), QStringLiteral("UNITS"), CadIconId::UnitsIcon);
     menu->addSeparator();
+    addMenuItem(menu, tl("D&ata Sets..."), QStringLiteral("DATASETS"), CadIconId::DataExtraction);
     addMenuItem(menu, tl("&Rename..."), QStringLiteral("RENAME"), CadIconId::RenameIcon);
     return menu;
 }

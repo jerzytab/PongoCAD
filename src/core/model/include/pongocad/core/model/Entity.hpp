@@ -20,6 +20,7 @@
 #include <pongocad/core/model/LineStyle.hpp>
 #include <pongocad/core/model/Links.hpp>
 #include <pongocad/core/model/Multiline.hpp>
+#include <pongocad/core/model/ObjectData.hpp>
 #include <pongocad/core/model/RasterImage.hpp>
 
 #include <cstddef>
@@ -174,6 +175,7 @@ struct Entity {
     std::uint32_t hiddenIn{0};
     std::shared_ptr<const Hyperlink> hyperlink{}; ///< null: opens nothing
     std::shared_ptr<const ObjectGroup> group{}; ///< null: in none; never inside a block
+    ObjectDataPtr data{}; ///< null: nothing is told about it
 
     [[nodiscard]] geometry::BoundingBox boundingBox() const noexcept {
         return std::visit(

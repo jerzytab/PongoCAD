@@ -564,6 +564,7 @@ private:
     void openLayerManager();
     void openLayerWalk();
     void openLayerStates();
+    void openDataSets();
     void setupUcsToolbar();
     void refreshUcsControls();
     /// With the saved systems and their commands when `all`; else only ways to make a new one.

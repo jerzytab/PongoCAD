@@ -42,6 +42,8 @@ enum class PropertyKind {
     CustomColor,    ///< any colour, but neither ByLayer nor ByBlock
     Flag,
     Choice, ///< one of `options`; empty when it is none of them
+    Date,   ///< text such as 2026-12-30, or empty
+    Pick,   ///< does something with one of `options`; never has a value
 };
 
 /// One value in a row; std::nullopt in a row's value means the selected
@@ -86,6 +88,15 @@ struct PropertySheet {
 
 /// The few rows that are changed most often, for QUICKPROPERTIES.
 [[nodiscard]] PropertySheet mostUsed(PropertySheet sheet);
+
+inline constexpr std::string_view kAddDataSetKey = "data_add";
+inline constexpr std::string_view kRemoveDataSetKey = "data_remove";
+
+/// What the user tells about the objects: the group and the label are names given by the user.
+[[nodiscard]] bool isDataRow(const PropertyRow& row) noexcept;
+
+/// Rows with which the objects are given sets of data and lose them. Their options are names given by the user.
+[[nodiscard]] std::vector<PropertyRow> dataSetRows(const core::model::Document& document, std::span<const core::model::EntityId> selection);
 
 /// The value of a row as text in the units of the drawing, for LIST.
 [[nodiscard]] std::string valueText(const core::model::Document& document, const PropertyRow& row);

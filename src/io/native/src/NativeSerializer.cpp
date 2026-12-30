@@ -749,6 +749,17 @@ QJsonObject entityObject(const model::Document& document, const model::Entity& e
         }
         object.insert("hyperlink", link);
     }
+    if (entity.data) {
+        QJsonObject sets;
+        for (const auto& [name, values] : entity.data->sets) {
+            QJsonObject set;
+            for (const auto& [field, value] : values) {
+                set.insert(QString::fromStdString(field), QString::fromStdString(value));
+            }
+            sets.insert(QString::fromStdString(name), set);
+        }
+        object.insert("data", sets);
+    }
     return object;
 }
 
@@ -2861,6 +2872,27 @@ std::shared_ptr<const model::Links> readLinks(const QJsonObject& object) {
     return any ? links : nullptr;
 }
 
+/// Since schema 63.
+model::ObjectDataPtr readObjectData(const QJsonObject& sets) {
+    model::ObjectData data;
+    for (auto set = sets.begin(); set != sets.end(); ++set) {
+        const auto name = set.key().toStdString();
+        if (!model::isValidDataName(name)) {
+            continue;
+        }
+        auto& values = data.sets[name];
+        const auto its = set.value().toObject();
+        for (auto one = its.begin(); one != its.end(); ++one) {
+            auto field = one.key().toStdString();
+            auto value = one.value().toString().toStdString();
+            if (model::isValidDataName(field) && !value.empty()) {
+                values.emplace(std::move(field), std::move(value));
+            }
+        }
+    }
+    return data.sets.empty() ? nullptr : std::make_shared<const model::ObjectData>(std::move(data));
+}
+
 Result<model::Entity> readEntity(const QJsonObject& object, const model::Document& document, const QString& where) {
     auto style = readLineStyle(object, document, {}, where);
     auto scale = readLinetypeScale(object, where);
@@ -2909,7 +2941,31 @@ Result<model::Entity> readEntity(const QJsonObject& object, const model::Documen
             entity.hyperlink = std::make_shared<const model::Hyperlink>(std::move(read));
         }
     }
+    entity.data = readObjectData(object.value(QLatin1String{"data"}).toObject());
     return entity;
+}
+
+/// Since schema 63. What cannot be read is left out: the drawing is worth more.
+void readDataSets(const QJsonObject& root, model::Document& document) {
+    std::vector<model::DataSet> sets;
+    for (const auto& value : root.value(QLatin1String{"data_sets"}).toArray()) {
+        const auto object = value.toObject();
+        model::DataSet set{object.value(QLatin1String{"name"}).toString().toStdString(), {}};
+        for (const auto& one : object.value(QLatin1String{"fields"}).toArray()) {
+            const auto described = one.toObject();
+            model::DataField field{
+                described.value(QLatin1String{"name"}).toString().toStdString(),
+                model::dataKindOf(described.value(QLatin1String{"kind"}).toString().toStdString()), {}
+            };
+            for (const auto& option : described.value(QLatin1String{"options"}).toArray()) {
+                field.options.push_back(option.toString().toStdString());
+            }
+            set.fields.push_back(std::move(field));
+        }
+        sets.push_back(std::move(set));
+    }
+    document.setDataSets(std::move(sets));
+    model::completeDataSets(document);
 }
 
 Result<QJsonArray> array(const QJsonObject& object, const char* key) {
@@ -3265,6 +3321,7 @@ Result<model::Document> readDocument(const QJsonObject& root, const std::filesys
         document.setNamedScreenParts(std::move(named));
     }
     readGroups(root, document);
+    readDataSets(root, document);
     return document;
 }
 
@@ -3294,6 +3351,9 @@ std::uint32_t neededVersion(const model::Document& document) {
             }
             if (entity.group) {
                 needed = std::max(needed, 62U);
+            }
+            if (entity.data) {
+                needed = std::max(needed, 63U);
             }
             if (entity.links && (entity.links->centred || entity.links->frame.isValid() || !entity.links->crossed.empty())) {
                 needed = std::max(needed, 60U);
@@ -3406,6 +3466,9 @@ std::uint32_t neededVersion(const model::Document& document) {
     }
     if (!document.layerStates().empty()) {
         needed = std::max(needed, 21U);
+    }
+    if (!document.dataSets().empty()) {
+        needed = std::max(needed, 63U);
     }
     const auto notPrinted = [](const auto& holder) { return !std::ranges::all_of(holder, &model::Layer::printed); };
     if (notPrinted(document.layers())
@@ -3567,6 +3630,24 @@ QJsonObject drawingObject(const model::Document& document, const std::filesystem
             });
         }
         root.insert("layer_states", states);
+    }
+    if (!document.dataSets().empty()) {
+        QJsonArray sets;
+        for (const auto& set : document.dataSets()) {
+            QJsonArray fields;
+            for (const auto& field : set.fields) {
+                const auto kind = model::kDataKindNames[static_cast<std::size_t>(field.kind)];
+                QJsonObject described{{"name", qstr(field.name)}, {"kind", QString::fromLatin1(kind.data(), static_cast<qsizetype>(kind.size()))}};
+                if (!field.options.empty()) {
+                    QJsonArray options;
+                    std::ranges::for_each(field.options, [&](const auto& option) { options.append(qstr(option)); });
+                    described.insert("options", options);
+                }
+                fields.append(described);
+            }
+            sets.append(QJsonObject{{"name", qstr(set.name)}, {"fields", fields}});
+        }
+        root.insert("data_sets", sets);
     }
     if (const auto& units = document.units(); units != model::DrawingUnits{}) {
         root.insert("units", QJsonObject{

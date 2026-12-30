@@ -62,6 +62,7 @@ private:
     std::vector<model::Entity> added_{};
     TablesBefore tables_{};
     std::vector<model::Layer> layersAfter_{};
+    std::vector<model::DataSet> dataSetsAfter_{};
     model::BlockBehavior tiesBefore_{};
     model::BlockBehavior tiesAfter_{};
 };

@@ -120,9 +120,10 @@ std::vector<model::Entity> addAll(
             own.hiddenIn = *spec.hiddenIn;
             document.updateEntity(own);
         }
-        if (spec.hyperlink) {
+        if (spec.hyperlink || spec.data) {
             auto own = *document.findEntity(id);
             own.hyperlink = spec.hyperlink;
+            own.data = spec.data;
             document.updateEntity(own);
         }
         if (spec.ordered) {

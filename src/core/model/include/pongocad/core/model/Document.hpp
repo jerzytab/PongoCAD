@@ -10,6 +10,7 @@
 #include <pongocad/core/model/Layout.hpp>
 #include <pongocad/core/model/Annotations.hpp>
 #include <pongocad/core/model/ImageSettings.hpp>
+#include <pongocad/core/model/ObjectData.hpp>
 #include <pongocad/core/model/PointStyle.hpp>
 #include <pongocad/core/model/ProjectSettings.hpp>
 #include <pongocad/core/model/Ucs.hpp>
@@ -109,6 +110,11 @@ public:
     /// Saved settings of the layers, under names that differ in more than case.
     [[nodiscard]] const std::vector<LayerState>& layerStates() const noexcept;
     void setLayerStates(std::vector<LayerState> states);
+
+    /// What can be told about the objects. The data of objects are looked up here by names.
+    [[nodiscard]] const std::vector<DataSet>& dataSets() const noexcept { return dataSets_; }
+    /// Leaves out sets and fields with a wrong name or one that is there already.
+    void setDataSets(std::vector<DataSet> sets);
 
     [[nodiscard]] ColorRgb activeColor() const noexcept;
     void setActiveColor(ColorRgb color) noexcept;
@@ -385,6 +391,7 @@ private:
     std::vector<Layer> layers_{};
     LayerId activeLayerId_{1};
     std::vector<LayerState> layerStates_{};
+    std::vector<DataSet> dataSets_{};
     ColorRgb activeColor_{ColorRgb::fromByLayer()};
     std::vector<Linetype> linetypes_{};
     LineSettings lineSettings_{};

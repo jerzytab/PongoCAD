@@ -1,5 +1,6 @@
 #include <pongocad/tools/EntityProperties.hpp>
 #include <pongocad/tools/Message.hpp>
+#include <pongocad/core/commands/DataCommands.hpp>
 #include <pongocad/core/commands/LineText.hpp>
 #include <pongocad/tools/QuickSelect.hpp>
 
@@ -773,6 +774,99 @@ std::vector<model::Entity> withEach(
     return after;
 }
 
+constexpr std::string_view kDataKey = "data:"; ///< followed by the names of the set and of the field
+constexpr char kBetweenNames = '\x1f'; // names cannot have it
+
+bool hasDataSet(const model::Entity& entity, std::string_view name) {
+    return entity.data && entity.data->sets.contains(name);
+}
+
+/// Of the sets that all the objects have.
+void appendDataRows(PropertySheet& sheet, const model::Document& document, const std::vector<const model::Entity*>& entities) {
+    for (const auto& set : document.dataSets()) {
+        if (!std::ranges::all_of(entities, [&](const auto* e) { return hasDataSet(*e, set.name); })) {
+            continue;
+        }
+        for (const auto& field : set.fields) {
+            PropertyRow row{std::string{kDataKey} + set.name + kBetweenNames + field.name, set.name, field.name, PropertyKind::Content, std::nullopt};
+            auto value = common<std::string>(
+                entities, [&](const model::Entity& e) { return std::string{e.data->value(set.name, field.name)}; }, std::equal_to<>{}
+            );
+            if (field.kind == model::DataKind::Flag) {
+                // One that is not filled in says no.
+                if (const auto on = common<bool>(
+                        entities, [&](const model::Entity& e) { return e.data->value(set.name, field.name) == model::kDataYes; }, std::equal_to<>{}
+                    )) {
+                    row.value = *on;
+                }
+                row.kind = PropertyKind::Flag;
+                sheet.rows.push_back(std::move(row));
+                continue;
+            }
+            if (field.kind == model::DataKind::Choice) {
+                row.kind = PropertyKind::Choice;
+                row.options = {std::string{}};
+                row.options.insert(row.options.end(), field.options.begin(), field.options.end());
+                if (value && !std::ranges::contains(row.options, *value)) { // came with another drawing
+                    row.options.push_back(*value);
+                }
+            } else if (field.kind == model::DataKind::Date) {
+                row.kind = PropertyKind::Date;
+            }
+            if (value) {
+                row.value = *std::move(value);
+            }
+            sheet.rows.push_back(std::move(row));
+        }
+    }
+}
+
+std::unique_ptr<core::commands::Command> makeDataChange(
+    const model::Document& document, std::span<const model::EntityId> selection, std::string_view key, const PropertyValue& value
+) {
+    const auto* text = std::get_if<std::string>(&value);
+    if (key == kAddDataSetKey || key == kRemoveDataSetKey) {
+        if (text == nullptr || model::findDataSet(document.dataSets(), *text) == nullptr) {
+            return nullptr;
+        }
+        return core::commands::changeObjectData(document, selection, [&](model::ObjectData& data) {
+            if (key == kAddDataSetKey) {
+                data.sets.try_emplace(*text);
+            } else {
+                data.sets.erase(*text);
+            }
+        });
+    }
+    key.remove_prefix(kDataKey.size());
+    const auto between = key.find(kBetweenNames);
+    if (between == std::string_view::npos) {
+        return nullptr;
+    }
+    const std::string setName{key.substr(0, between)};
+    const std::string fieldName{key.substr(between + 1)};
+    const auto* set = model::findDataSet(document.dataSets(), setName);
+    const auto* field = set != nullptr ? set->find(fieldName) : nullptr;
+    const auto* flag = std::get_if<bool>(&value);
+    if (field == nullptr || (text == nullptr && flag == nullptr)) {
+        return nullptr;
+    }
+    const auto kept = model::dataValueFrom(*field, text != nullptr ? std::string_view{*text} : *flag ? model::kDataYes : model::kDataNo);
+    if (!kept) {
+        return nullptr;
+    }
+    return core::commands::changeObjectData(document, selection, [&](model::ObjectData& data) {
+        const auto its = data.sets.find(setName);
+        if (its == data.sets.end()) {
+            return;
+        }
+        if (kept->empty()) {
+            its->second.erase(fieldName);
+        } else {
+            its->second.insert_or_assign(fieldName, *kept);
+        }
+    });
+}
+
 /// Rows of hatches that are all gradients.
 void appendGradientRows(PropertySheet& sheet, const std::vector<const model::Entity*>& entities) {
     const auto add = [&]<typename T>(std::string key, std::string label, PropertyKind kind, T (*get)(const geo::HatchGradient&)) {
@@ -1021,6 +1115,7 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
     }
 
     if (!sameType) {
+        appendDataRows(sheet, document, entities);
         return sheet;
     }
     const auto contentRow = [&](const char* group, const char* label) {
@@ -1254,7 +1349,35 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
         },
         entities.front()->geometry
     );
+    appendDataRows(sheet, document, entities);
     return sheet;
+}
+
+bool isDataRow(const PropertyRow& row) noexcept {
+    return row.key.starts_with(kDataKey);
+}
+
+std::vector<PropertyRow> dataSetRows(const model::Document& document, std::span<const model::EntityId> selection) {
+    const auto entities = entitiesOf(document, selection);
+    if (entities.empty()) {
+        return {};
+    }
+    PropertyRow add{std::string{kAddDataSetKey}, "Data", "Add set", PropertyKind::Pick, std::nullopt};
+    PropertyRow remove{std::string{kRemoveDataSetKey}, "Data", "Remove set", PropertyKind::Pick, std::nullopt};
+    for (const auto& set : document.dataSets()) {
+        const auto having = std::ranges::count_if(entities, [&](const auto* e) { return hasDataSet(*e, set.name); });
+        if (std::cmp_less(having, entities.size())) {
+            add.options.push_back(set.name);
+        }
+        if (having > 0) {
+            remove.options.push_back(set.name);
+        }
+    }
+    std::vector<PropertyRow> rows{std::move(add)};
+    if (!remove.options.empty()) {
+        rows.push_back(std::move(remove));
+    }
+    return rows;
 }
 
 PropertySheet mostUsed(PropertySheet sheet) {
@@ -1332,6 +1455,9 @@ std::unique_ptr<core::commands::Command> makePropertyChange(
     const auto entities = entitiesOf(document, selection);
     if (entities.empty()) {
         return nullptr;
+    }
+    if (key == kAddDataSetKey || key == kRemoveDataSetKey || key.starts_with(kDataKey)) {
+        return makeDataChange(document, selection, key, value);
     }
     std::optional<std::vector<model::Entity>> after;
 

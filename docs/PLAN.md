@@ -71,6 +71,8 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - Both in one panel, with what each version changed. Done.
   - Changes since the last commit and commits, in a panel too, with sending them to a server. Done.
 - Own data of objects, such as the number and the owner of a plot. GIS needs them, and tables can use them.
+  - Sets of fields, filling them in for many objects at once, saving in both formats. Done.
+  - Numbers and dates compared in filters, fields in texts, tables of the data.
 - PDF as an underlay.
 - The design of the modules of 0.4, so that what follows already fits it.
 - DWG files. To be decided: only opening, or saving too.
@@ -235,3 +237,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - versions saved with a description ([ADR 0141](adr/0141-history-of-a-drawing.md))
   - a panel for the history of a drawing ([ADR 0142](adr/0142-history-panel.md))
   - commits from the program ([ADR 0143](adr/0143-commit-panel.md))
+  - own data of objects ([ADR 0144](adr/0144-own-data-of-objects.md))

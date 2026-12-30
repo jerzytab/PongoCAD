@@ -23,6 +23,7 @@ private:
     model::MultilineStyles multilineStyles_{};
     model::TableStyles tableStyles_{};
     std::vector<model::BlockPtr> blocks_{};
+    std::vector<model::DataSet> dataSets_{};
 };
 
 } // namespace pongocad::core::commands

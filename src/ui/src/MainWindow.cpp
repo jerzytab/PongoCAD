@@ -1747,6 +1747,11 @@ void MainWindow::setupPropertiesPanel() {
 }
 
 void MainWindow::changeProperty(const std::string& key, const tools::PropertyValue& value) {
+    if (const auto* set = std::get_if<std::string>(&value); set != nullptr && set->empty() && key == tools::kAddDataSetKey) {
+        // Not from within the signal of the list, which goes away.
+        QMetaObject::invokeMethod(this, [this] { openDataSets(); refreshPropertiesPanel(); }, Qt::QueuedConnection);
+        return;
+    }
     auto command = tools::makePropertyChange(document_, canvasWidget_->selectedEntityIds(), key, value);
     if (!command) {
         // Invalid value (e.g. negative radius): show the real values again.
@@ -1808,7 +1813,9 @@ void MainWindow::refreshPropertiesPanel() {
             return;
         }
         const auto selection = canvasWidget_->selectedEntityIds();
-        propertiesPanel_->showSheet(document_, tools::describeSelection(document_, selection));
+        auto sheet = tools::describeSelection(document_, selection);
+        std::ranges::move(tools::dataSetRows(document_, selection), std::back_inserter(sheet.rows));
+        propertiesPanel_->showSheet(document_, sheet);
     }, Qt::QueuedConnection);
 }
 

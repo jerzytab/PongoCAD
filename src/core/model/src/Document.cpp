@@ -1243,6 +1243,23 @@ void Document::setLayerStates(std::vector<LayerState> states) {
     }
 }
 
+void Document::setDataSets(std::vector<DataSet> sets) {
+    ++revision_;
+    const auto keepValid = [](auto& named) {
+        std::vector<std::string> names;
+        std::erase_if(named, [&](const auto& one) {
+            const bool wrong = !isValidDataName(one.name) || std::ranges::contains(names, one.name);
+            names.push_back(one.name);
+            return wrong;
+        });
+    };
+    keepValid(sets);
+    for (auto& set : sets) {
+        keepValid(set.fields);
+    }
+    dataSets_ = std::move(sets);
+}
+
 void Document::setLayers(std::vector<Layer> newLayers, LayerId newActive) {
     ++revision_;
     if (newLayers.empty()) {

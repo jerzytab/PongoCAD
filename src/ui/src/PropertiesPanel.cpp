@@ -22,6 +22,7 @@
 #include <QScrollArea>
 #include <QVBoxLayout>
 
+#include <algorithm>
 #include <array>
 #include <variant>
 
@@ -112,14 +113,13 @@ void PropertiesPanel::showSheet(const core::model::Document& document, const too
     for (const auto& row : sheet.rows) {
         if (row.group != group) {
             group = row.group;
-            auto* header = new QLabel{tl(group), content};
+            auto* header = new QLabel{tools::isDataRow(row) ? QString::fromStdString(group) : tl(group), content};
             header->setStyleSheet(Theme::css(QStringLiteral("color: %1; font-weight: 600; padding-top: 8px;")
                                       .arg(CadPalette::kTextMuted.name())));
             form->addRow(header);
         }
-        // Tags of block attributes were named by the user.
-        const bool isTag = row.key.starts_with("attribute:");
-        auto* label = new QLabel{isTag ? QString::fromStdString(row.label) : tl(row.label), content};
+        const bool isNamedByUser = row.key.starts_with("attribute:") || tools::isDataRow(row);
+        auto* label = new QLabel{isNamedByUser ? QString::fromStdString(row.label) : tl(row.label), content};
         form->addRow(label, makePropertyEditor(document, row, content, [this](const std::string& key, const tools::PropertyValue& value) {
             if (onEdit_) {
                 onEdit_(key, value);
@@ -265,7 +265,7 @@ QWidget* makePropertyEditor(
                 combo->addItem(QString::fromStdString(option));
             }
             const auto current = row.value ? QString::fromStdString(std::get<std::string>(*row.value)) : varies();
-            if (!row.value || current.isEmpty()) {
+            if (!row.value || (current.isEmpty() && !std::ranges::contains(row.options, std::string{}))) {
                 combo->setPlaceholderText(row.value ? tl("Custom") : current);
                 combo->setCurrentIndex(-1);
             } else {
@@ -404,9 +404,29 @@ QWidget* makePropertyEditor(
             });
             return combo;
         }
+        case tools::PropertyKind::Pick: {
+            auto* combo = new QComboBox{parent};
+            combo->setObjectName(name);
+            for (const auto& option : row.options) {
+                combo->addItem(QString::fromStdString(option), QString::fromStdString(option));
+            }
+            if (row.key == tools::kAddDataSetKey) {
+                combo->addItem(tl("Edit sets..."), QString{});
+            }
+            combo->setPlaceholderText(tl("Choose..."));
+            combo->setCurrentIndex(-1);
+            QObject::connect(combo, &QComboBox::activated, combo, [combo, emitEdit](int index) {
+                emitEdit(combo->itemData(index).toString().toStdString());
+            });
+            return combo;
+        }
+        case tools::PropertyKind::Date:
         case tools::PropertyKind::Content: {
             auto* edit = new QLineEdit{parent};
             edit->setObjectName(name);
+            if (row.kind == tools::PropertyKind::Date) {
+                edit->setPlaceholderText(tl("year-month-day"));
+            }
             if (row.key == "content") {
                 edit->setToolTip(tl("New line: \\P"));
             }

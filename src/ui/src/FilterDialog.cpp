@@ -81,6 +81,9 @@ QString labelOf(const tools::PropertyRow& row) {
     if (row.key.starts_with("attribute:")) { // a tag, which the user has named
         return QString::fromStdString(row.label);
     }
+    if (tools::isDataRow(row)) {
+        return QStringLiteral("%1: %2").arg(QString::fromStdString(row.group), QString::fromStdString(row.label));
+    }
     const bool isClear = row.group == "General" || row.group == "Geometry" || row.group == row.label;
     return isClear ? tl(row.label) : QStringLiteral("%1: %2").arg(tl(row.group), tl(row.label));
 }

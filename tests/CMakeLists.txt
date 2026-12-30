@@ -54,6 +54,7 @@ add_executable(pongocad_tests
     tools/test_polyline_edit_tool.cpp
     tools/test_slope_tool.cpp
     core/commands/test_paste.cpp
+    core/commands/test_object_data.cpp
     core/commands/test_block_commands.cpp
     core/commands/test_block_attributes.cpp
     core/commands/test_audit.cpp
@@ -173,6 +174,7 @@ if(TARGET PongoCAD::ui)
         ui/test_dimension_menu.cpp
         ui/test_modify_menu.cpp
         ui/test_groups_ui.cpp
+        ui/test_object_data_ui.cpp
         ui/test_sight_ui.cpp
         ui/test_command_names.cpp
         ui/test_filter_dialog.cpp
@@ -336,6 +338,7 @@ if(TARGET PongoCAD::io_native)
         io/test_frames_and_leaders.cpp
         io/test_multilines.cpp
         io/test_groups.cpp
+        io/test_object_data.cpp
         io/test_solids.cpp
         io/test_followers.cpp
         io/native/test_native_serializer.cpp

@@ -212,6 +212,7 @@ constexpr std::array kStandardCommands = std::to_array<CommandInfo>({
     {"COLOR", "COL", "KOLOR", "KOL"},
     {"PTYPE", "", "STYLPUNKTU", "", {"_DDPTYPE", "_PDMODE", "_PDSIZE"}},
     {"SCALELISTEDIT", "", "LISTASKAL", ""},
+    {"DATASETS", "", "ZESTAWYDANYCH", ""},
     {"RENAME", "REN", "ZMIEŃNAZWĘ", "ZNA"},
     {"LAYER", "LA", "WARSTWA", "WA"},
     {"LAYMCUR", "", "WARSTWABIEŻ", ""},

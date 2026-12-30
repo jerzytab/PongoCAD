@@ -20,13 +20,15 @@ model::EntityId addMatched(TableMatcher& tables, model::Document& to, model::Ent
     auto links = std::move(entity.links);
     const bool ordered = entity.ordered;
     const auto hyperlink = entity.hyperlink;
+    const auto data = entity.data;
     const auto id = to.addEntity(
         std::move(entity.geometry), entity.layerId, entity.color, entity.linetype, entity.lineweight, entity.linetypeScale
     );
     to.setLinks(id, std::move(links)); // until relinkCopies()
-    if (hyperlink) {
+    if (hyperlink || data) {
         auto own = *to.findEntity(id);
         own.hyperlink = hyperlink;
+        own.data = data;
         to.updateEntity(own);
     }
     if (ordered) {
@@ -81,6 +83,7 @@ model::Document copyOfObjects(const model::Document& source, std::span<const mod
     result.setDimensionStyles(source.dimensionStyles());
     result.setLeaderStyles(source.leaderStyles());
     result.setTableStyles(source.tableStyles());
+    result.setDataSets(source.dataSets());
     std::vector<model::EntityId> copies;
     model::CopyMap copyOf;
     TableMatcher tables{source, result};
@@ -199,6 +202,7 @@ void PasteCommand::execute(model::Document& document) {
             document.setLayouts(layoutsAfter_);
         }
         document.setLayers(layersAfter_, document.activeLayerId());
+        document.setDataSets(dataSetsAfter_);
         document.restoreEntities(added_);
         document.setTies(tiesAfter_);
         return;
@@ -243,6 +247,7 @@ void PasteCommand::execute(model::Document& document) {
         entity = *document.findEntity(entity.id);
     }
     layersAfter_ = document.layers();
+    dataSetsAfter_ = document.dataSets();
     tiesAfter_ = tiesBefore_;
     model::tieCopies(tiesAfter_, objects_->ties(), model::lookupIn(*objects_), {&copyOf, 1}, model::lookupIn(document), false);
     document.setTies(tiesAfter_);

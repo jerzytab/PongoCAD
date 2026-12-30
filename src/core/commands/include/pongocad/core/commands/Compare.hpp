@@ -26,6 +26,7 @@ struct Change {
     bool shape{false};
     bool layer{false};
     bool look{false};
+    bool data{false}; ///< what is told about it
     bool locked{false}; ///< its layer is, so it is left alone
 };
 
