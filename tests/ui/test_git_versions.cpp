@@ -6,13 +6,11 @@
 #include <pongocad/ui/CompareDialog.hpp>
 #include <pongocad/ui/GitVersions.hpp>
 #include <pongocad/ui/MainWindow.hpp>
-#include <pongocad/ui/VersionsDialog.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <QDir>
 #include <QFile>
-#include <QLabel>
 #include <QProcess>
 #include <QPushButton>
 #include <QStandardPaths>
@@ -21,7 +19,6 @@
 
 #include <algorithm>
 #include <variant>
-#include <vector>
 
 using namespace pongocad;
 namespace geo = core::geometry;
@@ -80,13 +77,15 @@ TEST_CASE("Versions of a drawing are read from git", "[ui][compare][git]") {
     repository.save(lines(1), QStringLiteral("other.pongo"));
     repository.commit(QStringLiteral("Something else"));
     repository.save(lines(3), now);
-    repository.commit(QStringLiteral("Okna"));
+    repository.commit(QStringLiteral("Okna\n\nTrzy, od strony ogrodu.\nI drzwi."));
 
     REQUIRE(ui::canHaveVersions(repository.path(now)));
     const auto versions = ui::drawingVersions(repository.path(now));
     REQUIRE(versions);
     REQUIRE(versions->size() == 3);
     CHECK((*versions)[0].description == QStringLiteral("Okna"));
+    CHECK((*versions)[0].more == QStringLiteral("Trzy, od strony ogrodu.\nI drzwi."));
+    CHECK((*versions)[2].more.isEmpty());
     CHECK((*versions)[0].author == QStringLiteral("Łucja"));
     CHECK((*versions)[0].file == now);
     CHECK((*versions)[0].date.isValid());
@@ -170,30 +169,6 @@ TEST_CASE("What an old version points at is looked for beside the drawing", "[ui
     const auto read = std::ranges::find_if(entities, [](const auto& entity) { return std::holds_alternative<model::RasterImage>(entity.geometry); });
     REQUIRE(read != entities.end());
     CHECK(QDir::cleanPath(QString::fromStdString(std::get<model::RasterImage>(read->geometry).file)) == QDir::cleanPath(repository.path(QStringLiteral("map.png"))));
-}
-
-TEST_CASE("The window gives a version or asks for a file", "[ui][compare][git]") {
-    const auto now = QDateTime::currentDateTime();
-    ui::VersionsDialog::Versions two{{"a", now, "Ala", "Okna", "plan.pongo"}, {"b", now, "Jan", "Drzwi", "plan.pongo"}, {"", now, "", "Dach", "", "mark"}};
-    ui::VersionsDialog dialog{two, {}, [](const ui::DrawingVersion& version) { return version.saved == QStringLiteral("mark"); }};
-    auto* list = dialog.findChild<QTreeWidget*>();
-    REQUIRE(list->topLevelItemCount() == 3);
-    auto* remove = dialog.findChild<QPushButton*>(QStringLiteral("versionsRemove"));
-    CHECK_FALSE(remove->isEnabled()); // git is only read
-    list->setCurrentItem(list->topLevelItem(2));
-    CHECK(remove->isEnabled());
-    remove->click();
-    CHECK(list->topLevelItemCount() == 2);
-    CHECK_FALSE(remove->isEnabled());
-    list->setCurrentItem(list->topLevelItem(1));
-    CHECK(dialog.chosen()->commit == QStringLiteral("b"));
-    dialog.findChild<QPushButton*>(QStringLiteral("versionsFile"))->click();
-    CHECK(dialog.result() == QDialog::Accepted);
-    CHECK_FALSE(dialog.chosen());
-
-    const ui::VersionsDialog failed{{}, QStringLiteral("trouble"), {}};
-    CHECK(failed.findChild<QLabel*>(QStringLiteral("versionsAbout"))->text() == QStringLiteral("trouble"));
-    CHECK_FALSE(failed.findChild<QPushButton*>(QStringLiteral("versionsCompare"))->isEnabled());
 }
 
 TEST_CASE("COMPARE shows what has changed since a commit", "[ui][compare][git]") {

@@ -253,6 +253,7 @@ MainWindow::MainWindow(QWidget* parent)
     setupCalculator();
     setupHelp();
     setupChat();
+    setupHistory();
     arrangePanels();
     setupMenuBar();
     setupStatusBar();
@@ -1602,6 +1603,7 @@ void MainWindow::registerCommandHandlers() {
     on("PROPERTIES", [this] { togglePropertiesPanel(); });
     on("LIBRARY", [this] { toggleLibrary(); });
     on("QUICKCALC", [this] { toggleCalculator(); });
+    on("HISTORY", [this] { toggleHistory(); });
     on("AICHAT", [this] { toggleChat(); });
     on("PACKAGE", [this] { makePackage(); });
     on("MARKETPLACE", [this] { openMarketplace(); });

@@ -75,6 +75,7 @@ class DrawingPane;
 class ModelPanes;
 struct DraftState;
 struct ChatServices;
+class HistoryPanel;
 class LibraryPanel;
 class PropertiesPanel;
 class QuickPropertiesPanel;
@@ -105,6 +106,10 @@ public:
     bool saveVersion(const QString& description);
     /// The same with a version of this drawing, from git or its history.
     bool compareWithVersion(const DrawingVersion& version);
+    /// Opens the newer one as a copy, to show the differences on it.
+    bool compareVersions(const DrawingVersion& older, const DrawingVersion& newer);
+    /// In a new tab, without a file.
+    bool openVersion(const DrawingVersion& version);
     /// Adds layouts of another drawing, with everything on them; asks which when there are several.
     bool addLayoutsOf(const QString& path);
     /// Asks first when it is not a page or a drawing of this computer.
@@ -417,9 +422,12 @@ private:
     void auditDrawing();
     [[nodiscard]] AuditDialog::Drawing auditedDrawing();
     void askForVersion();
-    [[nodiscard]] bool removeVersion(const DrawingVersion& version);
+    void removeVersion(const DrawingVersion& version);
+    [[nodiscard]] std::expected<LoadedDrawing, QString> loadedVersion(const DrawingVersion& version) const;
+    void addVersion(LoadedDrawing loaded, const DrawingVersion& version);
     void askForComparison();
-    void askForComparedFile();
+    void setupHistory();
+    void toggleHistory();
     /// Of drawings: `name` is what the user knows the other one by.
     bool showComparison(std::expected<LoadedDrawing, QString> loaded, const QString& name, bool newer);
     [[nodiscard]] CompareDialog& compareDialog();
@@ -494,6 +502,8 @@ private:
     void arrangePanels();
     /// As the tab in front, with the usual width when it is the first one there.
     void showPanel(QDockWidget& panel);
+    /// A panel above the command line comes and goes at the cost of the drawing.
+    void keepCommandHeight(int height);
     [[nodiscard]] bool isBehindTab(QDockWidget* panel) const;
     /// QUICKCALC or AICHAT typed or pressed while another command runs must not end it.
     bool runBesideTool(const QString& name);
@@ -799,6 +809,8 @@ private:
     std::unique_ptr<io::package::PackageLibrary> library_{};
     LibraryPanel* libraryPanel_{nullptr};
     CalculatorPanel* calculatorPanel_{nullptr};
+    HistoryPanel* historyPanel_{nullptr};
+    int historyHeight_{260}; ///< below the drawing; Qt forgets it when the panel is closed
     QDockWidget* helpPanel_{nullptr};
     HelpView* helpView_{nullptr};
     Qt::DockWidgetAreas sizedPanelAreas_{};

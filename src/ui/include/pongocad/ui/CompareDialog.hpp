@@ -59,10 +59,6 @@ protected:
 private:
     void refresh();
     void fill();
-    void addKind(core::commands::Difference kind);
-    [[nodiscard]] QString titleOf(core::commands::Difference kind) const;
-    [[nodiscard]] QString nameOf(const Change& change) const;
-    [[nodiscard]] QString whatOf(const Change& change) const;
     [[nodiscard]] QString summary() const;
     [[nodiscard]] bool isNewer() const;
     void showLook();

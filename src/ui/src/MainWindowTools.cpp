@@ -57,6 +57,7 @@ QMenu* MainWindow::addToolsMenu(QMenuBar* bar) {
     addMenuItem(palettes, tl("&Properties"), QStringLiteral("PROPERTIES"), CadIconId::PropertiesPalette);
     addMenuItem(palettes, tl("&Library"), QStringLiteral("LIBRARY"), CadIconId::Library);
     addMenuItem(palettes, tl("Quick&Calc"), QStringLiteral("QUICKCALC"), CadIconId::Calculator);
+    addMenuItem(palettes, tl("&History"), QStringLiteral("HISTORY"), CadIconId::History);
     addMenuItem(palettes, tl("&AI Chat"), QStringLiteral("AICHAT"), CadIconId::Chat);
     addMenuItem(palettes, tl("L&ayers"), QStringLiteral("LAYER"), CadIconId::LayerManager);
     addMenuItem(palettes, tl("&Command Line"), QStringLiteral("COMMANDLINE"), CadIconId::CommandLineIcon);

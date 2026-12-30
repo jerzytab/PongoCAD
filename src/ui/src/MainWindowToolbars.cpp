@@ -197,6 +197,13 @@ void MainWindow::setupTopToolbarsRow1() {
         tl("Opens or closes the calculator panel."),
         QStringLiteral("QUICKCALC")
     );
+    registerToolAction(
+        standardToolbar_, static_cast<int>(CadIconId::History),
+        tl("History"),
+        tl("Versions of the drawing, saved here or in git"),
+        tl("Opens or closes the history panel."),
+        QStringLiteral("HISTORY")
+    );
     standardToolbar_->addSeparator();
     registerToolAction(
         standardToolbar_, static_cast<int>(CadIconId::HelpQuestion),

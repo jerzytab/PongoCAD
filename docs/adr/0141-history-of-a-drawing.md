@@ -18,7 +18,7 @@ and later do not know what is in which.
 - The file is CBOR: a list of dates, descriptions and whole `.pongo` files. A version of a DXF drawing thus keeps more than
   the DXF does. The file is replaced only when the new one has been written whole, and one that cannot be read is never
   written over.
-- `COMPARE` lists these versions together with those from git. They can be deleted there, after a question.
+- They are listed together with those from git ([ADR 0142](0142-history-panel.md)). They can be deleted there, after a question.
 
 ## Consequences
 

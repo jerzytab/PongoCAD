@@ -24,6 +24,8 @@ enum class CadIconId {
     FileAudit,
     FileCompare,
     FileVersion,
+    VersionCommit,
+    History,
     PlotPrint,
     PrintPreview,
     Publish,

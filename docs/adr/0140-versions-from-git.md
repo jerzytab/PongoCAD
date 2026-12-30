@@ -11,8 +11,8 @@ Some keep their drawings in a git repository. The older versions are there, but 
 
 ## Decision
 
-- When the open drawing lies in a repository, `COMPARE` first lists the commits that changed it: date, author and
-  description. Files can still be chosen. Without git, or for a drawing git does not follow, it asks for a file at once.
+- When the open drawing lies in a repository, the commits that changed it are listed: date, author and description
+  (since [ADR 0142](0142-history-panel.md) in the history panel). Any of them can be compared with the drawing.
 - The program calls the installed `git` instead of bringing a library: it knows every kind of repository, and those who
   have repositories have it. Packages do not require it.
 - The repository is only read, with `git log` and `git cat-file`. It may come from anybody, so pagers, signature

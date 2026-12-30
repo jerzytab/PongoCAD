@@ -5,6 +5,7 @@
 #include <pongocad/ui/CanvasWidget.hpp>
 #include <pongocad/ui/CommandLineDock.hpp>
 #include <pongocad/ui/CalculatorPanel.hpp>
+#include <pongocad/ui/HistoryPanel.hpp>
 #include <pongocad/ui/ChatPanel.hpp>
 #include <pongocad/ui/LibraryPanel.hpp>
 #include <pongocad/ui/PropertiesPanel.hpp>
@@ -177,7 +178,7 @@ void MainWindow::toggleCleanScreen() {
 }
 
 void MainWindow::togglePalettes() {
-    QList<QWidget*> shown{propertiesPanel_, libraryPanel_, calculatorPanel_, chatPanel_};
+    QList<QWidget*> shown{propertiesPanel_, libraryPanel_, calculatorPanel_, chatPanel_, historyPanel_};
     shown.removeIf([](const QWidget* widget) { return widget->isHidden(); });
     if (shown.isEmpty()) {
         for (auto* widget : std::exchange(hiddenPalettes_, {})) {

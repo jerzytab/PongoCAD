@@ -5,6 +5,7 @@
 #include <pongocad/ui/CalculatorPanel.hpp>
 #include <pongocad/ui/ChatPanel.hpp>
 #include <pongocad/ui/CommandLineDock.hpp>
+#include <pongocad/ui/HistoryPanel.hpp>
 #include <pongocad/ui/LibraryPanel.hpp>
 #include <pongocad/ui/MainWindow.hpp>
 #include <pongocad/ui/PropertiesPanel.hpp>
@@ -22,7 +23,7 @@ namespace {
 constexpr int kPanelWidth = 360; ///< the names of all tabs fit; one for all, so that changing the tab does not move the drawing
 
 /// To be raised when toolbars or panels are added: an older arrangement would put them anywhere.
-constexpr int kArrangementVersion = 1;
+constexpr int kArrangementVersion = 2;
 
 const QString kGeometryKey = QStringLiteral("window/geometry");
 const QString kArrangementKey = QStringLiteral("window/arrangement");
@@ -41,6 +42,17 @@ void MainWindow::arrangePanels() {
 
 void MainWindow::showPanel(QDockWidget& panel) {
     const auto area = dockWidgetArea(&panel);
+    if (area == Qt::BottomDockWidgetArea && !panel.isFloating()) {
+        const bool hidden = panel.isHidden();
+        const int commandHeight = commandDock_->height();
+        panel.show();
+        panel.raise();
+        if (hidden) {
+            resizeDocks({&panel}, {historyHeight_}, Qt::Vertical);
+            keepCommandHeight(commandHeight);
+        }
+        return;
+    }
     if (!panel.isFloating() && !sizedPanelAreas_.testFlag(area)) {
         sizedPanelAreas_.setFlag(area); // later the width is the user's
         panel.show();
@@ -48,6 +60,12 @@ void MainWindow::showPanel(QDockWidget& panel) {
     }
     panel.show();
     panel.raise();
+}
+
+void MainWindow::keepCommandHeight(int height) {
+    if (!commandDock_->isHidden() && !commandDock_->isFloating() && dockWidgetArea(commandDock_) == Qt::BottomDockWidgetArea) {
+        resizeDocks({commandDock_}, {height}, Qt::Vertical);
+    }
 }
 
 void MainWindow::showParts() {
@@ -69,7 +87,7 @@ void MainWindow::showParts() {
     for (auto* bar : findChildren<QToolBar*>(Qt::FindDirectChildrenOnly)) {
         bar->hide();
     }
-    for (QDockWidget* panel : std::initializer_list<QDockWidget*>{propertiesPanel_, libraryPanel_, calculatorPanel_, chatPanel_}) {
+    for (QDockWidget* panel : std::initializer_list<QDockWidget*>{propertiesPanel_, libraryPanel_, calculatorPanel_, chatPanel_, historyPanel_}) {
         panel->hide();
     }
     if (wanted == Parts::NoDrawing) {

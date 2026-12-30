@@ -68,16 +68,16 @@ bool isCommit(const QString& text) {
 /// `last` is the name in the commit after this one.
 std::optional<DrawingVersion> readVersion(const QString& record, const QString& last) {
     const auto fields = record.split(kField);
-    constexpr qsizetype kFields = 5;
+    constexpr qsizetype kFields = 6;
     if (fields.size() != kFields || !isCommit(fields[0])) {
         return std::nullopt;
     }
-    QString file = fields[4];
+    QString file = fields[5];
     file.remove(QChar{0}); // ends the description and the name
     if (file.startsWith(QLatin1Char{'\n'})) {
         file.remove(0, 1);
     }
-    return DrawingVersion{fields[0], QDateTime::fromSecsSinceEpoch(fields[1].toLongLong()), fields[2], fields[3], file.isEmpty() ? last : file};
+    return DrawingVersion{fields[0], QDateTime::fromSecsSinceEpoch(fields[1].toLongLong()), fields[2], fields[3], file.isEmpty() ? last : file, {}, fields[4].trimmed()};
 }
 
 } // namespace
@@ -99,7 +99,7 @@ std::expected<std::vector<DrawingVersion>, QString> drawingVersions(const QStrin
         {QStringLiteral("log"), QStringLiteral("--follow"), QStringLiteral("--diff-filter=d"), QStringLiteral("--name-only"), QStringLiteral("--no-relative"),
          QStringLiteral("-z"), QStringLiteral("--no-color"), QStringLiteral("--no-ext-diff"), QStringLiteral("--no-textconv"),
          QStringLiteral("--no-show-signature"), QStringLiteral("--encoding=UTF-8"), QStringLiteral("--max-count=%1").arg(kMostVersions),
-         QStringLiteral("--format=%x1e%H%x1f%ct%x1f%an%x1f%s%x1f"), QStringLiteral("--"), file.fileName()}
+         QStringLiteral("--format=%x1e%H%x1f%ct%x1f%an%x1f%s%x1f%b%x1f"), QStringLiteral("--"), file.fileName()}
     );
     if (!listed) {
         return std::unexpected{listed.error()};

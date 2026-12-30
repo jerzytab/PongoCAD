@@ -1,14 +1,12 @@
 #include <pongocad/ui/CompareDialog.hpp>
 
-#include <pongocad/ui/CadIcons.hpp>
-
+#include "DifferenceList.hpp"
 #include "Translated.hpp"
 
 #include <QComboBox>
 #include <QFormLayout>
 #include <QGuiApplication>
 #include <QHBoxLayout>
-#include <QHeaderView>
 #include <QHideEvent>
 #include <QLabel>
 #include <QPushButton>
@@ -30,61 +28,6 @@ namespace {
 
 using core::commands::Difference;
 namespace geo = core::geometry;
-namespace model = core::model;
-
-constexpr int kMostRows = 500; ///< of one kind
-constexpr int kChange = Qt::UserRole;
-constexpr int kKind = Qt::UserRole + 1;
-
-QString firstLetters(const std::string& text) {
-    constexpr qsizetype kMost = 24;
-    const QString line = QString::fromStdString(text).simplified();
-    return line.size() > kMost ? line.left(kMost) + QStringLiteral("\u2026") : line;
-}
-
-QString kindName(const model::EntityGeometry& geometry) {
-    struct {
-        QString operator()(const geo::LineSegment&) const { return tl("Line"); }
-        QString operator()(const geo::Circle&) const { return tl("Circle"); }
-        QString operator()(const geo::Arc&) const { return tl("Arc"); }
-        QString operator()(const geo::Polyline&) const { return tl("Polyline"); }
-        QString operator()(const geo::Point&) const { return tl("Point"); }
-        QString operator()(const geo::Ellipse&) const { return tl("Ellipse"); }
-        QString operator()(const geo::Text& text) const { return QStringLiteral("%1: %2").arg(tl("Text"), firstLetters(text.content)); }
-        QString operator()(const geo::Dimension&) const { return tl("Dimension"); }
-        QString operator()(const geo::Leader&) const { return tl("Leader"); }
-        QString operator()(const geo::Table&) const { return tl("Table"); }
-        QString operator()(const geo::Hatch&) const { return tl("Hatch"); }
-        QString operator()(const geo::Spline&) const { return tl("Spline"); }
-        QString operator()(const geo::Region&) const { return QStringLiteral("Region"); }
-        QString operator()(const geo::ConstructionLine& line) const { return line.ray ? tl("Ray") : tl("Construction line"); }
-        QString operator()(const model::Insert& insert) const {
-            return QStringLiteral("%1: %2").arg(tl("Block"), QString::fromStdString(insert.blockName()));
-        }
-        QString operator()(const model::SheetView&) const { return tl("Viewport"); }
-        QString operator()(const model::RasterImage&) const { return tl("Image"); }
-        QString operator()(const model::Multiline&) const { return tl("Multiline"); }
-    } const names;
-    return std::visit(names, geometry);
-}
-
-QString layerName(const model::Document& document, model::LayerId id) {
-    const auto* layer = document.findLayer(id);
-    return layer != nullptr ? QString::fromStdString(layer->name) : QString{};
-}
-
-QString listed(const std::vector<std::string>& names) {
-    constexpr std::size_t kMost = 5;
-    QStringList out;
-    for (const auto& name : names) {
-        if (out.size() == kMost) {
-            out << QStringLiteral("\u2026");
-            break;
-        }
-        out << QString::fromStdString(name);
-    }
-    return out.join(QStringLiteral(", "));
-}
 
 } // namespace
 
@@ -114,14 +57,8 @@ CompareDialog::CompareDialog(Drawing drawing, QWidget* parent) : QDialog{parent,
 
     list_ = new QTreeWidget{this};
     list_->setObjectName(QStringLiteral("differences"));
-    list_->setHeaderLabels({tl("Object"), tl("Difference"), tl("Layer"), tl("Space")});
-    list_->setUniformRowHeights(true);
+    setUpDifferences(*list_);
     list_->setSelectionMode(QAbstractItemView::ExtendedSelection);
-    list_->header()->setStretchLastSection(false);
-    list_->header()->setSectionResizeMode(0, QHeaderView::Stretch);
-    for (const int column : {1, 2, 3}) {
-        list_->header()->setSectionResizeMode(column, QHeaderView::ResizeToContents);
-    }
     layout->addWidget(list_, 1);
 
     summary_ = new QLabel{this};
@@ -158,7 +95,7 @@ CompareDialog::CompareDialog(Drawing drawing, QWidget* parent) : QDialog{parent,
     connect(close, &QPushButton::clicked, this, &QDialog::close);
     connect(list_, &QTreeWidget::itemSelectionChanged, this, &CompareDialog::updateButtons);
     connect(list_, &QTreeWidget::currentItemChanged, this, [this](const QTreeWidgetItem* row) {
-        const auto at = row != nullptr && !filling_ ? row->data(0, kChange) : QVariant{};
+        const auto at = row != nullptr && !filling_ ? row->data(0, kChangeRole) : QVariant{};
         if (at.isValid()) {
             drawing_.show(comparison_.changes[static_cast<std::size_t>(at.toInt())]);
         }
@@ -211,19 +148,15 @@ void CompareDialog::refresh() {
 
 bool CompareDialog::isNewer() const { return age_->currentIndex() == 0; }
 
-QString CompareDialog::titleOf(Difference kind) const {
-    if (kind == Difference::Changed) {
-        return tl("Changed");
-    }
-    return (kind == Difference::Added) == isNewer() ? tl("Added") : tl("Removed");
-}
-
 void CompareDialog::fill() {
     filling_ = true;
-    list_->clear();
-    for (const auto kind : {Difference::Added, Difference::Changed, Difference::Removed}) {
-        addKind(kind);
-    }
+    fillDifferences(*list_, {
+        .here = drawing_.document(),
+        .comparison = comparison_,
+        .otherIsNewer = isNewer(),
+        .length = drawing_.length,
+        .nameOfSpace = drawing_.nameOfSpace,
+    });
     filling_ = false;
     summary_->setText(summary());
     take_->setText(isNewer() ? tl("Take Over Selected") : tl("Restore Selected"));
@@ -238,83 +171,8 @@ QString CompareDialog::summary() const {
     QStringList lines;
     lines << (comparison_.changes.empty() ? tl("The objects of both drawings are the same.")
                                           : tl("Differences: %1. Click one to see it in the drawing.").arg(comparison_.changes.size()));
-    const auto add = [&](const QString& text, const std::vector<std::string>& names) {
-        if (!names.empty()) {
-            lines << text.arg(listed(names));
-        }
-    };
-    add(tl("Layers with other properties: %1"), comparison_.layers);
-    add(tl("Blocks with other contents: %1"), comparison_.blocks);
-    add(tl("Layouts only in one of the drawings: %1"), comparison_.sheets);
+    lines << otherDifferences(comparison_);
     return lines.join(QLatin1Char{'\n'});
-}
-
-void CompareDialog::addKind(Difference kind) {
-    const auto ofKind = std::ranges::equal_range(comparison_.changes, kind, {}, &Change::kind);
-    if (ofKind.empty()) {
-        return;
-    }
-    const auto colors = ComparedLook::colors(isNewer());
-    const auto swatch = CadIcons::colorSwatchIcon(kind == Difference::Changed ? colors.changed : kind == Difference::Added ? colors.there : colors.here);
-    auto* heading = new QTreeWidgetItem{list_, {QStringLiteral("%1 (%2)").arg(titleOf(kind)).arg(ofKind.size())}};
-    heading->setData(0, kKind, static_cast<int>(kind));
-    heading->setIcon(0, swatch);
-    heading->setFirstColumnSpanned(true);
-    const auto& document = drawing_.document();
-    QList<QTreeWidgetItem*> rows;
-    for (const auto& change : ofKind) {
-        if (rows.size() == kMostRows) {
-            break;
-        }
-        const auto* entity = change.here.value != 0 ? document.findEntity(change.here) : comparison_.other->findEntity(change.there);
-        const QString layer = entity == nullptr ? QString{} : layerName(change.here.value != 0 ? document : *comparison_.other, entity->layerId);
-        auto* row = new QTreeWidgetItem{{nameOf(change), whatOf(change), layer, drawing_.nameOfSpace(change.space)}};
-        row->setData(0, kChange, static_cast<int>(&change - comparison_.changes.data()));
-        if (change.locked) {
-            row->setToolTip(0, tl("On a locked layer, so it is left alone."));
-            row->setForeground(0, palette().brush(QPalette::Disabled, QPalette::Text));
-        }
-        rows << row;
-    }
-    heading->addChildren(rows);
-    constexpr qsizetype kFew = 20;
-    heading->setExpanded(rows.size() <= kFew);
-}
-
-QString CompareDialog::nameOf(const Change& change) const {
-    const bool fromThere = change.kind == Difference::Added || (change.kind == Difference::Changed && isNewer()); // as it is in the newer one
-    const auto* entity = fromThere ? comparison_.other->findEntity(change.there) : drawing_.document().findEntity(change.here);
-    return entity != nullptr ? kindName(entity->geometry) : QString{};
-}
-
-QString CompareDialog::whatOf(const Change& change) const {
-    if (change.kind != Difference::Changed) {
-        return {};
-    }
-    const auto* before = drawing_.document().findEntity(change.here);
-    const auto* after = comparison_.other->findEntity(change.there);
-    if (before == nullptr || after == nullptr) {
-        return {};
-    }
-    if (!isNewer()) {
-        std::swap(before, after);
-    }
-    QStringList parts;
-    if (change.moved) {
-        parts << tl("Moved by %1").arg(drawing_.length(*change.moved));
-    } else if (change.shape) {
-        const auto* text = std::get_if<geo::Text>(&after->geometry);
-        const auto* old = std::get_if<geo::Text>(&before->geometry);
-        const bool words = text != nullptr && old != nullptr && text->content != old->content;
-        parts << (words ? tl("Was: %1").arg(firstLetters(old->content)) : tl("Shape"));
-    }
-    if (change.layer) { // the other drawing has the layers of this one too
-        parts << QStringLiteral("%1 \u2192 %2").arg(layerName(*comparison_.other, before->layerId), layerName(*comparison_.other, after->layerId));
-    }
-    if (change.look) {
-        parts << tl("Appearance");
-    }
-    return parts.join(QStringLiteral(", "));
 }
 
 void CompareDialog::showLook() {
@@ -343,11 +201,11 @@ void CompareDialog::showLook() {
 void CompareDialog::takeSelected() {
     std::set<std::size_t> chosen;
     for (const auto* row : list_->selectedItems()) {
-        if (const auto at = row->data(0, kChange); at.isValid()) {
+        if (const auto at = row->data(0, kChangeRole); at.isValid()) {
             chosen.insert(static_cast<std::size_t>(at.toInt()));
             continue;
         }
-        const auto kind = static_cast<Difference>(row->data(0, kKind).toInt());
+        const auto kind = static_cast<Difference>(row->data(0, kDifferenceRole).toInt());
         for (std::size_t i = 0; i < comparison_.changes.size(); ++i) {
             if (comparison_.changes[i].kind == kind) {
                 chosen.insert(i);

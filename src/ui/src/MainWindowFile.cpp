@@ -1,6 +1,7 @@
 // MainWindow: new / open / save, unsaved-changes prompt, recent files and
 // autosave. Reading and writing files is in DocumentFile.cpp.
 
+#include <pongocad/ui/HistoryPanel.hpp>
 #include <pongocad/ui/MainWindow.hpp>
 
 #include <pongocad/core/commands/Paste.hpp>
@@ -119,6 +120,9 @@ QString MainWindow::documentDisplayName() const {
 }
 
 void MainWindow::updateDocumentTitle() {
+    if (historyPanel_ != nullptr) {
+        historyPanel_->setDrawing(activeDocTabIndex_ >= 0 && filePath_ ? toQString(*filePath_) : QString{});
+    }
     if (activeDocTabIndex_ < 0) {
         setWindowTitle(QStringLiteral("PongoCAD"));
         setWindowModified(false);
@@ -310,6 +314,7 @@ bool MainWindow::saveDrawingTo(const std::filesystem::path& path) {
     rememberRecentFile(pathText);
     discardAutosave();
     updateDocumentTitle();
+    historyPanel_->refresh();
     appendHistory(tl("Saved: %1").arg(QDir::toNativeSeparators(pathText)));
     if (formatForPath(path) == FileFormat::Dxf) {
         tellWhatDxfLoses();

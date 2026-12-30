@@ -2,6 +2,7 @@
 
 #include <pongocad/ui/Theme.hpp>
 
+#include <pongocad/ui/HistoryPanel.hpp>
 #include <pongocad/ui/MainWindow.hpp>
 
 #include <pongocad/io/patterns/PatternFile.hpp>
@@ -283,6 +284,7 @@ std::string MainWindow::loadHatchPatterns(QWidget* parent) {
     if (loaded.empty()) {
         return {};
     }
+    historyPanel_->waitUntilRead(); // it uses the patterns
     if (!keepOwnPatterns(std::move(own))) {
         QMessageBox::warning(parent, title, tl("The list of patterns cannot be saved in “%1”.").arg(QDir::toNativeSeparators(ownPatternsFile())));
     }
@@ -297,6 +299,7 @@ std::string MainWindow::loadHatchPatterns(QWidget* parent) {
 void MainWindow::removeHatchPattern(const QString& name, QWidget* parent) {
     auto own = core::geometry::ownHatchPatterns();
     std::erase_if(own, [&](const auto& pattern) { return isSame(pattern.name, name.toStdString()); });
+    historyPanel_->waitUntilRead(); // it uses the patterns
     if (!keepOwnPatterns(std::move(own))) {
         QMessageBox::warning(
             parent, tl("Remove Pattern"), tl("The list of patterns cannot be saved in “%1”.").arg(QDir::toNativeSeparators(ownPatternsFile()))
