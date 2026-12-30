@@ -6,7 +6,9 @@
 #include <pongocad/io/native/NativeSerializer.hpp>
 
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
+#include <QTemporaryDir>
 
 #include <algorithm>
 #include <cctype>
@@ -142,6 +144,16 @@ std::expected<LoadedDrawing, QString> loadDrawing(const std::filesystem::path& p
         findMissingImages(loaded->document, loaded->missingReferences);
     }
     return loaded;
+}
+
+std::expected<LoadedDrawing, QString> loadCopy(const QByteArray& contents, const QString& suffix, const QString& original) {
+    const QTemporaryDir folder;
+    QFile file{folder.filePath(QStringLiteral("version.") + suffix)};
+    if (!folder.isValid() || !file.open(QIODevice::WriteOnly) || file.write(contents) != contents.size()) {
+        return std::unexpected{tl("The version could not be written to a temporary file.")};
+    }
+    file.close();
+    return loadDrawing(toPath(file.fileName()), toPath(original));
 }
 
 QStringList loadReferences(core::model::Document& document) {

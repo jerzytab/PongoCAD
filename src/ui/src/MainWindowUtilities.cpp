@@ -8,8 +8,10 @@
 #include <pongocad/ui/AuditDialog.hpp>
 #include <pongocad/ui/CanvasWidget.hpp>
 #include <pongocad/ui/CompareDialog.hpp>
+#include <pongocad/ui/GitVersions.hpp>
 #include <pongocad/ui/VersionsDialog.hpp>
 #include <pongocad/ui/DocumentFile.hpp>
+#include <pongocad/ui/DrawingHistory.hpp>
 #include <pongocad/ui/FindDialog.hpp>
 #include <pongocad/ui/TransmitDialog.hpp>
 
@@ -22,9 +24,12 @@
 #include <QLocale>
 #include <QFileInfo>
 #include <QGuiApplication>
+#include <QInputDialog>
 #include <QMessageBox>
 
 #include <algorithm>
+#include <functional>
+#include <iterator>
 #include <cmath>
 #include <memory>
 #include <span>
@@ -38,6 +43,7 @@ void MainWindow::registerUtilityCommands() {
     };
     on("ETRANSMIT", [this] { askForTransmit(); });
     on("AUDIT", [this] { auditDrawing(); });
+    on("SAVEVERSION", [this] { askForVersion(); });
     on("COMPARE", [this] { askForComparison(); });
     on("FIND", [this] { openFind(); });
 }
@@ -208,18 +214,32 @@ void MainWindow::askForComparison() {
         appendHistory(tl("COMPARE Close the block editor first."));
         return;
     }
-    if (!filePath_ || !canHaveVersions(toQString(*filePath_))) {
+    if (!filePath_) {
         askForComparedFile();
         return;
     }
+    VersionsDialog::Versions versions;
+    QStringList troubles;
+    const auto add = [&](std::expected<VersionsDialog::Versions, QString> some) {
+        if (some) {
+            std::ranges::move(*some, std::back_inserter(versions));
+        } else {
+            troubles << some.error();
+        }
+    };
+    const QString path = toQString(*filePath_);
     QGuiApplication::setOverrideCursor(Qt::WaitCursor);
-    auto versions = drawingVersions(toQString(*filePath_));
+    add(DrawingHistory{path}.versions());
+    if (canHaveVersions(path)) {
+        add(drawingVersions(path));
+    }
     QGuiApplication::restoreOverrideCursor();
-    if (versions && versions->empty()) { // git does not follow this drawing
+    if (versions.empty() && troubles.isEmpty()) {
         askForComparedFile();
         return;
     }
-    VersionsDialog dialog{std::move(versions), this};
+    std::ranges::stable_sort(versions, std::ranges::greater{}, &DrawingVersion::date);
+    VersionsDialog dialog{std::move(versions), troubles.join(QLatin1Char{'\n'}), [this](const DrawingVersion& version) { return removeVersion(version); }, this};
     if (dialog.exec() != QDialog::Accepted) {
         return;
     }
@@ -228,6 +248,54 @@ void MainWindow::askForComparison() {
     } else {
         askForComparedFile();
     }
+}
+
+void MainWindow::askForVersion() {
+    if (blockEdit_) {
+        appendHistory(tl("SAVEVERSION Close the block editor first."));
+        return;
+    }
+    if (!filePath_) {
+        appendHistory(tl("SAVEVERSION Save the drawing first: its versions are kept beside its file."));
+        return;
+    }
+    bool accepted = false;
+    const auto description = QInputDialog::getText(
+        this, tl("Save Version"), tl("What is in this version, for example “before moving the windows”:"), QLineEdit::Normal, {}, &accepted
+    );
+    if (accepted) {
+        saveVersion(description.trimmed());
+    }
+}
+
+bool MainWindow::saveVersion(const QString& description) {
+    if (activeDocTabIndex_ < 0 || blockEdit_ || !filePath_) {
+        return false;
+    }
+    canvasWidget_->finishTextEditing();
+    canvasWidget_->cancelActiveTool();
+    canvasWidget_->leaveSheetView();
+    updateFields(fieldFacts(filePath_));
+    keepScreenParts();
+    const DrawingHistory history{toQString(*filePath_)};
+    if (const auto done = history.add(document_, description); !done) {
+        QMessageBox::warning(this, tl("Save Version"), done.error());
+        return false;
+    }
+    appendHistory(tl("Version saved in %1. COMPARE shows the versions.").arg(QDir::toNativeSeparators(history.file())));
+    return true;
+}
+
+bool MainWindow::removeVersion(const DrawingVersion& version) {
+    const QString question = tl("Delete the version “%1” from the history of this drawing? This cannot be undone.").arg(version.description.toHtmlEscaped());
+    if (QMessageBox::question(this, tl("Delete Version"), question, QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes) {
+        return false;
+    }
+    if (const auto done = DrawingHistory{toQString(*filePath_)}.remove(version); !done) {
+        QMessageBox::warning(this, tl("Delete Version"), done.error());
+        return false;
+    }
+    return true;
 }
 
 void MainWindow::askForComparedFile() {
@@ -258,7 +326,8 @@ bool MainWindow::compareWithVersion(const DrawingVersion& version) {
         return false;
     }
     QGuiApplication::setOverrideCursor(Qt::WaitCursor);
-    auto loaded = loadVersion(toQString(*filePath_), version);
+    const QString path = toQString(*filePath_);
+    auto loaded = version.commit.isEmpty() ? DrawingHistory{path}.load(version) : loadVersion(path, version);
     QGuiApplication::restoreOverrideCursor();
     constexpr qsizetype kMost = 40;
     const QString name = QStringLiteral("%1 \u2013 %2").arg(QLocale{}.toString(version.date, QLocale::ShortFormat), version.description);

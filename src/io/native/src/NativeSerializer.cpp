@@ -3702,12 +3702,14 @@ std::expected<model::Document, NativeError> deserialize(std::string_view json, c
     return readDocument(parsed.object(), folder);
 }
 
-std::expected<void, NativeError> saveFile(const model::Document& document, const std::filesystem::path& filePath) {
+std::expected<void, NativeError> saveFile(
+    const model::Document& document, const std::filesystem::path& filePath, const std::filesystem::path& folder
+) {
     QSaveFile file{QString::fromStdU16String(filePath.u16string())};
     if (!file.open(QIODevice::WriteOnly)) {
         return fail(said("The file cannot be saved: %1").arg(file.errorString()));
     }
-    const QJsonDocument json{drawingObject(document, std::filesystem::absolute(filePath).parent_path())};
+    const QJsonDocument json{drawingObject(document, folder.empty() ? std::filesystem::absolute(filePath).parent_path() : folder)};
     const auto content = packed(json.toJson(QJsonDocument::Compact));
     if (file.write(content) != content.size()) {
         file.cancelWriting();

@@ -56,6 +56,7 @@ void MainWindow::showApplicationMenu() {
             .options = {
                 {CadIconId::FileDrawing, tl("PongoCAD Drawing"), tl("Saves everything the drawing has in a .pongo file."), saveAs(FileFormat::Native)},
                 {CadIconId::FileDxf, tl("DXF Drawing"), tl("Saves the drawing in a DXF file and goes on working in that file."), saveAs(FileFormat::Dxf)},
+                {CadIconId::FileVersion, tl("Version"), tl("Keeps the drawing as it is now, with a description, to compare or restore it later."), command("SAVEVERSION")},
             },
         }},
         {CadIconId::FileImport, tl("Import"), {}, {

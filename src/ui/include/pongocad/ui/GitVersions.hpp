@@ -1,23 +1,14 @@
 #pragma once
 
 #include <pongocad/ui/DocumentFile.hpp>
+#include <pongocad/ui/DrawingVersion.hpp>
 
-#include <QDateTime>
 #include <QString>
 
 #include <expected>
 #include <vector>
 
 namespace pongocad::ui {
-
-/// The drawing as a commit of a git repository has it.
-struct DrawingVersion {
-    QString commit;
-    QDateTime date;
-    QString author;
-    QString description; ///< the first line
-    QString file;        ///< in the repository; it may have had another name then
-};
 
 /// The program git is on this computer and the file lies in a repository.
 [[nodiscard]] bool canHaveVersions(const QString& path);

@@ -67,7 +67,7 @@ Specification, architecture and roadmap (version 1.0 of the plan).
 - Health of the drawing: `AUDIT` also finds gaps in outlines, objects that partly cover each other and lines that could be joined, and repairs them one by one or all at once. Done.
 - Comparing two drawings: what was added, removed and changed, in colours and on a list. Each change can be taken over or left. Done.
   - Then older versions from git, when the drawing is in a repository: chosen from the list of commits, only read. Done.
-  - Then a simple history for those without git: versions saved with a description, in a file beside the drawing.
+  - Then a simple history for those without git: versions saved with a description, in a file beside the drawing. Done.
 - Own data of objects, such as the number and the owner of a plot. GIS needs them, and tables can use them.
 - PDF as an underlay.
 - The design of the modules of 0.4, so that what follows already fits it.
@@ -230,3 +230,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - gaps, overlaps and lines to join in `AUDIT` ([ADR 0138](adr/0138-health-of-the-drawing.md))
   - comparing two drawings ([ADR 0139](adr/0139-comparing-drawings.md))
   - versions of a drawing from git ([ADR 0140](adr/0140-versions-from-git.md))
+  - versions saved with a description ([ADR 0141](adr/0141-history-of-a-drawing.md))

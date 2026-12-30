@@ -174,17 +174,24 @@ TEST_CASE("What an old version points at is looked for beside the drawing", "[ui
 
 TEST_CASE("The window gives a version or asks for a file", "[ui][compare][git]") {
     const auto now = QDateTime::currentDateTime();
-    const ui::VersionsDialog::Versions two = std::vector<ui::DrawingVersion>{{"a", now, "Ala", "Okna", "plan.pongo"}, {"b", now, "Jan", "Drzwi", "plan.pongo"}};
-    ui::VersionsDialog dialog{two};
+    ui::VersionsDialog::Versions two{{"a", now, "Ala", "Okna", "plan.pongo"}, {"b", now, "Jan", "Drzwi", "plan.pongo"}, {"", now, "", "Dach", "", "mark"}};
+    ui::VersionsDialog dialog{two, {}, [](const ui::DrawingVersion& version) { return version.saved == QStringLiteral("mark"); }};
     auto* list = dialog.findChild<QTreeWidget*>();
-    REQUIRE(list->topLevelItemCount() == 2);
+    REQUIRE(list->topLevelItemCount() == 3);
+    auto* remove = dialog.findChild<QPushButton*>(QStringLiteral("versionsRemove"));
+    CHECK_FALSE(remove->isEnabled()); // git is only read
+    list->setCurrentItem(list->topLevelItem(2));
+    CHECK(remove->isEnabled());
+    remove->click();
+    CHECK(list->topLevelItemCount() == 2);
+    CHECK_FALSE(remove->isEnabled());
     list->setCurrentItem(list->topLevelItem(1));
     CHECK(dialog.chosen()->commit == QStringLiteral("b"));
     dialog.findChild<QPushButton*>(QStringLiteral("versionsFile"))->click();
     CHECK(dialog.result() == QDialog::Accepted);
     CHECK_FALSE(dialog.chosen());
 
-    const ui::VersionsDialog failed{std::unexpected{QStringLiteral("trouble")}};
+    const ui::VersionsDialog failed{{}, QStringLiteral("trouble"), {}};
     CHECK(failed.findChild<QLabel*>(QStringLiteral("versionsAbout"))->text() == QStringLiteral("trouble"));
     CHECK_FALSE(failed.findChild<QPushButton*>(QStringLiteral("versionsCompare"))->isEnabled());
 }

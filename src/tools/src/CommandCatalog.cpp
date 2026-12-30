@@ -285,6 +285,7 @@ constexpr std::array kStandardCommands = std::to_array<CommandInfo>({
     {"OPEN", "", "OTWÓRZ", ""},
     {"QSAVE", "", "ZAPISZ", "", {"_SAVE"}},
     {"SAVEAS", "", "ZAPISZJAKO", ""},
+    {"SAVEVERSION", "", "ZAPISZWERSJĘ", ""},
     {"CLOSE", "", "ZAMKNIJ", ""},
     {"DRAWINGRECOVERY", "DRM", "ODZYSKAJRYSUNKI", ""},
     {"QUIT", "", "KONIEC", "", {"_EXIT"}},

@@ -219,7 +219,7 @@ TEST_CASE("Options of the application menu work", "[ui][menu]") {
     office.open();
     office.point("Zapisz jako");
     office.wait(250);
-    CHECK(office.options() == list({"(Rysunek PongoCAD)", "(Rysunek DXF)"})); // there is no drawing
+    CHECK(office.options() == list({"(Rysunek PongoCAD)", "(Rysunek DXF)", "(Wersja)"})); // there is no drawing
     office.point("Nowy");
     office.wait(250);
     office.button(office.page(), "Rysunek")->click();

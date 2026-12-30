@@ -3,12 +3,10 @@
 #include "Translated.hpp"
 
 #include <QDir>
-#include <QFile>
 #include <QFileInfo>
 #include <QProcess>
 #include <QProcessEnvironment>
 #include <QStandardPaths>
-#include <QTemporaryDir>
 
 #include <algorithm>
 #include <optional>
@@ -126,13 +124,7 @@ std::expected<LoadedDrawing, QString> loadVersion(const QString& path, const Dra
     if (contents->startsWith("version https://git-lfs.github.com/")) {
         return std::unexpected{tl("Git LFS keeps this version outside the repository, so it cannot be read here.")};
     }
-    const QTemporaryDir folder;
-    QFile file{folder.filePath(QStringLiteral("version.") + QFileInfo{version.file}.suffix())};
-    if (!folder.isValid() || !file.open(QIODevice::WriteOnly) || file.write(*contents) != contents->size()) {
-        return std::unexpected{tl("The version could not be written to a temporary file.")};
-    }
-    file.close();
-    return loadDrawing(toPath(file.fileName()), toPath(now.absoluteFilePath()));
+    return loadCopy(*contents, QFileInfo{version.file}.suffix(), path);
 }
 
 } // namespace pongocad::ui

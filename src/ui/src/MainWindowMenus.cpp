@@ -551,6 +551,7 @@ void MainWindow::setupMenuBar() {
     menuPlik->addSeparator();
     addMenuItem(menuPlik, tl("&Save"), QStringLiteral("QSAVE"), CadIconId::SaveFile);
     addMenuItem(menuPlik, tl("Save &As..."), QStringLiteral("SAVEAS"), CadIconId::SaveAsFile);
+    addMenuItem(menuPlik, tl("Save &Version..."), QStringLiteral("SAVEVERSION"), CadIconId::FileVersion);
     addMenuItem(menuPlik, tl("Pac&k to Send..."), QStringLiteral("ETRANSMIT"), CadIconId::ETransmit);
     addMenuItem(menuPlik, tl("&Export to PDF..."), QStringLiteral("EXPORTPDF"), CadIconId::FilePdf);
     addMenuItem(menuPlik, tl("Export to D&XF..."), QStringLiteral("EXPORTDXF"), CadIconId::FileDxf);

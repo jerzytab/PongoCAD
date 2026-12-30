@@ -37,10 +37,12 @@ struct NativeError {
 
 /// Writes atomically: an existing file is replaced only after the new content
 /// has been written completely.
-/// Compressed JSON.
+/// Compressed JSON. `folder` is where the drawing belongs, when the file is
+/// only a copy of it.
 [[nodiscard]] std::expected<void, NativeError> saveFile(
     const core::model::Document& document,
-    const std::filesystem::path& filePath
+    const std::filesystem::path& filePath,
+    const std::filesystem::path& folder = {}
 );
 
 /// Also reads the plain JSON of older files. `folder` is where the drawing

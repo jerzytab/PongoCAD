@@ -58,6 +58,8 @@ add_library(pongocad_ui STATIC
     include/pongocad/ui/PurgeDialog.hpp
     include/pongocad/ui/AuditDialog.hpp
     include/pongocad/ui/CompareDialog.hpp
+    include/pongocad/ui/DrawingHistory.hpp
+    include/pongocad/ui/DrawingVersion.hpp
     include/pongocad/ui/GitVersions.hpp
     include/pongocad/ui/VersionsDialog.hpp
     include/pongocad/ui/FindDialog.hpp
@@ -213,6 +215,7 @@ add_library(pongocad_ui STATIC
     src/PurgeDialog.cpp
     src/AuditDialog.cpp
     src/CompareDialog.cpp
+    src/DrawingHistory.cpp
     src/GitVersions.cpp
     src/VersionsDialog.cpp
     src/FindDialog.cpp

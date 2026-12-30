@@ -13,7 +13,7 @@
 #include <pongocad/ui/AuditDialog.hpp>
 #include <pongocad/ui/CanvasWidget.hpp>
 #include <pongocad/ui/CompareDialog.hpp>
-#include <pongocad/ui/GitVersions.hpp>
+#include <pongocad/ui/DrawingVersion.hpp>
 #include <pongocad/ui/ModelDivision.hpp>
 #include <pongocad/ui/ProgramSettings.hpp>
 #include <pongocad/ui/DocumentFile.hpp>
@@ -101,7 +101,9 @@ public:
     bool importFile(const QString& path);
     /// Shows how a .pongo or .dxf file differs from the drawing.
     bool compareWith(const QString& path);
-    /// The same with a version of this drawing from git.
+    /// Keeps the drawing as it is now in its history, beside its file.
+    bool saveVersion(const QString& description);
+    /// The same with a version of this drawing, from git or its history.
     bool compareWithVersion(const DrawingVersion& version);
     /// Adds layouts of another drawing, with everything on them; asks which when there are several.
     bool addLayoutsOf(const QString& path);
@@ -414,6 +416,8 @@ private:
     void askForTransmit();
     void auditDrawing();
     [[nodiscard]] AuditDialog::Drawing auditedDrawing();
+    void askForVersion();
+    [[nodiscard]] bool removeVersion(const DrawingVersion& version);
     void askForComparison();
     void askForComparedFile();
     /// Of drawings: `name` is what the user knows the other one by.

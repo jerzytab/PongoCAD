@@ -3,6 +3,7 @@
 #include <pongocad/core/model/Document.hpp>
 #include <pongocad/io/dxf/IDxfReader.hpp>
 
+#include <QByteArray>
 #include <QString>
 #include <QStringList>
 
@@ -32,6 +33,9 @@ struct LoadedDrawing {
 /// Opens a PongoCAD or DXF drawing with its references. Errors are messages for
 /// the user. `original` is the drawing that the file is only a copy of.
 [[nodiscard]] std::expected<LoadedDrawing, QString> loadDrawing(const std::filesystem::path& path, const std::filesystem::path& original = {});
+
+/// The same for the contents of a file, `suffix` telling what it is.
+[[nodiscard]] std::expected<LoadedDrawing, QString> loadCopy(const QByteArray& contents, const QString& suffix, const QString& original);
 
 /// Reads the contents of the references of a drawing that has only their
 /// paths. Gives those that could not be read, like LoadedDrawing.
