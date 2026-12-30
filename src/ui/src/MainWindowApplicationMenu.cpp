@@ -65,6 +65,7 @@ void MainWindow::showApplicationMenu() {
                 {CadIconId::FileDxf, tl("Objects of a Drawing"), tl("Adds the objects of a DXF or .pongo file to the current drawing."), command("IMPORT")},
                 {CadIconId::ExternalRefs, tl("Drawing as an Underlay"), tl("Attaches another drawing by a link: it follows the changes of its file."), command("XATTACH")},
                 {CadIconId::RasterImage, tl("Image"), tl("Puts a picture, a scan or an aerial photo under the drawing."), command("IMAGEATTACH")},
+                {CadIconId::PdfUnderlay, tl("PDF"), tl("Puts a page of a PDF file under the drawing."), command("PDFATTACH")},
             },
         }},
         {CadIconId::FileExport, tl("Export"), {}, {

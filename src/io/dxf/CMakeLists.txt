@@ -62,6 +62,7 @@ add_library(pongocad_io_dxf STATIC
     src/DxfLineMarks.cpp
     src/DxfMultileaders.cpp
     src/DxfMultilines.cpp
+    src/DxfPdfUnderlays.cpp
     src/DxfReferences.cpp
     src/DxfRegions.cpp
     src/DxfTables.cpp

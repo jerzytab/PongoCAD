@@ -2,6 +2,7 @@
 // which this Qt does not, and read a part of a large file with little memory.
 
 #include <pongocad/ui/ImageStore.hpp>
+#include <pongocad/ui/ReadPdf.hpp>
 
 #include "Translated.hpp"
 
@@ -153,11 +154,24 @@ QImage readByWindows(const QString& file, const QRect& part, const QSize& size) 
 
 } // namespace
 
-std::expected<QImage, QString> readPicture(const QString& file, const QRect& part, const QSize& most) {
+std::expected<QImage, QString> readPicture(const PictureSource& source, const QRect& part, const QSize& most) {
+    const auto& file = source.file;
     if (part.isEmpty() || most.isEmpty()) {
         return notRead(file);
     }
     const auto size = fitted(part.size(), most);
+    if (source.page > 0) {
+        const auto whole = pictureSize(source);
+        if (!whole) {
+            return std::unexpected{whole.error()};
+        }
+        const double across = static_cast<double>(size.width()) / part.width();
+        const double down = static_cast<double>(size.height()) / part.height();
+        return readPdfPage(
+            file, source.page, {std::max(1, qRound(whole->width() * across)), std::max(1, qRound(whole->height() * down))},
+            QRect{QPoint{qRound(part.x() * across), qRound(part.y() * down)}, size}
+        );
+    }
 #ifdef Q_OS_WIN
     if (auto image = readByWindows(file, part, size); !image.isNull()) {
         return image;
@@ -166,7 +180,19 @@ std::expected<QImage, QString> readPicture(const QString& file, const QRect& par
     return readByQt(file, part, size);
 }
 
-std::expected<QSize, QString> pictureSize(const QString& file) {
+std::expected<QSize, QString> pictureSize(const PictureSource& source) {
+    const auto& file = source.file;
+    if (source.page > 0) {
+        const auto pages = pdfPages(file);
+        if (!pages) {
+            return std::unexpected{pages.error()};
+        }
+        if (static_cast<std::size_t>(source.page) > pages->size()) {
+            return std::unexpected{tl("%1 has no page %2.").arg(QFileInfo{file}.fileName()).arg(source.page)};
+        }
+        const auto& inches = (*pages)[static_cast<std::size_t>(source.page) - 1];
+        return QSize{core::model::RasterImage::pagePixels(inches.width()), core::model::RasterImage::pagePixels(inches.height())};
+    }
     QSize size;
 #ifdef Q_OS_WIN
     size = sizeByWindows(file);

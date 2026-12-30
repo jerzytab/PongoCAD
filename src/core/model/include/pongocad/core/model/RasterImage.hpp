@@ -12,14 +12,18 @@
 
 namespace pongocad::core::model {
 
-/// A picture from a file (IMAGEATTACH), only pointed at: the file is not a part
+/// A picture or a page of a PDF from a file (IMAGEATTACH, PDFATTACH), only pointed at: the file is not a part
 /// of the drawing. Places in it are measured by its sides: 0,0 is the lower
 /// left corner and 1,1 the upper right one.
 struct RasterImage {
     static constexpr int kMostFade = 100;
     static constexpr int kNormal = 50; ///< brightness and contrast as in the file
 
+    /// Pages have no pixels of their own: they are drawn as sharply as needed, up to this.
+    static constexpr double kPagePixelsPerInch = 1200.0;
+
     std::string file{};   ///< the whole path, UTF-8, with "/"
+    int page{0};          ///< of a PDF, from 1; 0 for a picture
     int pixelsWide{1};    ///< when it was attached or last read
     int pixelsHigh{1};
     geometry::Vec2 position{};     ///< the lower left corner
@@ -32,6 +36,7 @@ struct RasterImage {
     InsertClip clip{};             ///< in places of the picture, so that it follows it
 
     [[nodiscard]] bool isValid() const noexcept;
+    [[nodiscard]] static int pagePixels(double inches) noexcept;
     [[nodiscard]] bool isClipped() const noexcept { return clip.on && clip.isSet(); }
     [[nodiscard]] double width() const noexcept { return u.length(); }
     [[nodiscard]] double height() const noexcept { return v.length(); }

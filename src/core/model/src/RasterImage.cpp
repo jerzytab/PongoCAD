@@ -14,9 +14,15 @@ bool RasterImage::isValid() const noexcept {
     const auto isShare = [](int value) { return value >= 0 && value <= 100; };
     const auto isFinite = [](const geo::Vec2& p) { return std::isfinite(p.x) && std::isfinite(p.y); };
     const double area = std::abs(u.cross(v));
-    return !file.empty() && pixelsWide > 0 && pixelsHigh > 0 && isFinite(position) && isFinite(u) && isFinite(v)
+    return !file.empty() && page >= 0 && pixelsWide > 0 && pixelsHigh > 0 && isFinite(position) && isFinite(u) && isFinite(v)
         && area > 1e-12 * u.length() * v.length() && isShare(brightness) && isShare(contrast) && isShare(fade)
         && std::ranges::all_of(clip.outline, isFinite);
+}
+
+int RasterImage::pagePixels(double inches) noexcept {
+    constexpr double kMost = 400'000.0; // more than the longest page a PDF usually has
+    const double pixels = inches * kPagePixelsPerInch;
+    return pixels > 1.0 ? static_cast<int>(std::lround(std::min(pixels, kMost))) : 1;
 }
 
 std::string RasterImage::fileName() const {

@@ -9,6 +9,7 @@
 #include <pongocad/io/dxf/ReferencePath.hpp>
 #include <pongocad/ui/DocumentFile.hpp>
 #include <pongocad/ui/ImageStore.hpp>
+#include <pongocad/ui/ReadPdf.hpp>
 
 #include <QCheckBox>
 #include <QDialogButtonBox>
@@ -26,6 +27,7 @@
 #include <QTreeWidget>
 #include <QVBoxLayout>
 
+#include <map>
 #include <utility>
 #include <vector>
 
@@ -45,6 +47,10 @@ QString text(const std::string& value) {
 /// The file that is read: another one for a .dwg.
 QString readFrom(const model::BlockDefinition& block) {
     return toQString(io::dxf::readableDrawing(toPath(text(block.traits.file))));
+}
+
+bool isPdf(const core::commands::ImageUse& use) {
+    return std::ranges::any_of(use.pages, [](int page) { return page > 0; });
 }
 
 QString stateOf(const model::BlockDefinition& block) {
@@ -88,6 +94,7 @@ ReferencesDialog::ReferencesDialog(const model::Document& document, Load load, E
     };
     add(tl("Attach Drawing..."), "attachReference", [this] { leaveFor(Next::Attach); });
     add(tl("Attach Image..."), "attachImage", [this] { leaveFor(Next::AttachImage); });
+    add(tl("Attach PDF..."), "attachPdf", [this] { leaveFor(Next::AttachPdf); });
     reload_ = add(tl("Reload"), "reloadReference", [this] { reload(false); });
     reloadAll_ = add(tl("Reload All"), "reloadReferences", [this] { reload(true); });
     change_ = add(tl("Change File..."), "changeReference", [this] { askForFile(); });
@@ -156,7 +163,7 @@ void ReferencesDialog::fill(const std::string& chosen) {
         const auto stored = text(image.file);
         const auto file = QDir::toNativeSeparators(stored);
         auto* item = new QTreeWidgetItem{
-            list_, {QFileInfo{stored}.fileName(), QFileInfo::exists(stored) ? tl("Image") : tl("File missing"),
+            list_, {QFileInfo{stored}.fileName(), QFileInfo::exists(stored) ? tl(isPdf(image) ? "PDF" : "Image") : tl("File missing"),
                     QString::number(image.images + image.inBlocks), file}
         };
         item->setData(kName, kImage, stored);
@@ -246,12 +253,19 @@ void ReferencesDialog::reload(bool all) {
 }
 
 std::expected<void, QString> ReferencesDialog::readImage(const std::string& image, const QString& file) {
-    const auto pixels = pictureSize(file);
     ImageStore::instance().forget(file);
-    if (!pixels) {
-        return std::unexpected{pixels.error()};
+    std::map<int, core::commands::PictureSize> sizes;
+    const auto files = core::commands::imageFiles(document_);
+    if (const auto use = std::ranges::find(files, image, &core::commands::ImageUse::file); use != files.end()) {
+        for (const int page : use->pages) {
+            const auto pixels = pictureSize({file, page});
+            if (!pixels) {
+                return std::unexpected{pixels.error()};
+            }
+            sizes.emplace(page, core::commands::PictureSize{pixels->width(), pixels->height()});
+        }
     }
-    if (auto change = core::commands::setImageFile(document_, image, file.toStdString(), pixels->width(), pixels->height())) {
+    if (auto change = core::commands::setImageFile(document_, image, file.toStdString(), sizes)) {
         execute_(std::move(change));
     }
     return {};
@@ -279,8 +293,11 @@ void ReferencesDialog::changeFile(const QString& file) {
 }
 
 void ReferencesDialog::askForFile() {
+    const auto files = core::commands::imageFiles(document_);
+    const auto use = std::ranges::find(files, chosen(), &core::commands::ImageUse::file);
+    const auto images = use != files.end() && isPdf(*use) ? pdfFilter() : imageFilter();
     const QString file = QFileDialog::getOpenFileName(
-        this, tl("Change Underlay File"), chosenFile(), isImageChosen() ? imageFilter() : tl("Drawings (*.pongo *.mcad *.dxf)")
+        this, tl("Change Underlay File"), chosenFile(), isImageChosen() ? images : tl("Drawings (*.pongo *.mcad *.dxf)")
     );
     if (!file.isEmpty()) {
         changeFile(QDir::cleanPath(file));

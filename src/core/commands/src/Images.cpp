@@ -53,10 +53,11 @@ std::vector<ImageUse> imageFiles(const model::Document& document) {
         }
         auto known = std::ranges::find(out, image->file, &ImageUse::file);
         if (known == out.end()) {
-            out.push_back({image->file, 0, 0});
+            out.push_back({image->file, 0, 0, {}});
             known = out.end() - 1;
         }
         ++((*known).*where);
+        known->pages.insert(image->page);
     };
     for (const auto& entity : document.entities()) {
         count(entity, &ImageUse::images);
@@ -87,17 +88,19 @@ std::unique_ptr<Command> changeImages(const model::Document& document, std::stri
 } // namespace
 
 std::unique_ptr<Command> setImageFile(
-    const model::Document& document, std::string_view file, const std::string& newFile, int pixelsWide, int pixelsHigh
+    const model::Document& document, std::string_view file, const std::string& newFile, const std::map<int, PictureSize>& sizes
 ) {
     return changeImages(document, file, [&](model::RasterImage& image) {
-        if (newFile == file && image.pixelsWide == pixelsWide && image.pixelsHigh == pixelsHigh) {
+        const auto known = sizes.find(image.page);
+        const auto size = known != sizes.end() ? known->second : PictureSize{image.pixelsWide, image.pixelsHigh};
+        if (newFile == file && image.pixelsWide == size.wide && image.pixelsHigh == size.high) {
             return false;
         }
         const double was = static_cast<double>(image.pixelsHigh) / image.pixelsWide;
         image.file = newFile;
-        image.pixelsWide = pixelsWide;
-        image.pixelsHigh = pixelsHigh;
-        image.v = image.v * (static_cast<double>(pixelsHigh) / pixelsWide / was);
+        image.pixelsWide = size.wide;
+        image.pixelsHigh = size.high;
+        image.v = image.v * (static_cast<double>(size.high) / size.wide / was);
         return true;
     });
 }

@@ -4,5 +4,6 @@ ninja
 git
 qt6-base
 qt6-svg
+qt6-webengine
 noto-fonts
 python

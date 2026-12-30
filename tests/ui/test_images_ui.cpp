@@ -3,11 +3,13 @@
 #include <pongocad/core/commands/Images.hpp>
 #include <pongocad/core/geometry/Tolerance.hpp>
 #include <pongocad/ui/AttachImageDialog.hpp>
+#include <pongocad/ui/AttachPdfDialog.hpp>
 #include <pongocad/ui/CanvasWidget.hpp>
 #include <pongocad/ui/DocumentFile.hpp>
 #include <pongocad/ui/ImageStore.hpp>
 #include <pongocad/ui/MainWindow.hpp>
 #include <pongocad/ui/Plot.hpp>
+#include <pongocad/ui/ReadPdf.hpp>
 #include <pongocad/ui/ReferencesDialog.hpp>
 #include <pongocad/ui/WorldFile.hpp>
 
@@ -17,11 +19,13 @@
 #include <QColor>
 #include <QDataStream>
 #include <QDoubleSpinBox>
+#include <QCheckBox>
 #include <QFile>
 #include <QImage>
 #include <QPainter>
 #include <QPushButton>
 #include <QRadioButton>
+#include <QSpinBox>
 #include <QTemporaryDir>
 #include <QTreeWidget>
 
@@ -298,4 +302,162 @@ TEST_CASE("ODNOSNIKI lists, changes and detaches pictures", "[ui][images]") {
     CHECK(document.entityCount() == 0);
     undo.undo(document);
     CHECK(document.entityCount() == 1);
+}
+
+namespace {
+
+/// A page of 10 by 5 inches, red on the left and nothing but a black band at the top on the right, and an upright one.
+QByteArray twoPages() {
+    const auto stream = [](const QByteArray& content) {
+        return "<</Length " + QByteArray::number(content.size()) + ">>stream\n" + content + "\nendstream";
+    };
+    const QByteArray page = "<</Type/Page/Parent 2 0 R/Resources<<>>/MediaBox[0 0 ";
+    const QList<QByteArray> objects{
+        "<</Type/Catalog/Pages 2 0 R>>",
+        "<</Type/Pages/Count 2/Kids[3 0 R 5 0 R]>>",
+        page + "720 360]/Contents 4 0 R>>",
+        stream("1 0 0 rg 0 0 360 360 re f 0 0 0 rg 360 270 360 90 re f"),
+        page + "360 720]/Contents 6 0 R>>",
+        stream("0 0 1 rg 0 0 360 720 re f"),
+    };
+    QByteArray out = "%PDF-1.4\n";
+    QByteArray table = "0000000000 65535 f \n";
+    for (qsizetype i = 0; i < objects.size(); ++i) {
+        table += QByteArray::number(out.size()).rightJustified(10, '0') + " 00000 n \n";
+        out += QByteArray::number(i + 1) + " 0 obj" + objects[i] + "endobj\n";
+    }
+    const auto start = QByteArray::number(out.size());
+    return out + "xref\n0 7\n" + table + "trailer<</Size 7/Root 1 0 R>>\nstartxref\n" + start + "\n%%EOF\n";
+}
+
+model::RasterImage firstPage(const QString& file) {
+    auto image = placed(file);
+    image.page = 1;
+    image.pixelsWide = 12000;
+    image.pixelsHigh = 6000;
+    return image;
+}
+
+} // namespace
+
+TEST_CASE("Pages of a PDF are read whole and in parts", "[ui][images][pdf]") {
+    const Folder folder;
+    folder.write("plan ż.pdf", twoPages());
+    const auto file = folder.file("plan ż.pdf");
+    if (!ui::canReadPdf()) {
+        CHECK_FALSE(ui::pdfPages(file));
+        SKIP("built without a library for PDF");
+    }
+    const auto pages = ui::pdfPages(file);
+    REQUIRE(pages);
+    REQUIRE(pages->size() == 2);
+    CHECK(pages->front() == QSizeF{10.0, 5.0});
+    CHECK(ui::pictureSize({file, 1}) == QSize{12000, 6000});
+    CHECK_FALSE(ui::pictureSize({file, 3}));
+
+    const auto whole = ui::readPicture({file, 1}, {0, 0, 12000, 6000}, {400, 400});
+    REQUIRE(whole);
+    CHECK(whole->size() == QSize{400, 200});
+    CHECK(isNear(whole->pixelColor(100, 100), {255, 0, 0}));
+    CHECK(isNear(whole->pixelColor(300, 20), {0, 0, 0}));
+    CHECK(whole->pixelColor(300, 20).alpha() == 255);
+    CHECK(whole->pixelColor(300, 100).alpha() == 0);
+    // Around the corner where the red, the black and nothing meet: 6000 to the right, 1500 down.
+    const auto part = ui::readPicture({file, 1}, {5000, 500, 2000, 2000}, {200, 200});
+    REQUIRE(part);
+    REQUIRE(part->size() == QSize{200, 200});
+    CHECK(isNear(part->pixelColor(90, 150), {255, 0, 0}));
+    CHECK(isNear(part->pixelColor(110, 90), {0, 0, 0}));
+    CHECK(part->pixelColor(110, 90).alpha() == 255);
+    CHECK(part->pixelColor(110, 110).alpha() == 0);
+
+    folder.write("zly.pdf", "to nie PDF");
+    CHECK_FALSE(ui::pdfPages(folder.file("zly.pdf")));
+    CHECK_FALSE(ui::pdfPages(folder.file("nie_ma.pdf")));
+}
+
+TEST_CASE("Page of a PDF is printed as it is and turned light on a dark screen", "[ui][images][pdf]") {
+    if (!ui::canReadPdf()) {
+        SKIP("built without a library for PDF");
+    }
+    const Folder folder;
+    folder.write("plan.pdf", twoPages());
+    model::Document document;
+    document.addEntity(firstPage(folder.file("plan.pdf")));
+    const auto page = printed(document);
+    CHECK(isNear(page.pixelColor(50, 50), {255, 0, 0}));
+    CHECK(isNear(page.pixelColor(150, 10), {0, 0, 0}));
+    CHECK(isNear(page.pixelColor(150, 60), Qt::white));
+
+    core::commands::UndoStack undo;
+    ui::CanvasWidget canvas;
+    canvas.setDocumentAndUndoStack(&document, &undo);
+    canvas.resize(400, 300);
+    (void)canvas.grab();
+    canvas.zoomExtents();
+    const auto colorAt = [&](const geo::Vec2& place) {
+        (void)canvas.grab();
+        ui::ImageStore::instance().waitForAll();
+        QCoreApplication::processEvents();
+        const auto seen = canvas.grab().toImage();
+        const auto at = canvas.viewport().worldToScreen(place);
+        return seen.pixelColor(qRound(at.x()), qRound(at.y()));
+    };
+    CHECK(isNear(colorAt({150.0, 90.0}), Qt::white));
+    CHECK(isNear(colorAt({53.0, 53.0}), {255, 0, 0}));
+    auto entity = document.entities().front();
+    std::get<model::RasterImage>(entity.geometry).transparent = false;
+    document.updateEntity(entity);
+    canvas.update();
+    CHECK(isNear(colorAt({150.0, 90.0}), {0, 0, 0}));
+    CHECK(isNear(colorAt({153.0, 33.0}), Qt::white));
+}
+
+TEST_CASE("Window for a PDF gives the page its real size", "[ui][images][pdf]") {
+    model::DrawingUnits metres;
+    metres.insertUnit = 6;
+    const ui::AttachPdfDialog dialog{QStringLiteral("C:/plan.pdf"), {QSizeF{10.0, 5.0}, QSizeF{5.0, 10.0}}, metres};
+    CHECK(geo::areClose(dialog.image().u, {0.254, 0.0}));
+    dialog.findChild<QDoubleSpinBox*>(QStringLiteral("pdfScale"))->setValue(500.0);
+    CHECK(dialog.findChild<QDoubleSpinBox*>(QStringLiteral("pdfScale"))->text() == QStringLiteral("1 : 500"));
+    dialog.findChild<QSpinBox*>(QStringLiteral("pdfPage"))->setValue(2);
+    dialog.findChild<QCheckBox*>(QStringLiteral("pdfSeeThrough"))->setChecked(false);
+    const auto image = dialog.image();
+    CHECK(geo::areClose(image.u, {63.5, 0.0}));
+    CHECK(geo::areClose(image.v, {0.0, 127.0}));
+    CHECK(image.page == 2);
+    CHECK_FALSE(image.transparent);
+    CHECK(dialog.locked());
+}
+
+TEST_CASE("Pages of a PDF are saved, listed and changed", "[ui][images][pdf]") {
+    if (!ui::canReadPdf()) {
+        SKIP("built without a library for PDF");
+    }
+    const Folder folder;
+    folder.write("plan.pdf", twoPages());
+    model::Document document;
+    document.addEntity(firstPage(folder.file("plan.pdf")));
+    for (const char* name : {"rysunek.pongo", "rysunek.dxf"}) {
+        CAPTURE(name);
+        REQUIRE(ui::saveDrawing(document, ui::toPath(folder.file(name))));
+        const auto saved = ui::loadDrawing(ui::toPath(folder.file(name)));
+        REQUIRE(saved);
+        CHECK(saved->missingReferences.isEmpty());
+        const auto& image = std::get<model::RasterImage>(saved->document.entities().front().geometry);
+        CHECK(image.page == 1);
+        CHECK(geo::areClose(image.u, {200.0, 0.0}, 1e-6));
+    }
+    core::commands::UndoStack undo;
+    ui::ReferencesDialog dialog{
+        document,
+        [](const QString&) -> std::expected<ui::ReferencesDialog::Source, QString> { return std::unexpected{QStringLiteral("nie")}; },
+        [&](std::unique_ptr<core::commands::Command> change) { undo.executeAndPush(std::move(change), document); }
+    };
+    CHECK(dialog.findChild<QTreeWidget*>(QStringLiteral("references"))->topLevelItem(0)->text(1) == QStringLiteral("PDF"));
+    folder.write("nowy.pdf", twoPages());
+    dialog.changeFile(folder.file("nowy.pdf"));
+    CHECK(dialog.chosenFile() == folder.file("nowy.pdf"));
+    dialog.changeFile(folder.picture("skan.png")); // a picture has no pages
+    CHECK(dialog.chosenFile() == folder.file("nowy.pdf"));
 }

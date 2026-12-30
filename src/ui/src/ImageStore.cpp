@@ -28,13 +28,13 @@ struct Overview {
     std::vector<QImage> whole;
 };
 
-Overview readOverview(const QString& file) {
+Overview readOverview(const PictureSource& source) {
     Overview out;
-    const auto size = pictureSize(file);
+    const auto size = pictureSize(source);
     if (!size) {
         return out;
     }
-    auto image = readPicture(file, QRect{{}, *size}, QSize{kOverview, kOverview});
+    auto image = readPicture(source, QRect{{}, *size}, QSize{kOverview, kOverview});
     if (!image) {
         return out;
     }
@@ -62,39 +62,39 @@ ImageStore& ImageStore::instance() {
     return *store;
 }
 
-ImageStore::Picture& ImageStore::pictureOf(const QString& file) {
-    if (const auto known = pictures_.find(file); known != pictures_.end()) {
+ImageStore::Picture& ImageStore::pictureOf(const PictureSource& source) {
+    if (const auto known = pictures_.find(source); known != pictures_.end()) {
         return *known;
     }
-    auto& added = pictures_[file];
+    auto& added = pictures_[source];
     added.reading = ++clock_;
-    pool_.start([this, file, reading = added.reading] {
-        auto read = readOverview(file);
-        QMetaObject::invokeMethod(this, [this, file, reading, read = std::move(read)]() mutable {
-            const auto at = pictures_.find(file);
+    pool_.start([this, source, reading = added.reading] {
+        auto read = readOverview(source);
+        QMetaObject::invokeMethod(this, [this, source, reading, read = std::move(read)]() mutable {
+            const auto at = pictures_.find(source);
             if (at == pictures_.end() || at->reading != reading) {
                 return;
             }
             at->state = read.whole.empty() ? State::Missing : State::Ready;
             at->size = read.size;
             at->whole = std::move(read.whole);
-            emit loaded(file);
+            emit loaded(source.file);
         }, Qt::QueuedConnection);
     });
     return added;
 }
 
-ImageStore::State ImageStore::state(const QString& file) {
-    return pictureOf(file).state;
+ImageStore::State ImageStore::state(const PictureSource& source) {
+    return pictureOf(source).state;
 }
 
-QSize ImageStore::size(const QString& file) const {
-    const auto known = pictures_.constFind(file);
+QSize ImageStore::size(const PictureSource& source) const {
+    const auto known = pictures_.constFind(source);
     return known != pictures_.constEnd() ? known->size : QSize{};
 }
 
 void ImageStore::forget(const QString& file) {
-    if (pictures_.remove(file)) {
+    if (pictures_.removeIf([&](const auto& picture) { return picture.key().file == file; }) > 0) {
         emit loaded(file); // what is seen of it is no longer right
     }
 }
@@ -106,9 +106,9 @@ void ImageStore::waitForAll() {
     } while (pool_.activeThreadCount() > 0);
 }
 
-std::vector<ImageStore::Piece> ImageStore::pieces(const QString& file, const QRect& seen, double shrink) {
+std::vector<ImageStore::Piece> ImageStore::pieces(const PictureSource& source, const QRect& seen, double shrink) {
     std::vector<Piece> out;
-    auto& picture = pictureOf(file);
+    auto& picture = pictureOf(source);
     if (picture.state != State::Ready) {
         return out;
     }
@@ -134,12 +134,12 @@ std::vector<ImageStore::Piece> ImageStore::pieces(const QString& file, const QRe
         }
     }
     if (!sharp) {
-        ask(file, picture, seen, level);
+        ask(source, picture, seen, level);
     }
     return out;
 }
 
-void ImageStore::ask(const QString& file, Picture& picture, const QRect& seen, int level) {
+void ImageStore::ask(const PictureSource& source, Picture& picture, const QRect& seen, int level) {
     if (picture.askedLevel == level && picture.asked.contains(seen)) {
         return;
     }
@@ -152,13 +152,13 @@ void ImageStore::ask(const QString& file, Picture& picture, const QRect& seen, i
     picture.askedLevel = level;
     const int shrink = 1 << level;
     const QSize most{(part.width() + shrink - 1) / shrink, (part.height() + shrink - 1) / shrink};
-    pool_.start([this, file, part, level, most, reading = picture.reading, wish = picture.wish, own = ++*picture.wish] {
+    pool_.start([this, source, part, level, most, reading = picture.reading, wish = picture.wish, own = ++*picture.wish] {
         if (*wish != own) {
             return;
         }
-        auto image = readPicture(file, part, most);
-        QMetaObject::invokeMethod(this, [this, file, part, level, reading, image = std::move(image)]() mutable {
-            const auto at = pictures_.find(file);
+        auto image = readPicture(source, part, most);
+        QMetaObject::invokeMethod(this, [this, source, part, level, reading, image = std::move(image)]() mutable {
+            const auto at = pictures_.find(source);
             if (at == pictures_.end() || at->reading != reading || !image) { // the smaller one has to do
                 return;
             }
@@ -167,7 +167,7 @@ void ImageStore::ask(const QString& file, Picture& picture, const QRect& seen, i
             }
             at->details.push_back({std::move(*image), part, level, ++clock_});
             dropOld();
-            emit loaded(file);
+            emit loaded(source.file);
         }, Qt::QueuedConnection);
     });
 }

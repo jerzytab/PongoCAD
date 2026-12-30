@@ -5,7 +5,8 @@ PongoCAD is written in **C++23** with **Qt 6 Widgets** and built with **CMake**.
 ## Requirements
 - A compiler that supports **C++23** (GCC 14+, Clang 17+, MSVC 19.38+)
 - **CMake 3.25+**
-- **Qt 6.8+** (`Core`, `Gui`, `Network`, `Widgets`, `PrintSupport`, `Svg`)
+- **Qt 6.8+** (`Core`, `Gui`, `Network`, `Widgets`, `PrintSupport`, `Svg`), and `Pdf` if PDF files are to be attached to drawings.
+  In the Qt installer it is Extensions > Qt PDF. Without it everything else works
 - **Catch2 v3**, for the tests (downloaded by `FetchContent` or taken from `vcpkg`)
 
 ## In CLion

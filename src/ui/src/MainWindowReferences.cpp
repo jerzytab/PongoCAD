@@ -72,6 +72,8 @@ void MainWindow::openReferences() {
         openDrawingFile(dialog.chosenFile());
     } else if (dialog.next() == ReferencesDialog::Next::AttachImage) {
         askForImage();
+    } else if (dialog.next() == ReferencesDialog::Next::AttachPdf) {
+        askForPdf();
     } else if (dialog.next() == ReferencesDialog::Next::Clip) {
         canvasWidget_->toolSettings().clipReference = dialog.chosen();
         canvasWidget_->startDrawTool(dialog.isImageChosen() ? tools::ToolKind::ClipImage : tools::ToolKind::ClipInsert);

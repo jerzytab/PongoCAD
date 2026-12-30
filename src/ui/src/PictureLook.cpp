@@ -44,6 +44,19 @@ QImage withLook(const QImage& picture, int brightness, int contrast) {
     return out;
 }
 
+QImage forDark(const QImage& picture) {
+    auto out = picture.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    for (int y = 0; y < out.height(); ++y) {
+        auto* line = reinterpret_cast<QRgb*>(out.scanLine(y));
+        std::for_each(line, line + out.width(), [](QRgb& p) {
+            const auto [least, most] = std::minmax({qRed(p), qGreen(p), qBlue(p)});
+            const int by = qAlpha(p) - least - most;
+            p = qRgba(qRed(p) + by, qGreen(p) + by, qBlue(p) + by, qAlpha(p));
+        });
+    }
+    return out;
+}
+
 QImage onWhite(const QImage& picture) {
     QImage out{picture.size(), QImage::Format_RGB32};
     out.setDevicePixelRatio(picture.devicePixelRatio());

@@ -13,7 +13,7 @@ namespace pongocad::io::native {
 /// Bumped on every incompatible change of the JSON layout. A drawing is written
 /// with the oldest version that can hold it (from 14 on). Files with a newer
 /// version are rejected instead of being half-read.
-inline constexpr std::uint32_t kCurrentSchemaVersion = 64;
+inline constexpr std::uint32_t kCurrentSchemaVersion = 65;
 inline constexpr std::string_view kFormatName = "pongocad-drawing";
 inline constexpr std::string_view kFileExtension = ".pongo";
 /// From before the program was called PongoCAD; only read (ADR 0130).

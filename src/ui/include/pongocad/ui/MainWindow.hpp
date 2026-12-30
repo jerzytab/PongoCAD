@@ -408,6 +408,8 @@ private:
     // Pictures under the drawing (MainWindowImages.cpp)
     void registerImageCommands();
     void askForImage();
+    void askForPdf();
+    void pickImagePlace(const core::model::RasterImage& image, bool locked);
     void imagePickEnded(tools::ToolKind kind);
     void attachImage(const core::model::RasterImage& image, bool locked);
 

@@ -231,6 +231,7 @@ QMenu* MainWindow::addInsertMenu(QMenuBar* bar) {
     addMenuItem(menu, tl("&Marketplace..."), QStringLiteral("MARKETPLACE"), CadIconId::Marketplace);
     menu->addSeparator();
     addMenuItem(menu, tl("Raster &Image Reference..."), QStringLiteral("IMAGEATTACH"), CadIconId::RasterImage);
+    addMenuItem(menu, tl("P&DF Underlay..."), QStringLiteral("PDFATTACH"), CadIconId::PdfUnderlay);
     addMenuItem(menu, tl("&Fit Image with Two Points"), QStringLiteral("FITIMAGE"), CadIconId::RasterImage);
     menu->addSeparator();
     addMenuItem(menu, tl("A&ttach Reference..."), QStringLiteral("XATTACH"), CadIconId::ExternalRefs);

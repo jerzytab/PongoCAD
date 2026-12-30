@@ -29,7 +29,7 @@ public:
     using Source = std::shared_ptr<const core::model::Document>;
     using Load = std::function<std::expected<Source, QString>(const QString& file)>;
     using Execute = std::function<void(std::unique_ptr<core::commands::Command>)>;
-    enum class Next { Nothing, Attach, AttachImage, Open, Clip };
+    enum class Next { Nothing, Attach, AttachImage, AttachPdf, Open, Clip };
 
     ReferencesDialog(const core::model::Document& document, Load load, Execute execute, QWidget* parent = nullptr);
 

@@ -5,7 +5,9 @@
 #include <cstddef>
 #include <expected>
 #include <filesystem>
+#include <functional>
 #include <map>
+#include <optional>
 #include <string>
 
 namespace pongocad::io::dxf {
@@ -21,6 +23,9 @@ struct ImportReport {
     /// DXF entity name (e.g. "TEXT", "INSERT") -> how many were skipped.
     std::map<std::string, std::size_t> skippedByType{};
 };
+
+/// How large a page of a PDF is, in inches: DXF files do not say it.
+using PageSizes = std::function<std::optional<core::geometry::Vec2>(const std::string& file, int page)>;
 
 struct ImportResult {
     core::model::Document document;

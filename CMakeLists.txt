@@ -77,6 +77,8 @@ add_subdirectory(src/tools)
 # IO & UI & App (Qt 6 dependent)
 if(PONGOCAD_BUILD_APP)
     find_package(Qt6 COMPONENTS Core Gui Network Widgets PrintSupport Svg REQUIRED)
+    # Pages of PDF files as underlays. Not every system has it, and the rest works without it.
+    find_package(Qt6 QUIET OPTIONAL_COMPONENTS Pdf)
     qt_standard_project_setup()
 
     add_subdirectory(src/io/native)

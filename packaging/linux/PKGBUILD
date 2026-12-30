@@ -6,7 +6,7 @@ pkgdesc='2D CAD program that draws, edits, reads and writes DXF files'
 arch=(x86_64)
 url='https://github.com/jerzytab/PongoCAD'
 license=(GPL-3.0-or-later)
-depends=(glibc gcc-libs hicolor-icon-theme qt6-base qt6-svg)
+depends=(glibc gcc-libs hicolor-icon-theme qt6-base qt6-svg qt6-webengine)
 optdepends=('python: scripts' 'qt6-imageformats: more kinds of pictures' 'qt6-wayland: windows without X11')
 options=(!debug)
 

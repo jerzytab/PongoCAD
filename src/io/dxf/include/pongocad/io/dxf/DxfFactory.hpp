@@ -8,7 +8,8 @@
 namespace pongocad::io::dxf {
 
 /// The only way to get a DXF reader or writer: callers never see libdxfrw.
-[[nodiscard]] std::unique_ptr<IDxfReader> makeDxfReader();
+/// Without `pageSizes` pages of PDF files have the size they had when PongoCAD saved the file, or that of A4.
+[[nodiscard]] std::unique_ptr<IDxfReader> makeDxfReader(PageSizes pageSizes = {});
 [[nodiscard]] std::unique_ptr<IDxfWriter> makeDxfWriter();
 
 } // namespace pongocad::io::dxf

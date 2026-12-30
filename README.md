@@ -55,7 +55,7 @@ The name comes from *Pongo*, the Latin name of the orangutan you can see in the 
 
 ### Reuse your work
 - Blocks with attributes, adjustable sizes and several looks
-- Other drawings and images placed as a background
+- Other drawings, images and pages of PDF files placed as a background
 - A library of symbols, with more to download from the [Marketplace](https://gitea.jerzytab.pl/jerzytab/PongoCAD-Marketplace)
 
 ### Print and share

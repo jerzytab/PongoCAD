@@ -126,7 +126,7 @@ TEST_CASE("A row of the application menu shows its options", "[ui][menu]") {
 
     office.button(office.menu, "Import")->click(); // has no command of its own
     CHECK(office.menu->isVisible());
-    CHECK(office.options() == list({"Obiekty z rysunku", "Rysunek jako podkład", "Obraz"}));
+    CHECK(office.options() == list({"Obiekty z rysunku", "Rysunek jako podkład", "Obraz", "PDF"}));
     office.point("Drukuj");
     office.wait(250);
     CHECK(office.options() == list({"Drukuj", "(Ustawienia strony)"})); // the model has no page

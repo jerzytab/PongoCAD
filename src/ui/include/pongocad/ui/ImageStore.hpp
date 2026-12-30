@@ -1,5 +1,7 @@
 #pragma once
 
+#include <pongocad/core/model/RasterImage.hpp>
+
 #include <QHash>
 #include <QImage>
 #include <QObject>
@@ -16,12 +18,25 @@
 
 namespace pongocad::ui {
 
+/// What a picture is read from.
+struct PictureSource {
+    QString file;
+    int page{0}; ///< of a PDF, from 1; 0 for a file with a picture
+
+    PictureSource() = default;
+    PictureSource(const QString& path, int number = 0) : file{path}, page{number} {} // NOLINT: most pictures are only a file
+    explicit PictureSource(const core::model::RasterImage& image) : file{QString::fromStdString(image.file)}, page{image.page} {}
+
+    [[nodiscard]] bool operator==(const PictureSource&) const noexcept = default;
+    friend size_t qHash(const PictureSource& source, size_t seed = 0) noexcept { return qHashMulti(seed, source.file, source.page); }
+};
+
 /// Reads a part of a picture (PNG, JPG, TIFF, BMP, GIF) made smaller to fit
 /// `most`; never larger than in the file. From any thread.
-[[nodiscard]] std::expected<QImage, QString> readPicture(const QString& file, const QRect& part, const QSize& most);
+[[nodiscard]] std::expected<QImage, QString> readPicture(const PictureSource& source, const QRect& part, const QSize& most);
 
-/// Its size in pixels. Reads only the beginning of the file.
-[[nodiscard]] std::expected<QSize, QString> pictureSize(const QString& file);
+/// Its size in pixels, for a page RasterImage::kPagePixelsPerInch. Reads only the beginning of the file.
+[[nodiscard]] std::expected<QSize, QString> pictureSize(const PictureSource& source);
 
 /// For windows that ask for a file.
 [[nodiscard]] QString imageFilter();
@@ -44,11 +59,11 @@ public:
 
     /// The one to draw, at best with `shrink` pixels of the file in one of the
     /// screen; asks for what is still missing. Later ones go over the earlier.
-    [[nodiscard]] std::vector<Piece> pieces(const QString& file, const QRect& seen, double shrink);
-    [[nodiscard]] State state(const QString& file);
+    [[nodiscard]] std::vector<Piece> pieces(const PictureSource& source, const QRect& seen, double shrink);
+    [[nodiscard]] State state(const PictureSource& source);
     /// The size the file has now; empty until it is read.
-    [[nodiscard]] QSize size(const QString& file) const;
-    /// Reads it again when it is next drawn, which loaded() asks for.
+    [[nodiscard]] QSize size(const PictureSource& source) const;
+    /// Reads it, and all its pages, again when it is next drawn, which loaded() asks for.
     void forget(const QString& file);
     /// Until everything asked for is read.
     void waitForAll();
@@ -76,11 +91,11 @@ private:
     };
 
     explicit ImageStore(QObject* parent);
-    Picture& pictureOf(const QString& file);
-    void ask(const QString& file, Picture& picture, const QRect& seen, int level);
+    Picture& pictureOf(const PictureSource& source);
+    void ask(const PictureSource& source, Picture& picture, const QRect& seen, int level);
     void dropOld();
 
-    QHash<QString, Picture> pictures_;
+    QHash<PictureSource, Picture> pictures_;
     QThreadPool pool_;
     std::uint64_t clock_{0};
 };

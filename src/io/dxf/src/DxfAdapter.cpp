@@ -13,6 +13,7 @@
 #include "DxfLeaderStyles.hpp"
 #include "DxfMultileaders.hpp"
 #include "DxfMultilines.hpp"
+#include "DxfPdfUnderlays.hpp"
 #include "DxfGroups.hpp"
 #include "DxfHyperlinks.hpp"
 #include "DxfImages.hpp"
@@ -391,6 +392,7 @@ struct RawFile {
     std::vector<geo::Region> regions;
     std::vector<geo::Hatch> wipeouts;
     RawMultilines multilines;
+    std::vector<RawPdfUnderlay> underlays;
     RoundDimensions rounds;
     std::unordered_map<std::uint64_t, std::vector<geo::LineSegment>> breaks; ///< by dimension
     std::vector<RawViewport> viewports; ///< in file order
@@ -674,6 +676,14 @@ public:
         if (const auto index = multilineIndex(data.text)) {
             if (*index < raw_.multilines.lines.size()) {
                 add(data, raw_.multilines.lines[*index]);
+            }
+            return;
+        }
+        if (const auto index = pdfUnderlayIndex(data.text)) {
+            if (*index < raw_.underlays.size() && raw_.underlays[*index].image.isValid()) {
+                add(data, raw_.underlays[*index].image);
+            } else {
+                skip("PDFUNDERLAY");
             }
             return;
         }
@@ -1544,7 +1554,7 @@ private:
     void nameImages(std::vector<PendingEntity>& entities) {
         std::erase_if(entities, [this](PendingEntity& entity) {
             auto* image = std::get_if<model::RasterImage>(&entity.geometry);
-            if (image == nullptr) {
+            if (image == nullptr || image->page > 0) {
                 return false;
             }
             const auto file = imageFiles_.find(image->file);
@@ -2858,6 +2868,10 @@ RawFile prepareFile(const std::filesystem::path& path) {
     cleaned = multilinesAsTexts(cleaned, multilines, [&](std::string_view name) {
         return plainFromText(codec.toUtf8(std::string{name}));
     });
+    std::vector<RawPdfUnderlay> underlays;
+    cleaned = pdfUnderlaysAsTexts(cleaned, underlays, [&](std::string_view name) {
+        return plainFromText(codec.toUtf8(std::string{name}));
+    });
     RoundDimensions rounds;
     cleaned = roundDimensionsAsUsual(cleaned, rounds);
     if (renamed || cleaned != content) {
@@ -2869,6 +2883,7 @@ RawFile prepareFile(const std::filesystem::path& path) {
     file.regions = std::move(regions);
     file.wipeouts = std::move(wipeouts);
     file.multilines = std::move(multilines);
+    file.underlays = std::move(underlays);
     file.rounds = std::move(rounds);
     file.breaks = dimensionBreaksIn(content);
     file.layerStates = layerStatesIn(content);
@@ -2909,6 +2924,8 @@ RawFile prepareFile(const std::filesystem::path& path) {
 
 class LibDxfrwReader final : public IDxfReader {
 public:
+    explicit LibDxfrwReader(PageSizes pageSizes) : pageSizes_{std::move(pageSizes)} {}
+
     std::expected<ImportResult, DxfError> readFile(const std::filesystem::path& filePath, const std::filesystem::path& folder) override {
         std::error_code ec;
         if (!std::filesystem::is_regular_file(filePath, ec)) {
@@ -2926,6 +2943,11 @@ public:
             const auto file = referencePath(reference.second, raw.folder).generic_u8string();
             reference.second = {file.begin(), file.end()};
         }
+        for (auto& underlay : raw.underlays) {
+            const auto file = referencePath(underlay.image.file, raw.folder).generic_u8string();
+            underlay.image.file = {file.begin(), file.end()};
+            givePageSize(underlay, pageSizes_ ? pageSizes_(underlay.image.file, underlay.image.page) : std::nullopt);
+        }
         Collector collector{std::move(raw)};
         dxfRW reader{scratch.narrow().c_str()};
         if (!reader.read(&collector, true)) {
@@ -2933,6 +2955,9 @@ public:
         }
         return collector.finish(utf8(filePath.stem()));
     }
+
+private:
+    PageSizes pageSizes_;
 };
 
 // ---------------------------------------------------------------------------
@@ -2997,6 +3022,7 @@ public:
     [[nodiscard]] const std::vector<const model::Insert*>& inserts() const noexcept { return inserts_; }
     [[nodiscard]] const std::vector<const model::RasterImage*>& images() const noexcept { return images_; }
     [[nodiscard]] const std::vector<const model::Multiline*>& multilines() const noexcept { return multilines_; }
+    [[nodiscard]] const std::vector<const model::RasterImage*>& underlays() const noexcept { return underlays_; }
     /// Height of the model shown by every viewport written, in file order.
     [[nodiscard]] const std::vector<ViewContents>& views() const noexcept { return views_; }
 
@@ -3258,6 +3284,16 @@ public:
             || std::ranges::any_of(document_.blocks(), [&](const auto& b) { return std::ranges::any_of(b->entities, told); })) {
             DRW_AppId application;
             application.name = kDataApplication;
+            writer_.writeAppId(&application);
+        }
+        const auto isPage = [](const model::Entity& e) {
+            const auto* image = std::get_if<model::RasterImage>(&e.geometry);
+            return image != nullptr && image->page > 0;
+        };
+        if (std::ranges::any_of(entities_, isPage)
+            || std::ranges::any_of(document_.blocks(), [&](const auto& b) { return std::ranges::any_of(b->entities, isPage); })) {
+            DRW_AppId application;
+            application.name = kPdfApplication;
             writer_.writeAppId(&application);
         }
         if (!tableBlocks_.empty() || marked || symbols) {
@@ -3642,6 +3678,14 @@ private:
     }
 
     void write(const model::Entity& entity, const model::RasterImage& g) {
+        if (g.page > 0) {
+            DRW_Text mark; // withPdfUnderlays() puts the PDFUNDERLAY in its place
+            setCommon(mark, entity);
+            mark.text = pdfUnderlayMark(underlays_.size());
+            writer_.writeText(&mark);
+            underlays_.push_back(&g);
+            return;
+        }
         DRW_Image out;
         setCommon(out, entity);
         out.basePoint = coord(g.position);
@@ -3922,6 +3966,7 @@ private:
     std::vector<const model::Insert*> inserts_;
     std::vector<const model::RasterImage*> images_;
     std::vector<const model::Multiline*> multilines_;
+    std::vector<const model::RasterImage*> underlays_;
     std::vector<const geo::Table*> tables_;
     std::unordered_map<const geo::Table*, std::string> tableBlocks_;
     int dimensionsWritten_{0};
@@ -4177,6 +4222,7 @@ void completeFile(
     const std::vector<const model::Insert*>& inserts,
     const std::vector<const model::RasterImage*>& images,
     const std::vector<const model::Multiline*>& multilines,
+    const std::vector<const model::RasterImage*>& underlays,
     const std::vector<ViewContents>& views,
     const std::vector<ChangedCopy>& copies,
     const std::vector<TiedSpace>& tied
@@ -4617,6 +4663,7 @@ void completeFile(
     out = withAnnotations(textsAsTables(textsAsAttributes(out)), document, annotations);
     out = withGroups(withDimensionBreaks(withRoundDimensions(withDynamicBlocks(out, document, copies, tied))), document);
     out = withObjectData(std::move(out), document, data);
+    out = withPdfUnderlays(std::move(out), underlays, [](const std::string& file) { return textFromPlain(file); });
     std::ofstream file{path, std::ios::binary | std::ios::trunc};
     file.write(out.data(), static_cast<std::streamsize>(out.size()));
 }
@@ -4650,6 +4697,7 @@ public:
         std::vector<const model::Insert*> inserts;
         std::vector<const model::RasterImage*> images;
         std::vector<const model::Multiline*> multilines;
+        std::vector<const model::RasterImage*> underlays;
         std::vector<ViewContents> views;
         {
             dxfRW writer{scratch.narrow().c_str()};
@@ -4673,6 +4721,7 @@ public:
             inserts = emitter.inserts();
             images = emitter.images();
             multilines = emitter.multilines();
+            underlays = emitter.underlays();
             views = emitter.views();
         }
         // dxfRW::write reports success even when it could not open the file.
@@ -4680,7 +4729,7 @@ public:
         if (!std::filesystem::exists(scratch.path(), ec) || std::filesystem::file_size(scratch.path(), ec) == 0) {
             return fail(std::string{shown("A temporary DXF file cannot be created")});
         }
-        completeFile(scratch.path(), document, linetypeScales, hiddenIn, hyperlinks, data, ids, annotated, annotations, hatches, marks, regions, splines, leaders, inserts, images, multilines, views, copies, tiedSpaces(document, sheetBlock));
+        completeFile(scratch.path(), document, linetypeScales, hiddenIn, hyperlinks, data, ids, annotated, annotations, hatches, marks, regions, splines, leaders, inserts, images, multilines, underlays, views, copies, tiedSpaces(document, sheetBlock));
         // Next to the old file, then in its place: it stays whole if this fails.
         // (copy_file() of the runtime that comes with Qt cannot overwrite.)
         auto fresh = filePath;
@@ -4701,8 +4750,8 @@ public:
 
 } // namespace
 
-std::unique_ptr<IDxfReader> makeDxfReader() {
-    return std::make_unique<LibDxfrwReader>();
+std::unique_ptr<IDxfReader> makeDxfReader(PageSizes pageSizes) {
+    return std::make_unique<LibDxfrwReader>(std::move(pageSizes));
 }
 
 std::unique_ptr<IDxfWriter> makeDxfWriter() {

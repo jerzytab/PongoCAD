@@ -476,6 +476,9 @@ QJsonObject geometryObject(const model::EntityGeometry& geometry) {
                         object.insert(QLatin1String{key}, value);
                     }
                 }
+                if (g.page > 0) { // since schema 65
+                    object.insert("page", g.page);
+                }
                 if (!g.transparent) { // since schema 58
                     object.insert("opaque", true);
                 }
@@ -2717,6 +2720,7 @@ Result<model::EntityGeometry> readGeometry(
         if (!clip) return std::unexpected{clip.error()};
         const auto whole = [&](const char* key, int usual) { return object.value(QLatin1String{key}).toInt(usual); };
         model::RasterImage image;
+        image.page = whole("page", 0);
         image.pixelsWide = whole("pixels_wide", 0);
         image.pixelsHigh = whole("pixels_high", 0);
         image.position = *position;
@@ -3423,8 +3427,8 @@ std::uint32_t neededVersion(const model::Document& document) {
             if (model::isAnnotative(entity.geometry)) {
                 needed = std::max(needed, 35U);
             }
-            if (std::holds_alternative<model::RasterImage>(entity.geometry)) {
-                needed = std::max(needed, 33U);
+            if (const auto* image = std::get_if<model::RasterImage>(&entity.geometry)) {
+                needed = std::max(needed, image->page > 0 ? 65U : 33U);
             }
             if (std::holds_alternative<geo::ConstructionLine>(entity.geometry)) {
                 needed = std::max(needed, 17U);

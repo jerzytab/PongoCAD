@@ -111,6 +111,7 @@ CadIconId commandIcon(std::string_view name) noexcept {
         {"XATTACH", CadIconId::ExternalRefs},
         {"XCLIP", CadIconId::ExternalRefs},
         {"IMAGEATTACH", CadIconId::RasterImage},
+        {"PDFATTACH", CadIconId::PdfUnderlay},
         {"FITIMAGE", CadIconId::RasterImage},
         {"IMAGECLIP", CadIconId::RasterImage},
         {"PACKAGE", CadIconId::Library},

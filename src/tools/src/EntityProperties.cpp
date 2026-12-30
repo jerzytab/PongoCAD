@@ -949,7 +949,7 @@ std::string_view entityTypeName(const model::EntityGeometry& geometry) noexcept 
             [](const geo::Spline&) { return std::string_view{"Spline"}; },
             [](const model::Insert&) { return std::string_view{"Block reference"}; },
             [](const model::SheetView&) { return std::string_view{"Viewport"}; },
-            [](const model::RasterImage&) { return std::string_view{"Image"}; },
+            [](const model::RasterImage& i) { return std::string_view{i.page > 0 ? "PDF underlay" : "Image"}; },
         },
         geometry
     );
@@ -1183,6 +1183,12 @@ PropertySheet describeSelection(const model::Document& document, std::span<const
                     row.value = *file;
                 }
                 sheet.rows.push_back(std::move(row));
+                const auto page = common<int>(
+                    entities, [](const model::Entity& e) { return std::get<model::RasterImage>(e.geometry).page; }, std::equal_to<>{}
+                );
+                if (page && *page > 0) {
+                    sheet.rows.push_back({"page", "Image", "Page", PropertyKind::Text, std::to_string(*page), true});
+                }
                 appendGeometryRows(sheet, entities, ucs, imageProperties());
             },
             [&](const model::Insert&) {

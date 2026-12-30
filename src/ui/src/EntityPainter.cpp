@@ -545,7 +545,7 @@ void EntityPainter::drawPictures(QPainter& painter, const core::model::Entity& e
 
 void EntityPainter::drawPicture(QPainter& painter, const core::model::RasterImage& image) const {
     namespace geo = core::geometry;
-    const auto file = QString::fromStdString(image.file);
+    const PictureSource file{image};
     auto& store = ImageStore::instance();
     const auto printed = style_.printing ? pictureSize(file) : std::expected<QSize, QString>{};
     if (style_.printing ? !printed : store.state(file) != ImageStore::State::Ready) {
@@ -591,6 +591,8 @@ void EntityPainter::drawPicture(QPainter& painter, const core::model::RasterImag
         pieces = store.pieces(file, part, 1.0 / std::max(across, up));
     }
 
+    // Lines of a page are made for white paper.
+    const bool turned = image.page > 0 && image.transparent && !style_.onPaper && !isLight(style_.background);
     painter.save();
     painter.setRenderHint(QPainter::SmoothPixmapTransform, style_.printing || !document_.imageSettings().draft);
     if (image.isClipped()) {
@@ -620,7 +622,7 @@ void EntityPainter::drawPicture(QPainter& painter, const core::model::RasterImag
         QRectF from{(here.x() - piece.part.x()) * sx, (here.y() - piece.part.y()) * sy, here.width() * sx, here.height() * sy};
         const QRectF to = here.translated(-part.x(), -part.y());
         const bool filled = !image.transparent && piece.image.hasAlphaChannel();
-        if (!filled && image.brightness == core::model::RasterImage::kNormal && image.contrast == core::model::RasterImage::kNormal) {
+        if (!filled && !turned && image.brightness == core::model::RasterImage::kNormal && image.contrast == core::model::RasterImage::kNormal) {
             painter.drawImage(to, piece.image, from);
             continue;
         }
@@ -628,6 +630,8 @@ void EntityPainter::drawPicture(QPainter& painter, const core::model::RasterImag
         auto changed = withLook(piece.image.copy(whole), image.brightness, image.contrast);
         if (filled) {
             changed = onWhite(changed);
+        } else if (turned) {
+            changed = forDark(changed);
         }
         painter.drawImage(to, changed, from.translated(-whole.x(), -whole.y()));
     }
@@ -635,8 +639,7 @@ void EntityPainter::drawPicture(QPainter& painter, const core::model::RasterImag
 }
 
 void EntityPainter::drawMissing(QPainter& painter, const core::model::RasterImage& image, const QPen& pen) const {
-    const auto file = QString::fromStdString(image.file);
-    if (ImageStore::instance().state(file) != ImageStore::State::Missing) {
+    if (ImageStore::instance().state(PictureSource{image}) != ImageStore::State::Missing) {
         return;
     }
     const auto box = image.boundingBox();
@@ -644,8 +647,7 @@ void EntityPainter::drawMissing(QPainter& painter, const core::model::RasterImag
     painter.setPen(pen);
     painter.drawText(
         place, Qt::AlignCenter | Qt::TextSingleLine,
-        painter.fontMetrics().elidedText(tl(
-            "Missing image: ") + QString::fromStdString(image.fileName()), Qt::ElideMiddle, qRound(place.width()) - 8)
+        painter.fontMetrics().elidedText(tl(image.page > 0 ? "Missing PDF page: " : "Missing image: ") + QString::fromStdString(image.fileName()), Qt::ElideMiddle, qRound(place.width()) - 8)
     );
 }
 

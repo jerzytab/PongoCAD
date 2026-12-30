@@ -285,6 +285,7 @@ private:
         put(image.u);
         put(image.v);
         put(std::string_view{image.file}.substr(image.file.find_last_of('/') + 1)); // the folder may be another one
+        put(image.page);
         put(image.brightness);
         put(image.contrast);
         put(image.fade);

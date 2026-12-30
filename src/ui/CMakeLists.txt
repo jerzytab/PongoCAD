@@ -249,6 +249,8 @@ add_library(pongocad_ui STATIC
     include/pongocad/ui/ImageStore.hpp
     include/pongocad/ui/AttachImageDialog.hpp
     src/AttachImageDialog.cpp
+    include/pongocad/ui/AttachPdfDialog.hpp
+    src/AttachPdfDialog.cpp
     include/pongocad/ui/ImageAdjustDialog.hpp
     src/ImageAdjustDialog.cpp
     src/PictureLook.cpp
@@ -260,6 +262,8 @@ add_library(pongocad_ui STATIC
     src/MainWindowImages.cpp
     src/WorldFile.cpp
     src/ReadPicture.cpp
+    include/pongocad/ui/ReadPdf.hpp
+    src/ReadPdf.cpp
     src/LayoutTabButton.hpp
     src/LayoutTabButton.cpp
     src/LinetypeDialog.cpp
@@ -326,6 +330,13 @@ target_link_libraries(pongocad_ui
         pongocad_warnings
         pongocad_sanitizers
 )
+
+if(TARGET Qt6::Pdf)
+    target_link_libraries(pongocad_ui PRIVATE Qt6::Pdf)
+    target_compile_definitions(pongocad_ui PRIVATE PONGOCAD_READS_PDF)
+else()
+    message(STATUS "Qt PDF not found: PDF files cannot be attached to drawings")
+endif()
 
 if(WIN32)
     target_link_libraries(pongocad_ui PRIVATE windowscodecs ole32 uuid)

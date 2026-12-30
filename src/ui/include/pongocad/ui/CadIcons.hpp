@@ -62,6 +62,7 @@ enum class CadIconId {
     Redraw,
     NamedViews,
     RasterImage,
+    PdfUnderlay,
     FieldText,
     NewLayout,
     LayoutFromTemplate,

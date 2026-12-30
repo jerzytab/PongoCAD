@@ -1,5 +1,7 @@
 #include <pongocad/ui/DocumentFile.hpp>
 
+#include <pongocad/ui/ReadPdf.hpp>
+
 #include <pongocad/core/model/References.hpp>
 #include <pongocad/io/dxf/DxfFactory.hpp>
 #include <pongocad/io/dxf/ReferencePath.hpp>
@@ -75,7 +77,15 @@ std::expected<LoadedDrawing, QString> readDrawing(const std::filesystem::path& p
         loaded->setName(std::string{stem.begin(), stem.end()});
         return LoadedDrawing{std::move(*loaded)};
     }
-    auto imported = io::dxf::makeDxfReader()->readFile(path, folder);
+    const auto pageSize = [](const std::string& file, int page) -> std::optional<core::geometry::Vec2> {
+        const auto pages = pdfPages(QString::fromStdString(file));
+        if (!pages || page < 1 || static_cast<std::size_t>(page) > pages->size()) {
+            return std::nullopt;
+        }
+        const auto& size = (*pages)[static_cast<std::size_t>(page) - 1];
+        return core::geometry::Vec2{size.width(), size.height()};
+    };
+    auto imported = io::dxf::makeDxfReader(pageSize)->readFile(path, folder);
     if (!imported) {
         return std::unexpected{QString::fromStdString(imported.error().message)};
     }

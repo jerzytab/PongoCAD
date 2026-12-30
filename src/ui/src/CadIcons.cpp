@@ -885,6 +885,16 @@ QIcon CadIcons::icon(CadIconId id, int size) {
             p.drawEllipse(QPointF{7.0, 7.0}, 1.8, 1.8);
             break;
         }
+        case CadIconId::PdfUnderlay: {
+            drawPaperSheet(p, 4.0, 2.5, 12.0, 15.0);
+            p.setPen(QPen{kAccentBlue, 1.1});
+            p.drawLine(QPointF{6.0, 7.5}, QPointF{11.5, 7.5});
+            p.drawLine(QPointF{6.0, 9.5}, QPointF{14.0, 9.5});
+            p.setPen(Qt::NoPen);
+            p.setBrush(QColor{0xdb, 0x5c, 0x5c});
+            p.drawRect(QRectF{2.5, 11.5, 11.0, 4.0});
+            break;
+        }
         case CadIconId::FieldText: {
             drawPaperSheet(p, 3.0, 3.0, 14.0, 14.0);
             QFont f = p.font();

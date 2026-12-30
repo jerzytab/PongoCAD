@@ -1,4 +1,4 @@
-// MainWindow: pictures under the drawing (IMAGEATTACH, FITIMAGE, IMAGECLIP).
+// MainWindow: pictures under the drawing (IMAGEATTACH, PDFATTACH, FITIMAGE, IMAGECLIP).
 
 #include <pongocad/ui/MainWindow.hpp>
 
@@ -7,8 +7,10 @@
 
 #include <pongocad/core/commands/Images.hpp>
 #include <pongocad/ui/AttachImageDialog.hpp>
+#include <pongocad/ui/AttachPdfDialog.hpp>
 #include <pongocad/ui/CanvasWidget.hpp>
 #include <pongocad/ui/ImageStore.hpp>
+#include <pongocad/ui/ReadPdf.hpp>
 #include <pongocad/ui/ReferencesDialog.hpp>
 #include <pongocad/ui/WorldFile.hpp>
 
@@ -35,6 +37,7 @@ double rounded(double value) {
 
 void MainWindow::registerImageCommands() {
     commandHandlers_.insert_or_assign("IMAGEATTACH", [this] { askForImage(); });
+    commandHandlers_.insert_or_assign("PDFATTACH", [this] { askForPdf(); });
     commandHandlers_.insert_or_assign("FITIMAGE", [this] { canvasWidget_->startDrawTool(tools::ToolKind::AlignImage); });
     commandHandlers_.insert_or_assign("IMAGECLIP", [this] { canvasWidget_->startDrawTool(tools::ToolKind::ClipImage); });
     commandHandlers_.insert_or_assign("IMAGEFRAME", [this] { canvasWidget_->startDrawTool(tools::ToolKind::ImageFrames); });
@@ -61,14 +64,42 @@ void MainWindow::askForImage() {
         return;
     }
     if (dialog.pickPosition()) {
-        auto& settings = canvasWidget_->toolSettings();
-        settings.pickedPoint.reset();
-        settings.pickPrompt = "IMAGEATTACH Specify the lower left corner:";
-        imageDraft_ = ImageDraft{dialog.image(), dialog.locked()};
-        canvasWidget_->startDrawTool(tools::ToolKind::PickPoint);
+        pickImagePlace(dialog.image(), dialog.locked());
     } else {
         attachImage(dialog.image(), dialog.locked());
     }
+}
+
+void MainWindow::askForPdf() {
+    canvasWidget_->cancelActiveTool();
+    if (!canReadPdf()) {
+        appendHistory(tl("PDFATTACH This version of PongoCAD was built without reading PDF files."));
+        return;
+    }
+    const QString chosen = QFileDialog::getOpenFileName(this, tl("Attach PDF"), startFolder(), pdfFilter());
+    if (chosen.isEmpty()) {
+        return;
+    }
+    const QString file = QDir::cleanPath(QFileInfo{chosen}.absoluteFilePath());
+    const auto pages = pdfPages(file);
+    if (!pages) {
+        QMessageBox::warning(this, tl("Attach PDF"), pages.error());
+        return;
+    }
+    // Sheets are in millimetres, whatever the unit of the model.
+    const bool onSheet = document_.currentSpace() != core::model::SpaceId{};
+    AttachPdfDialog dialog{file, *pages, onSheet ? core::model::DrawingUnits{} : document_.units(), this};
+    if (dialog.exec() == QDialog::Accepted) {
+        pickImagePlace(dialog.image(), dialog.locked());
+    }
+}
+
+void MainWindow::pickImagePlace(const core::model::RasterImage& image, bool locked) {
+    auto& settings = canvasWidget_->toolSettings();
+    settings.pickedPoint.reset();
+    settings.pickPrompt = image.page > 0 ? "PDFATTACH Specify the lower left corner:" : "IMAGEATTACH Specify the lower left corner:";
+    imageDraft_ = ImageDraft{image, locked};
+    canvasWidget_->startDrawTool(tools::ToolKind::PickPoint);
 }
 
 void MainWindow::imagePickEnded(tools::ToolKind kind) {
@@ -78,7 +109,7 @@ void MainWindow::imagePickEnded(tools::ToolKind kind) {
     auto draft = *std::exchange(imageDraft_, std::nullopt);
     const auto point = canvasWidget_->toolSettings().pickedPoint;
     if (!point) {
-        appendHistory(tl("IMAGEATTACH Canceled, nothing was attached."));
+        appendHistory(tl(draft.image.page > 0 ? "PDFATTACH Canceled, nothing was attached." : "IMAGEATTACH Canceled, nothing was attached."));
         return;
     }
     draft.image.position = *point;
@@ -93,7 +124,8 @@ void MainWindow::attachImage(const core::model::RasterImage& image, bool locked)
     if (wasEmpty || !canvasWidget_->viewport().visibleWorldBounds().intersects(image.boundingBox())) {
         canvasWidget_->zoomExtents(); // maps lie far from 0,0
     }
-    appendHistory(tl("IMAGEATTACH “%1” attached. Fit it with two points: FITIMAGE, list: EXTERNALREFERENCES (XR).%2")
+    appendHistory(tl(image.page > 0 ? "PDFATTACH “%1” attached. Fit it with two points: FITIMAGE, list: EXTERNALREFERENCES (XR).%2"
+                                    : "IMAGEATTACH “%1” attached. Fit it with two points: FITIMAGE, list: EXTERNALREFERENCES (XR).%2")
                       .arg(name, locked ? tl(" To move it, unlock the layer “Podkład”.") : QString{}));
 }
 

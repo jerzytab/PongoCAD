@@ -332,6 +332,7 @@ QJsonObject fields(const model::EntityGeometry& geometry) {
                {name("rotation"), hatch->rotation.degrees()}};
     } else if (const auto* image = std::get_if<model::RasterImage>(&geometry)) {
         out = {{name("file"), text(image->file)},
+               {name("page"), image->page},
                {name("position"), json(image->position)},
                {name("width"), image->width()},
                {name("height"), image->height()},

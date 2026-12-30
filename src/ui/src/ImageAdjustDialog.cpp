@@ -34,9 +34,9 @@ ImageAdjustDialog::ImageAdjustDialog(const Image& image, QWidget* parent) : QDia
     sample_->setMinimumWidth(kSample.width());
     layout->addWidget(sample_);
 
-    const auto file = QString::fromStdString(image.file);
-    if (const auto size = pictureSize(file)) {
-        if (auto read = readPicture(file, QRect{{}, *size}, size->scaled(kSample, Qt::KeepAspectRatio).boundedTo(*size))) {
+    const PictureSource source{image};
+    if (const auto size = pictureSize(source)) {
+        if (auto read = readPicture(source, QRect{{}, *size}, size->scaled(kSample, Qt::KeepAspectRatio).boundedTo(*size))) {
             picture_ = std::move(*read);
         }
     }

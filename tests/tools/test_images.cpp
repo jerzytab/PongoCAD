@@ -153,8 +153,8 @@ TEST_CASE("Another file keeps the width of the picture", "[images]") {
     REQUIRE(files.size() == 1);
     CHECK(files.front().images == 1);
     CHECK(files.front().inBlocks == 1);
-    CHECK_FALSE(commands::setImageFile(host.doc, scan().file, scan().file, 200, 100));
-    host.execute(commands::setImageFile(host.doc, scan().file, "C:/nowy.tif", 400, 400));
+    CHECK_FALSE(commands::setImageFile(host.doc, scan().file, scan().file, {{0, {200, 100}}}));
+    host.execute(commands::setImageFile(host.doc, scan().file, "C:/nowy.tif", {{0, {400, 400}}}));
     CHECK(shown(host).file == "C:/nowy.tif");
     CHECK(geo::areClose(shown(host).v, {0.0, 20.0}));
     CHECK(std::get<model::RasterImage>(host.doc.findBlock("SKAN")->entities.front().geometry).pixelsWide == 400);
@@ -162,6 +162,30 @@ TEST_CASE("Another file keeps the width of the picture", "[images]") {
     CHECK(shown(host).pixelsHigh == 100);
     host.execute(commands::detachImage(host.doc, scan().file));
     CHECK(commands::imageFiles(host.doc).front().images == 0);
+}
+
+TEST_CASE("Pages of one PDF have their own sizes and names", "[images][pdf]") {
+    FakeHost host;
+    auto page = scan();
+    page.file = "C:/plan.pdf";
+    for (const int number : {1, 3}) {
+        page.page = number;
+        host.doc.addEntity(page);
+    }
+    namespace commands = pongocad::core::commands;
+    const auto files = commands::imageFiles(host.doc);
+    REQUIRE(files.size() == 1);
+    CHECK(files.front().pages == std::set{1, 3});
+    host.execute(commands::setImageFile(host.doc, page.file, page.file, {{1, {200, 100}}, {3, {100, 100}}}));
+    CHECK(geo::areClose(std::get<model::RasterImage>(host.doc.entities().front().geometry).v, {0.0, 10.0}));
+    CHECK(geo::areClose(std::get<model::RasterImage>(host.doc.entities().back().geometry).v, {0.0, 20.0}));
+
+    const std::vector ids{host.doc.entities().back().id};
+    const auto sheet = describeSelection(host.doc, ids);
+    CHECK(sheet.title == "Podkład PDF");
+    const auto row = std::ranges::find(sheet.rows, "page", &PropertyRow::key);
+    REQUIRE(row != sheet.rows.end());
+    CHECK(row->value == PropertyValue{std::string{"3"}});
 }
 
 TEST_CASE("Properties of a picture", "[images][properties]") {
