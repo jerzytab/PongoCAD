@@ -16,6 +16,7 @@ struct GitCall {
     QString folder;
     QStringList arguments;
     QByteArray input{};
+    bool network{false};                      ///< may talk to a server
     int alsoFine{0};                          ///< an exit code that is not a failure either
     int longest{60'000};                      ///< in milliseconds
     const std::atomic<bool>* stop{nullptr}; ///< gives up once it is true
@@ -23,6 +24,7 @@ struct GitCall {
 
 /// What git has written. Errors are messages for the user. The repository may
 /// come from anybody: no pager, file watcher nor download of what is missing.
+/// Passwords in addresses are left out of messages.
 [[nodiscard]] std::expected<QByteArray, QString> askGit(const GitCall& call);
 
 } // namespace pongocad::ui

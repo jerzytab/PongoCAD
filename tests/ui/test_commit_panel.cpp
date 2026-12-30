@@ -285,6 +285,134 @@ TEST_CASE("A drawing is compared with the last commit", "[ui][commit]") {
     CHECK(dialog->findChild<QTreeWidget*>()->topLevelItem(0)->text(0) == QStringLiteral("Dodane (2)"));
 }
 
+TEST_CASE("Commits are sent to the server", "[ui][commit][send]") {
+    const Repository repository;
+    CHECK(repository.state().server.isEmpty());
+    const QTemporaryDir server;
+    repository.git({"init", "-q", "--bare", "-b", "main", server.path()});
+    repository.git({"remote", "add", "origin", server.path()});
+    auto state = repository.state();
+    CHECK(state.server == QStringLiteral("origin"));
+    CHECK(state.serverBranch.isEmpty());
+    CHECK(state.unsent == 1);
+    CHECK(state.sendingRuns == QStringList{server.path()}); // a place on this computer has hooks of its own
+
+    const auto send = [&] {
+        const auto done = ui::sendCommits(repository.state());
+        INFO((done ? QString{} : done.error()).toStdString());
+        REQUIRE(done);
+    };
+    send();
+    state = repository.state();
+    CHECK(state.serverBranch == QStringLiteral("refs/heads/main"));
+    CHECK(state.unsent == 0);
+    repository.save(lines(2), QStringLiteral("plan.pongo"));
+    repository.git({"commit", "-q", "-a", "-m", "Second"});
+    CHECK(repository.state().unsent == 1);
+    send();
+    CHECK(repository.git({"--git-dir", server.path(), "log", "-1", "--format=%s", "main"}) == QStringLiteral("Second"));
+
+    // Somebody else was first: their commit stays.
+    const QTemporaryDir other;
+    repository.git({"clone", "-q", server.path(), other.path()});
+    repository.git({"-C", other.path(), "-c", "user.name=B", "-c", "user.email=b@example.com", "commit", "-q", "--allow-empty", "-m", "Theirs"});
+    repository.git({"-C", other.path(), "push", "-q"});
+    repository.save(lines(3), QStringLiteral("plan.pongo"));
+    repository.git({"commit", "-q", "-a", "-m", "Mine"});
+    const auto refused = ui::sendCommits(repository.state());
+    REQUIRE_FALSE(refused);
+    CHECK(refused.error().contains(QStringLiteral("Na serwerze są commity")));
+    CHECK(repository.git({"--git-dir", server.path(), "log", "-1", "--format=%s", "main"}) == QStringLiteral("Theirs"));
+}
+
+TEST_CASE("What sending would run is told", "[ui][commit][send]") {
+    const Repository repository;
+    repository.git({"remote", "add", "origin", "https://example.com/drawings.git"});
+    CHECK(repository.state().sendingRuns.isEmpty());
+    for (const auto* address : {"git@example.com:drawings.git", "ssh://git@example.com/drawings.git"}) {
+        repository.git({"remote", "set-url", "origin", QString::fromLatin1(address)});
+        CHECK(repository.state().sendingRuns.isEmpty());
+    }
+    for (const auto* address : {"ext::sh -c ran", "../evil", "C:/evil", "file:///evil", "-x@y:z"}) {
+        CAPTURE(address);
+        repository.git({"config", "remote.origin.url", QString::fromLatin1(address)});
+        CHECK(repository.state().sendingRuns == QStringList{QString::fromLatin1(address)});
+    }
+    // An address that turns into another one.
+    repository.git({"remote", "set-url", "origin", "https://example.com/drawings.git"});
+    repository.git({"config", "url.../evil.pushInsteadOf", "https://example.com/"});
+    CHECK(repository.state().sendingRuns.size() == 1);
+    repository.git({"config", "--unset", "url.../evil.pushInsteadOf"});
+    repository.git({"config", "core.sshCommand", "ran"});
+    repository.git({"config", "credential.https://example.com.helper", "ran"});
+    repository.hook("pre-push");
+    CHECK(repository.state().sendingRuns.size() == 3);
+
+    // Even with consent "ext" is not a way to a server.
+    repository.git({"config", "--unset", "core.sshCommand"});
+    QFile::remove(repository.folder.filePath(QStringLiteral(".git/hooks/pre-push")));
+    repository.git({"config", "remote.origin.url", "ext::sh -c 'echo ran >> ran.txt'"});
+    CHECK_FALSE(ui::sendCommits(repository.state()));
+    CHECK_FALSE(repository.ran());
+}
+
+TEST_CASE("Addresses of servers are checked", "[ui][commit][send]") {
+    for (const auto* good : {"https://github.com/name/drawings.git", "https://name@example.com/a.git", "ssh://git@example.com:22/a.git", "git@example.com:a.git"}) {
+        CAPTURE(good);
+        CHECK(ui::troubleWithAddress(QString::fromLatin1(good)).isEmpty());
+    }
+    for (const auto* bad : {"", "drawings", "https://name:secret@example.com/a.git", "ext::sh", "C:/a", "https://"}) {
+        CAPTURE(bad);
+        CHECK_FALSE(ui::troubleWithAddress(QString::fromLatin1(bad)).isEmpty());
+    }
+    const Repository repository;
+    REQUIRE(ui::addServer(repository.state().root, QStringLiteral("https://example.com/a.git")));
+    CHECK(repository.state().server == QStringLiteral("origin"));
+}
+
+TEST_CASE("The panel commits and sends after consent", "[ui][commit][send]") {
+    const Repository repository;
+    repository.save(lines(2), QStringLiteral("plan.pongo"));
+    Shown shown{repository};
+    auto* send = shown.panel->findChild<QPushButton*>(QStringLiteral("commitSend"));
+    auto* both = shown.panel->findChild<QPushButton*>(QStringLiteral("commitAndSend"));
+    const auto* branch = shown.panel->findChild<QLabel*>(QStringLiteral("commitBranch"));
+    REQUIRE(waitFor([&] { return shown.row("plan.pongo") != nullptr; }));
+    CHECK(send->text() == QStringLiteral("Dodaj serwer..."));
+    CHECK_FALSE(both->isVisible());
+
+    const QTemporaryDir server;
+    repository.git({"init", "-q", "--bare", "-b", "main", server.path()});
+    repository.git({"remote", "add", "origin", server.path()});
+    shown.panel->refresh();
+    REQUIRE(waitFor([&] { return both->isVisible(); }));
+    CHECK(send->text() == QStringLiteral("Wyślij"));
+    CHECK(branch->text() == QStringLiteral("Gałąź: main, commity do wysłania: 1"));
+
+    const auto answer = [](bool yes) {
+        QTimer::singleShot(100, [yes] {
+            auto* box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
+            for (auto* button : box->buttons()) {
+                if ((box->buttonRole(button) == QMessageBox::YesRole) == yes) {
+                    button->click();
+                    return;
+                }
+            }
+        });
+    };
+    shown.message->setPlainText(QStringLiteral("Dwa"));
+    answer(false);
+    both->click();
+    CHECK(shown.message->toPlainText() == QStringLiteral("Dwa")); // neither sent nor committed
+    CHECK(both->isEnabled());
+    answer(true);
+    both->click();
+    REQUIRE(waitFor([&] { return shown.result->text() == QStringLiteral("Commity są na serwerze."); }));
+    CHECK(repository.git({"--git-dir", server.path(), "log", "-1", "--format=%s", "main"}) == QStringLiteral("Dwa"));
+    CHECK(waitFor([&] { return branch->text() == QStringLiteral("Gałąź: main"); }));
+    CHECK_FALSE(send->isEnabled());
+}
+
 TEST_CASE("The user is asked about programs and about the author", "[ui][commit]") {
     const Repository repository{false};
     repository.hook("pre-commit");

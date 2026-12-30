@@ -37,6 +37,8 @@ public:
         std::function<bool(const QString& root)> isTrusted;
         /// Whether the programs of the repository may run; none: no commit.
         std::function<std::optional<bool>(const RepositoryState&)> allowPrograms;
+        /// The same for sending, where there is no way without them.
+        std::function<bool(const RepositoryState&)> allowSending;
         /// False when git does not know the author and the user has not told.
         std::function<bool(const QString& root)> askAuthor;
         std::function<bool(const QStringList& paths)> save; ///< those that are open and modified
@@ -44,6 +46,7 @@ public:
         /// `layout` is empty for the model.
         std::function<void(const QString& path, const QString& layout, const core::geometry::BoundingBox& area)> show;
         std::function<void()> create; ///< a repository in the folder of the drawing
+        std::function<void(const QString& root)> addServer;
         std::function<void()> committed;
         std::function<void(bool any)> waiting; ///< drawings that could be committed
     };
@@ -74,15 +77,17 @@ private:
     [[nodiscard]] const ChangedFile* fileOf(const QTreeWidgetItem* row) const;
     [[nodiscard]] std::vector<ChangedFile> ticked() const;
     void tickChanged(QTreeWidgetItem* row);
-    void updateButton();
+    void updateButtons();
     void choiceChanged();
     void readContents();
     void showContents(std::shared_ptr<const Contents> contents);
     void showChange(const QTreeWidgetItem* row);
     void showResult(const QString& text);
-    void commit();
-    [[nodiscard]] bool beginCommit();
-    void committed(const std::expected<void, QString>& done);
+    void commit(bool andSend);
+    [[nodiscard]] bool beginCommit(bool andSend);
+    void send();
+    void sent(const std::expected<void, QString>& done);
+    void committed(const std::expected<void, QString>& done, bool andSend);
 
     Actions actions_;
     QString path_{};
@@ -92,9 +97,11 @@ private:
     std::map<QString, bool> ticks_{}; ///< by the user
     bool reading_{false};
     bool again_{false}; ///< something has changed while reading
-    bool committing_{false};
+    bool committing_{false}; ///< or sending
+    bool sending_{false};
     QString chosen_{}; ///< the name of the file with details
     std::atomic<bool> stop_{false};
+    std::atomic<bool> stopSending_{false};
     std::atomic<int> askedContents_{0};
     std::shared_ptr<const Contents> contents_{};
     QTimer* wait_{nullptr};
@@ -108,6 +115,8 @@ private:
     QLabel* result_{nullptr};
     QLabel* branch_{nullptr};
     QPushButton* commit_{nullptr};
+    QPushButton* commitAndSend_{nullptr};
+    QPushButton* send_{nullptr}; ///< also adds a server and gives up sending
     QThreadPool pool_; ///< the last one: its work uses the others
 };
 

@@ -109,6 +109,7 @@ CommitPanel::CommitPanel(Actions actions, QWidget* parent) : QDockWidget{QString
 
 CommitPanel::~CommitPanel() {
     stop_ = true;
+    stopSending_ = true;
     askedContents_ = askedContents_ + 1;
     pool_.waitForDone(); // a commit is not broken off
 }
@@ -165,15 +166,32 @@ QWidget* CommitPanel::createMessage() {
     result_ = plainLabel("commitResult", part);
     layout->addWidget(result_);
     showResult({});
-    auto* row = new QHBoxLayout;
     branch_ = plainLabel("commitBranch", part);
-    row->addWidget(branch_, 1);
-    commit_ = new QPushButton{QStringLiteral("Commit"), part};
-    commit_->setObjectName(QStringLiteral("commitButton"));
-    row->addWidget(commit_);
+    layout->addWidget(branch_);
+    auto* row = new QHBoxLayout;
+    row->addStretch(1);
+    const auto add = [&](const QString& text, const char* name) {
+        auto* button = new QPushButton{text, part};
+        button->setObjectName(QLatin1String{name});
+        row->addWidget(button);
+        return button;
+    };
+    send_ = add({}, "commitSend");
+    commitAndSend_ = add(tl("Commit and Send"), "commitAndSend");
+    commit_ = add(QStringLiteral("Commit"), "commitButton");
     layout->addLayout(row);
-    connect(message_, &QPlainTextEdit::textChanged, this, &CommitPanel::updateButton);
-    connect(commit_, &QPushButton::clicked, this, &CommitPanel::commit);
+    connect(message_, &QPlainTextEdit::textChanged, this, &CommitPanel::updateButtons);
+    connect(commit_, &QPushButton::clicked, this, [this] { commit(false); });
+    connect(commitAndSend_, &QPushButton::clicked, this, [this] { commit(true); });
+    connect(send_, &QPushButton::clicked, this, [this] {
+        if (sending_) {
+            stopSending_ = true;
+        } else if (state_.server.isEmpty()) {
+            actions_.addServer(state_.root);
+        } else {
+            send();
+        }
+    });
     return part;
 }
 
@@ -314,8 +332,12 @@ void CommitPanel::showState() {
     about_->setVisible(!text.isEmpty());
     create_->setVisible(canCreate);
     main_->setVisible(ready);
-    branch_->setText(ready ? tl("Branch: %1").arg(state_.branch) : QString{});
-    updateButton();
+    QStringList branch{tl("Branch: %1").arg(state_.branch)};
+    if (state_.unsent > 0) {
+        branch << tl("commits to send: %1").arg(state_.unsent);
+    }
+    branch_->setText(branch.join(QStringLiteral(", ")));
+    updateButtons();
 }
 
 QString CommitPanel::pathOf(const ChangedFile& file) const { return QDir{state_.root}.filePath(file.name); }
@@ -341,14 +363,31 @@ std::vector<ChangedFile> CommitPanel::ticked() const {
 void CommitPanel::tickChanged(QTreeWidgetItem* row) {
     if (const auto* file = fileOf(row)) {
         ticks_.insert_or_assign(file->name, row->checkState(0) == Qt::Checked);
-        updateButton();
+        updateButtons();
     }
 }
 
-void CommitPanel::updateButton() {
+void CommitPanel::updateButtons() {
     const auto count = ticked().size();
-    commit_->setEnabled(!committing_ && !state_.merging && count > 0 && !message_->toPlainText().trimmed().isEmpty());
+    const bool canCommit = !committing_ && !state_.merging && count > 0 && !message_->toPlainText().trimmed().isEmpty();
+    const bool onBranch = !state_.branch.startsWith(QLatin1Char{'('}); // or "(detached)": nowhere to send it
+    commit_->setEnabled(canCommit);
     commit_->setToolTip(tl("Files to be committed: %1. Drawings with changes are saved first.").arg(count));
+    commitAndSend_->setEnabled(canCommit && onBranch);
+    commitAndSend_->setVisible(!state_.server.isEmpty());
+    if (sending_) {
+        send_->setText(tl("Stop"));
+        send_->setToolTip({});
+        send_->setEnabled(true);
+    } else if (state_.server.isEmpty()) {
+        send_->setText(tl("Add Server..."));
+        send_->setToolTip(tl("Where the commits are to be sent, for example a repository on GitHub."));
+        send_->setEnabled(!committing_);
+    } else {
+        send_->setText(tl("Send"));
+        send_->setToolTip(tl("Sends the commits that are not on the server yet."));
+        send_->setEnabled(!committing_ && onBranch && state_.unsent > 0);
+    }
 }
 
 void CommitPanel::choiceChanged() {
@@ -431,19 +470,19 @@ void CommitPanel::showResult(const QString& text) {
     result_->setVisible(!text.isEmpty());
 }
 
-void CommitPanel::commit() {
+void CommitPanel::commit(bool andSend) {
     if (committing_) {
         return;
     }
     committing_ = true; // the questions let other events in
-    updateButton();
-    if (!beginCommit()) {
+    updateButtons();
+    if (!beginCommit(andSend)) {
         committing_ = false;
-        updateButton();
+        updateButtons();
     }
 }
 
-bool CommitPanel::beginCommit() {
+bool CommitPanel::beginCommit(bool andSend) {
     const auto files = ticked();
     const auto description = message_->toPlainText().trimmed();
     if (files.empty() || description.isEmpty()) {
@@ -458,6 +497,10 @@ bool CommitPanel::beginCommit() {
         }
         trusted = *allowed;
     }
+    // Asked before the commit, so that it does not end halfway.
+    if (andSend && !actions_.isTrusted(state.root) && !state.sendingRuns.isEmpty() && !actions_.allowSending(state)) {
+        return false;
+    }
     if (!actions_.askAuthor(state.root)) {
         return false;
     }
@@ -469,13 +512,13 @@ bool CommitPanel::beginCommit() {
         return false;
     }
     showResult(tl("Committing..."));
-    pool_.start([this, state, files, description, trusted] {
-        QMetaObject::invokeMethod(this, [this, done = commitFiles(state, files, description, trusted)] { committed(done); }, Qt::QueuedConnection);
+    pool_.start([this, state, files, description, trusted, andSend] {
+        QMetaObject::invokeMethod(this, [this, andSend, done = commitFiles(state, files, description, trusted)] { committed(done, andSend); }, Qt::QueuedConnection);
     });
     return true;
 }
 
-void CommitPanel::committed(const std::expected<void, QString>& done) {
+void CommitPanel::committed(const std::expected<void, QString>& done, bool andSend) {
     committing_ = false;
     if (done) {
         showResult(tl("Committed: %1").arg(message_->toPlainText().trimmed().section(QLatin1Char{'\n'}, 0, 0)));
@@ -485,8 +528,41 @@ void CommitPanel::committed(const std::expected<void, QString>& done) {
     } else {
         showResult(done.error());
     }
+    if (done && andSend) {
+        send(); // reads the changes when it ends
+        return;
+    }
     refresh();
-    updateButton();
+    updateButtons();
+}
+
+void CommitPanel::send() {
+    if (committing_) {
+        return;
+    }
+    committing_ = true;
+    const auto state = state_;
+    if (!actions_.isTrusted(state.root) && !state.sendingRuns.isEmpty() && !actions_.allowSending(state)) {
+        committing_ = false;
+        refresh();
+        updateButtons();
+        return;
+    }
+    sending_ = true;
+    stopSending_ = false;
+    updateButtons();
+    showResult(tl("Sending..."));
+    pool_.start([this, state] {
+        QMetaObject::invokeMethod(this, [this, done = sendCommits(state, &stopSending_)] { sent(done); }, Qt::QueuedConnection);
+    });
+}
+
+void CommitPanel::sent(const std::expected<void, QString>& done) {
+    committing_ = false;
+    sending_ = false;
+    showResult(done ? tl("The commits are on the server.") : done.error().isEmpty() ? tl("Sending was stopped.") : done.error());
+    refresh();
+    updateButtons();
 }
 
 } // namespace pongocad::ui

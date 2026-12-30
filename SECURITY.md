@@ -20,6 +20,8 @@ PongoCAD is at version 0.1.0 and still being built. Only the newest state of the
   so run only those you trust ([ADR 0051](docs/adr/0051-python-automation.md)).
 - **Packages are checked** for size and SHA-256 sum. This finds damaged files, but does not protect against somebody who
   takes over the whole Marketplace ([ADR 0055](docs/adr/0055-marketplace.md)).
+- **Git repositories** may come from anybody. Hooks, filters and other programs that a repository names run only after the
+  user allows them in that repository. Git handles passwords; the program does not see them.
 - **The network** is used over HTTPS, without cookies and without redirects to other servers. A model running on the same
   computer is the exception.
 - **API keys** are in Windows Credential Manager, never in settings or drawings

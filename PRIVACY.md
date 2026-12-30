@@ -1,10 +1,12 @@
 # Privacy
 
-This page says what PongoCAD keeps, where, and what it sends. It describes version 0.1.0 and applies to the program,
+This page says what PongoCAD keeps, where, and what it sends. It describes version 0.1.0, and
+version 0.2 where it says so, and applies to the program,
 its Marketplace and the project's pages on GitHub and Gitea.
 
 **In short:** PongoCAD has no accounts, no advertisements, no statistics and no telemetry. Your drawings stay on your
-computer. The program uses the internet only when you open the Marketplace, turn on the AI chat, or click a link.
+computer. The program uses the internet only when you open the Marketplace, turn on the AI chat, or click a link,
+and from version 0.2 when you send commits to a server.
 
 Responsible for the project: Krzysztof Łągiewczyk, Poland. An e-mail address
 for questions and requests about your data is being set up. Until then, open an [issue](https://github.com/jerzytab/PongoCAD/issues) that only asks for
@@ -17,6 +19,7 @@ contact, without personal details.
 | Drawings | where you save them | delete the files |
 | Settings, lists of recent and pinned files | registry, `HKEY_CURRENT_USER\Software\PongoCAD` | delete the key |
 | Copies for recovery after a failure | `%LOCALAPPDATA%\PongoCAD\PongoCAD\autosave` | removed after saving or closing normally |
+| Saved versions of a drawing (from 0.2) | beside the drawing, in a `.pongohistory` file | Delete Version, or delete the file |
 | Installed packages and scripts | the same folder, `packages` and `scripts` | uninstall them or delete the files |
 | Chats with a model and their pictures | the same folder, `chats` | Delete Chat, or Delete All Chats in the settings |
 | API keys for the chat | Windows Credential Manager; on Linux only in memory, until PongoCAD is closed | remove the key in the settings |
@@ -45,6 +48,12 @@ They go straight from your computer to the provider, not through the authors of 
 policy applies, and some providers may use what is sent with a free key. Do not send drawings with personal data of
 other people unless you are allowed to. With **Ollama** a model can work on your own computer, and then nothing is sent
 anywhere; models marked as working on the servers of Ollama are the exception.
+
+**Commits (from 0.2).** With git you can keep drawings in a repository and send commits to a server. Nothing is sent until
+you press Send or Commit and Send. The server you have chosen then gets the committed files with all their earlier versions,
+the descriptions, and the name and e-mail address of the author. Everyone who can read the repository can read these, and
+deleting a file later does not remove it from the earlier commits. Git itself asks for the password; PongoCAD does not
+see it.
 
 **Links.** A link in a drawing, in the chat or in the menus opens in your browser only after you click it.
 

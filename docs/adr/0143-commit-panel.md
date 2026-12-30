@@ -20,7 +20,12 @@ nuisance. Programs for git also cannot tell what has changed in a drawing.
   what the repository itself names is switched off, until the user lets it run in that repository, once for all. Settings
   of the user for the whole computer, such as those of Git LFS, work all the time.
 - Git runs in the background, one thing at a time.
-- No sending, branches, merging or changing of the last commit. Sending may come later.
+- Commits can be sent to the server of the repository, only the current branch and never over the commits of others. When
+  the server has more, the user is sent to a program for git: getting them may need merging.
+- Git asks for passwords and keeps them; the program does not see them. An address with a password in it is refused.
+- For sending there is no way without what the repository names, as Git LFS sends drawings by a hook. So the user allows it
+  or nothing is sent. This includes an address on this computer, since the repository there has hooks of its own.
+- No getting, branches, merging or changing of the last commit.
 
 ## Consequences
 

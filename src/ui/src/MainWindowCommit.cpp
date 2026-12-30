@@ -17,6 +17,7 @@
 #include <QFileInfo>
 #include <QFormLayout>
 #include <QGuiApplication>
+#include <QInputDialog>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMessageBox>
@@ -30,6 +31,11 @@ namespace pongocad::ui {
 namespace {
 
 const QString kTrustedKey = QStringLiteral("git/trustedRepositories");
+
+void trust(const QString& root) {
+    QSettings settings;
+    settings.setValue(kTrustedKey, settings.value(kTrustedKey).toStringList() << root);
+}
 
 } // namespace
 
@@ -45,6 +51,7 @@ void MainWindow::setupCommit() {
             },
             .isTrusted = [](const QString& root) { return QSettings{}.value(kTrustedKey).toStringList().contains(root); },
             .allowPrograms = [this](const RepositoryState& state) { return allowPrograms(state); },
+            .allowSending = [this](const RepositoryState& state) { return allowSending(state); },
             .askAuthor = [this](const QString& root) { return askAuthor(root); },
             .save = [this](const QStringList& paths) { return saveOpenDrawings(paths); },
             .compare = [this](const QString& path) { compareWithCommitted(path); },
@@ -54,6 +61,7 @@ void MainWindow::setupCommit() {
                 }
             },
             .create = [this] { createRepositoryHere(); },
+            .addServer = [this](const QString& root) { askForServer(root); },
             .committed = [this] { historyPanel_->refresh(); },
             .waiting = [this](bool any) {
                 commitAction_->setIcon(CadIcons::icon(any ? CadIconId::CommitWaiting : CadIconId::Commit, 20));
@@ -103,11 +111,44 @@ std::optional<bool> MainWindow::allowPrograms(const RepositoryState& state) {
     box.setDefaultButton(without);
     box.exec();
     if (box.clickedButton() == run) {
-        QSettings settings;
-        settings.setValue(kTrustedKey, settings.value(kTrustedKey).toStringList() << state.root);
+        trust(state.root);
         return true;
     }
     return box.clickedButton() == without ? std::optional{false} : std::nullopt;
+}
+
+bool MainWindow::allowSending(const RepositoryState& state) {
+    QMessageBox box{QMessageBox::Question, tl("Sending Commits"), tl("This repository names programs, or a place on this computer, that sending makes run. Go on only if you trust where it comes from."), QMessageBox::NoButton, this};
+    box.setObjectName(QStringLiteral("allowSending"));
+    box.setTextFormat(Qt::PlainText);
+    box.setInformativeText(QStringLiteral("%1\n%2").arg(QDir::toNativeSeparators(state.root), state.sendingRuns.join(QStringLiteral(", "))));
+    const auto* run = box.addButton(tl("Run Them Always"), QMessageBox::YesRole);
+    box.setDefaultButton(box.addButton(tl("Cancel"), QMessageBox::RejectRole));
+    box.exec();
+    if (box.clickedButton() != run) {
+        return false;
+    }
+    trust(state.root);
+    return true;
+}
+
+void MainWindow::askForServer(const QString& root) {
+    QString address;
+    while (true) {
+        bool accepted = false;
+        address = QInputDialog::getText(
+            this, tl("Add Server"), tl("The address of an empty repository on a server, for example https://github.com/name/drawings.git"), QLineEdit::Normal, address, &accepted
+        ).trimmed();
+        if (!accepted) {
+            return;
+        }
+        const auto done = addServer(root, address);
+        if (done) {
+            commitPanel_->refresh();
+            return;
+        }
+        QMessageBox::warning(this, tl("Add Server"), done.error());
+    }
 }
 
 bool MainWindow::askAuthor(const QString& root) {

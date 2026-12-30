@@ -69,7 +69,7 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - Then older versions from git, when the drawing is in a repository: chosen from the list of commits, only read. Done.
   - Then a simple history for those without git: versions saved with a description, in a file beside the drawing. Done.
   - Both in one panel, with what each version changed. Done.
-  - Changes since the last commit and commits, in a panel too. Done; sending them to a server comes next.
+  - Changes since the last commit and commits, in a panel too, with sending them to a server. Done.
 - Own data of objects, such as the number and the owner of a plot. GIS needs them, and tables can use them.
 - PDF as an underlay.
 - The design of the modules of 0.4, so that what follows already fits it.

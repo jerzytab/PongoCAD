@@ -31,6 +31,12 @@ struct RepositoryState {
     std::vector<ChangedFile> files{};
     /// Programs that the repository itself has git run with a commit.
     QStringList runs{};
+    QString server{}; ///< the name git has for it; empty when there is none
+    QString serverBranch{}; ///< a whole reference; empty before the first sending
+    int unsent{0};    ///< commits, as far as is known here
+    /// The same as `runs` for sending. An address on this computer is one of
+    /// them: the repository there has its own programs.
+    QStringList sendingRuns{};
 
     bool operator==(const RepositoryState&) const = default;
 };
@@ -50,6 +56,14 @@ struct RepositoryState {
 [[nodiscard]] std::expected<void, QString> commitFiles(
     const RepositoryState& state, const std::vector<ChangedFile>& files, const QString& description, bool trusted
 );
+
+/// Sends the commits of the current branch, never over those of others. What the
+/// repository names is run, so ask first when there is something in `sendingRuns`.
+[[nodiscard]] std::expected<void, QString> sendCommits(const RepositoryState& state, const std::atomic<bool>* stop = nullptr);
+
+/// Why this cannot be the address of a server; empty when it can.
+[[nodiscard]] QString troubleWithAddress(const QString& address);
+[[nodiscard]] std::expected<void, QString> addServer(const QString& root, const QString& address);
 
 /// Makes a folder a repository.
 [[nodiscard]] std::expected<void, QString> createRepository(const QString& folder);

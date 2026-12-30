@@ -439,6 +439,8 @@ private:
     /// Tells the panel which drawings are open and changed.
     void followRepository();
     [[nodiscard]] std::optional<bool> allowPrograms(const RepositoryState& state);
+    [[nodiscard]] bool allowSending(const RepositoryState& state);
+    void askForServer(const QString& root);
     [[nodiscard]] bool askAuthor(const QString& root);
     [[nodiscard]] bool saveOpenDrawings(const QStringList& paths);
     void compareWithCommitted(const QString& path);

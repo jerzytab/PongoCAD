@@ -5,6 +5,7 @@
 #include <QElapsedTimer>
 #include <QProcess>
 #include <QProcessEnvironment>
+#include <QRegularExpression>
 #include <QStandardPaths>
 
 namespace pongocad::ui {
@@ -26,7 +27,11 @@ std::expected<QByteArray, QString> askGit(const GitCall& call) {
     auto environment = QProcessEnvironment::systemEnvironment();
     environment.insert(QStringLiteral("GIT_TERMINAL_PROMPT"), QStringLiteral("0"));
     environment.insert(QStringLiteral("GIT_NO_LAZY_FETCH"), QStringLiteral("1"));
-    environment.insert(QStringLiteral("GIT_ALLOW_PROTOCOL"), QStringLiteral("no-protocol"));
+    // Without "ext" and the like, which run whatever the address says.
+    environment.insert(QStringLiteral("GIT_ALLOW_PROTOCOL"), call.network ? QStringLiteral("https:http:ssh:git:file") : QStringLiteral("no-protocol"));
+    if (call.network) {
+        environment.insert(QStringLiteral("LC_ALL"), QStringLiteral("C.UTF-8")); // the answer is looked into
+    }
     git.setProcessEnvironment(environment);
     git.setWorkingDirectory(call.folder);
     const QStringList safely{
@@ -55,7 +60,9 @@ std::expected<QByteArray, QString> askGit(const GitCall& call) {
     }
     if (git.exitStatus() != QProcess::NormalExit || (git.exitCode() != 0 && git.exitCode() != call.alsoFine)) {
         const auto errors = git.readAllStandardError().trimmed();
-        return std::unexpected{tl("Git has reported: %1").arg(QString::fromUtf8(errors.isEmpty() ? git.readAllStandardOutput().trimmed() : errors))};
+        auto text = QString::fromUtf8(errors.isEmpty() ? git.readAllStandardOutput().trimmed() : errors);
+        static const QRegularExpression kSecret{QStringLiteral(R"(://[^/@\s]+@)")};
+        return std::unexpected{tl("Git has reported: %1").arg(text.replace(kSecret, QStringLiteral("://")))};
     }
     return git.readAllStandardOutput();
 }
