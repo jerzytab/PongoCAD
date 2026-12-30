@@ -75,7 +75,7 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - Numbers and dates compared in filters, fields in texts, tables of the data. Done.
 - PDF as an underlay.
   - A page under the drawing: fitting, clipping, fading, printing, saving in both formats. Done.
-  - Snapping to the lines of the page. It needs another library, as Qt PDF gives only pictures of pages.
+  - Snapping to the lines of the page. Done.
 - The design of the modules of 0.4, so that what follows already fits it.
 - DWG files. To be decided: only opening, or saving too.
 - GIS: data of maps and coordinate systems. To be decided: which formats.
@@ -241,3 +241,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - commits from the program ([ADR 0143](adr/0143-commit-panel.md))
   - own data of objects ([ADR 0144](adr/0144-own-data-of-objects.md))
   - pages of PDF files under the drawing ([ADR 0145](adr/0145-pdf-underlays.md))
+  - snapping to the lines of PDF pages ([ADR 0146](adr/0146-snapping-to-lines-of-pdf-pages.md))

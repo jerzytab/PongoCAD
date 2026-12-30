@@ -787,7 +787,7 @@ constexpr std::array kCommands = std::to_array<CommandHelp>({
      ""},
     {"PDFATTACH", "Underlays and images",
      "Puts a page of a PDF file under the drawing.",
-     "Choose the file, the page and the scale it is drawn in.|Specify the lower left corner.|Move it to known points with {FITIMAGE}, show only a part of it with {IMAGECLIP}.|Later changes in the file are loaded by Reload in {EXTERNALREFERENCES}.",
+     "Choose the file, the page and the scale it is drawn in.|Specify the lower left corner.|Move it to known points with {FITIMAGE}, show only a part of it with {IMAGECLIP}.|Draw on it: the cursor snaps to its lines, unless it is a scan. {OSNAP} switches that off.|Later changes in the file are loaded by Reload in {EXTERNALREFERENCES}.",
      ""},
     {"FITIMAGE", "Underlays and images",
      "Moves, turns and scales an image so that two of its points are where they should be.",

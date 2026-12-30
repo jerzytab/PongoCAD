@@ -2,9 +2,11 @@
 
 #include <pongocad/core/geometry/Vec2.hpp>
 #include <pongocad/core/model/Document.hpp>
+#include <pongocad/core/snap/PageLines.hpp>
 
 #include <optional>
 #include <string_view>
+#include <utility>
 
 namespace pongocad::core::snap {
 
@@ -46,6 +48,8 @@ struct SnapSettings {
     bool apparentIntersection{false};
     bool parallel{false};
 
+    bool pageLines{true}; ///< also to the lines of PDF pages under the drawing
+
     bool operator==(const SnapSettings&) const = default;
 };
 
@@ -70,6 +74,8 @@ public:
 
     [[nodiscard]] const SnapSettings& settings() const noexcept;
     void setSettings(const SnapSettings& newSettings) noexcept;
+    /// Without one the lines of PDF pages are not found.
+    void setPageLines(PageLinesFinder finder) { pageLines_ = std::move(finder); }
 
     [[nodiscard]] SnapResult findBestSnap(
         const model::Document& document,
@@ -81,6 +87,7 @@ public:
 
 private:
     SnapSettings settings_{};
+    PageLinesFinder pageLines_{};
 };
 
 } // namespace pongocad::core::snap

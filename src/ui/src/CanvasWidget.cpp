@@ -987,6 +987,7 @@ void CanvasWidget::updateActiveSnap() {
 
     core::snap::SnapEngine engine;
     engine.setSettings(snapNow());
+    engine.setPageLines([](const core::model::RasterImage& image) { return ImageStore::instance().lines(PictureSource{image}); });
     currentSnap_ = engine.findBestSnap(
         *document_,
         rawWorld,

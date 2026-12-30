@@ -327,6 +327,7 @@ target_link_libraries(pongocad_ui
         Qt6::Svg
     PRIVATE
         Qt6::Network
+        PongoCAD::io_pdf
         pongocad_warnings
         pongocad_sanitizers
 )

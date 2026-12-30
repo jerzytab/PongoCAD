@@ -103,7 +103,7 @@ sudo pacman -R pongocad
 
 ## Looking for crashes with damaged files
 
-On Linux with Clang, for example 60 seconds for each of the three programs:
+On Linux with Clang, for example 60 seconds for each of the four programs:
 
 ```
 cmake --preset fuzz
@@ -127,6 +127,7 @@ unit tests in **Catch2**.
 - `io_native` — writing and reading the native format, compressed JSON (`schema_version`)
 - `io_package` — packages of symbols and scripts (`.pongopack`)
 - `io_patterns` — linetypes and hatch patterns of AutoCAD (`.lin`, `.pat`, shapes in `.shx`)
+- `io_pdf` — the lines drawn on pages of PDF files, for snapping to them
 - `io_dxf` — an isolated adapter over the `libdxfrw` library (`IDxfReader`, `IDxfWriter`)
 - `tools` — interactive drawing and editing tools as state machines
 - `automation` — Python scripts

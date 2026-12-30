@@ -49,6 +49,7 @@ void eachField(Preferences& p, Visit visit) {
     visit("snap/extension", p.snap.extension);
     visit("snap/apparentIntersection", p.snap.apparentIntersection);
     visit("snap/parallel", p.snap.parallel);
+    visit("snap/pageLines", p.snap.pageLines);
 }
 
 } // namespace

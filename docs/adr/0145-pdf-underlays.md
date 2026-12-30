@@ -28,7 +28,7 @@ blurred when enlarged.
 
 ## Consequences
 
-- There is no snapping to the lines of a page: Qt PDF gives only a picture of it.
+- Qt PDF gives only a picture of a page. Snapping to its lines came later, see [ADR 0146](0146-snapping-to-lines-of-pdf-pages.md).
 - Files protected with a password cannot be attached.
 - In other programs a page is faded by 80% at most and has no brightness. PongoCAD keeps its own values in the extended data.
 - A page skewed by a block stretched one way is written to DXF with straight corners when it is exploded.

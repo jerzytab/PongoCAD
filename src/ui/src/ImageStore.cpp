@@ -2,7 +2,10 @@
 
 #include "Translated.hpp"
 
+#include <pongocad/io/pdf/PageDrawing.hpp>
+
 #include <QCoreApplication>
+#include <QFile>
 #include <QPointer>
 
 #include <algorithm>
@@ -48,6 +51,17 @@ Overview readOverview(const PictureSource& source) {
     return out;
 }
 
+std::shared_ptr<const core::snap::PageLines> readLines(const PictureSource& source) {
+    constexpr qint64 kLargest = 500'000'000;
+    QFile file{source.file};
+    if (!file.open(QIODevice::ReadOnly) || file.size() > kLargest) {
+        return nullptr;
+    }
+    const auto content = file.readAll();
+    auto page = io::pdf::readPageDrawing({content.constData(), static_cast<std::size_t>(content.size())}, source.page);
+    return page ? std::make_shared<const core::snap::PageLines>(page->width, page->height, std::move(page->shapes)) : nullptr;
+}
+
 } // namespace
 
 ImageStore::ImageStore(QObject* parent) : QObject{parent} {
@@ -86,6 +100,25 @@ ImageStore::Picture& ImageStore::pictureOf(const PictureSource& source) {
 
 ImageStore::State ImageStore::state(const PictureSource& source) {
     return pictureOf(source).state;
+}
+
+std::shared_ptr<const core::snap::PageLines> ImageStore::lines(const PictureSource& source) {
+    if (source.page < 1) {
+        return nullptr;
+    }
+    auto& picture = pictureOf(source);
+    // Nobody can point at the lines of a page that is not shown.
+    if (picture.state == State::Ready && !std::exchange(picture.linesAsked, true)) {
+        pool_.start([this, source, reading = picture.reading] {
+            auto read = readLines(source);
+            QMetaObject::invokeMethod(this, [this, source, reading, read = std::move(read)]() mutable {
+                if (const auto at = pictures_.find(source); at != pictures_.end() && at->reading == reading) {
+                    at->lines = std::move(read);
+                }
+            }, Qt::QueuedConnection);
+        });
+    }
+    return picture.lines;
 }
 
 QSize ImageStore::size(const PictureSource& source) const {

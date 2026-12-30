@@ -38,6 +38,11 @@ ObjectSnapDialog::ObjectSnapDialog(const core::snap::SnapSettings& settings, QWi
     }
     layout->addWidget(points);
 
+    pages_ = new QCheckBox{tl("Also to the lines of PDF pages"), this};
+    pages_->setObjectName(QStringLiteral("osnapPages"));
+    pages_->setChecked(settings.pageLines);
+    layout->addWidget(pages_);
+
     auto* row = new QHBoxLayout;
     auto* all = new QPushButton{tl("Select All"), this};
     all->setObjectName(QStringLiteral("osnapAll"));
@@ -51,7 +56,7 @@ ObjectSnapDialog::ObjectSnapDialog(const core::snap::SnapSettings& settings, QWi
     layout->addLayout(row);
 
     const auto enable = [this, points, all, none] {
-        for (QWidget* each : {points, static_cast<QWidget*>(all), static_cast<QWidget*>(none)}) {
+        for (QWidget* each : {points, static_cast<QWidget*>(all), static_cast<QWidget*>(none), static_cast<QWidget*>(pages_)}) {
             each->setEnabled(on_->isChecked());
         }
     };
@@ -68,6 +73,7 @@ ObjectSnapDialog::ObjectSnapDialog(const core::snap::SnapSettings& settings, QWi
 core::snap::SnapSettings ObjectSnapDialog::settings() const {
     auto out = settings_;
     out.osnapEnabled = on_->isChecked();
+    out.pageLines = pages_->isChecked();
     for (std::size_t i = 0; i < modes_.size(); ++i) {
         out.*kOsnapModes[i].flag = modes_[i]->isChecked();
     }

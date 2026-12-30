@@ -1,6 +1,7 @@
 #include <pongocad/core/snap/SnapEngine.hpp>
 
 #include <pongocad/core/geometry/Intersections.hpp>
+#include <pongocad/core/geometry/Outline.hpp>
 #include <pongocad/core/geometry/Tolerance.hpp>
 #include <pongocad/core/model/Block.hpp>
 #include <pongocad/core/model/SeenThrough.hpp>
@@ -9,6 +10,7 @@
 #include <array>
 #include <cmath>
 #include <deque>
+#include <utility>
 #include <vector>
 
 namespace pongocad::core::snap {
@@ -276,11 +278,14 @@ SnapResult SnapEngine::findBestSnap(
     // What is outside the frame of a view cannot be seen, so only a centre may
     // be there, as the curve around it is what the cursor is on.
     const geometry::BoundingBox* frame = nullptr;
-    // The same goes for parts of clipped blocks.
+    // The same goes for parts of clipped blocks and pages.
     struct Cut {
         const model::ClippedParts* parts{nullptr};
         std::size_t clip{0};
-        [[nodiscard]] bool shows(const geometry::Vec2& p) const { return parts == nullptr || parts->shows(clip, p); }
+        const std::vector<geometry::Vec2>* page{nullptr}; ///< the outline of what is seen of it
+        [[nodiscard]] bool shows(const geometry::Vec2& p) const {
+            return (parts == nullptr || parts->shows(clip, p)) && (page == nullptr || geometry::isInsideOutline(*page, p));
+        }
     };
     std::array<Cut, 2> cuts{};
     auto considerExact = [&](SnapType type, const geometry::Vec2& pt, double triggerDist) {
@@ -376,6 +381,26 @@ SnapResult SnapEngine::findBestSnap(
             });
         }
 
+        // The lines of PDF pages, also of those in blocks and seen through a view.
+        std::deque<model::Entity> drawn;
+        std::deque<std::vector<geometry::Vec2>> outlines;
+        const auto openPages = [&](std::size_t from) {
+            for (std::size_t i = from, count = visibleEntities.size(); settings_.pageLines && pageLines_ && i < count; ++i) {
+                const auto* page = std::get_if<model::RasterImage>(&visibleEntities[i]->geometry);
+                const auto lines = page != nullptr ? pageLines_(*page) : nullptr;
+                if (!lines) {
+                    continue;
+                }
+                auto cut = cutOf[i];
+                cut.page = &outlines.emplace_back(page->outline());
+                for (auto& geometry : lines->near(*page, cursorWorld, apertureRadiusWorld)) {
+                    visibleEntities.push_back(&drawn.emplace_back(model::Entity{.geometry = std::move(geometry)}));
+                    cutOf.push_back(cut);
+                }
+            }
+        };
+        openPages(0);
+
         // On a sheet, also the objects of the model that a view shows here.
         const std::size_t ownCount = visibleEntities.size();
         geometry::BoundingBox seenFrame;
@@ -387,6 +412,7 @@ SnapResult SnapEngine::findBestSnap(
                 cutOf.emplace_back();
                 open(entity, [&](model::LayerId id) { return model::isLayerSeen(document, *seen.view, id); });
             }
+            openPages(ownCount);
         }
 
         // 1. Single-entity OSNAP modes

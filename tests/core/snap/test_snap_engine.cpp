@@ -7,7 +7,9 @@
 #include <pongocad/core/snap/SnapEngine.hpp>
 
 #include <cmath>
+#include <memory>
 #include <numbers>
+#include <vector>
 
 namespace {
 
@@ -278,5 +280,74 @@ TEST_CASE("Pointing at a curve anywhere finds the tangent on that side", "[core]
         CHECK(touches(found));
         CHECK(found.point.y > 0.0);
         CHECK_FALSE(snap.findBestSnap(doc, Vec2{36.0, 36.0}, kAperture, Vec2{0.0, -80.0}).isValid());
+    }
+}
+
+TEST_CASE("The cursor snaps to lines of a PDF page where the page lies", "[core][snap][pdf]") {
+    using pongocad::core::geometry::Angle;
+    using pongocad::core::geometry::Arc;
+    using pongocad::core::model::RasterImage;
+    using pongocad::core::snap::PageLines;
+
+    const auto lines = std::make_shared<const PageLines>(
+        200.0, 100.0,
+        std::vector<PageLines::Shape>{
+            LineSegment{{20, 20}, {120, 20}},
+            Circle{{150, 50}, 20},
+            Arc{{50, 50}, 10, Angle::fromDegrees(0), Angle::fromDegrees(90)}
+        }
+    );
+    RasterImage page;
+    page.file = "C:/plan.pdf";
+    page.page = 1;
+    page.position = {1000, 1000};
+    page.u = {0, 2000}; // ten times larger, turned left
+    page.v = {-1000, 0};
+
+    SnapEngine engine;
+    engine.setPageLines([&](const RasterImage& image) { return image.page == 1 ? lines : nullptr; });
+    const auto at = [&](const RasterImage& image, const Vec2& cursor) {
+        Document document;
+        document.addEntity(image);
+        return engine.findBestSnap(document, cursor, kAperture);
+    };
+
+    SECTION("ends, centres and arcs") {
+        const auto end = at(page, {802, 1201});
+        CHECK(end.type == SnapType::Endpoint);
+        CHECK(areClose(end.point, {800, 1200}));
+        const auto center = at(page, {501, 2501});
+        CHECK(center.type == SnapType::Center);
+        CHECK(areClose(center.point, {500, 2500}));
+        const auto start = at(page, {501, 1601});
+        CHECK(start.type == SnapType::Endpoint);
+        CHECK(areClose(start.point, {500, 1600}));
+    }
+    SECTION("crossings with lines of the drawing") {
+        Document document;
+        document.addEntity(page);
+        document.addEntity(LineSegment{{700, 1555}, {900, 1555}});
+        const auto hit = engine.findBestSnap(document, {801, 1556}, kAperture);
+        CHECK(hit.type == SnapType::Intersection);
+        CHECK(areClose(hit.point, {800, 1555}));
+    }
+    SECTION("a mirrored page turns its arcs, a stretched one has curves instead") {
+        auto mirrored = page;
+        mirrored.v = {1000, 0};
+        CHECK(areClose(at(mirrored, {1501, 1601}).point, {1500, 1600}));
+        CHECK(areClose(at(mirrored, {1601, 1501}).point, {1600, 1500}));
+        auto stretched = page;
+        stretched.v = {-500, 0};
+        CHECK(areClose(at(stretched, {751, 1601}).point, {750, 1600}));
+    }
+    SECTION("not outside of the clip, nor when switched off") {
+        auto clipped = page;
+        clipped.clip.outline = {{0.5, 0.0}, {1.0, 0.0}, {1.0, 1.0}, {0.5, 1.0}};
+        CHECK_FALSE(at(clipped, {802, 1201}).isValid());
+        CHECK(at(clipped, {501, 2501}).type == SnapType::Center);
+        auto settings = engine.settings();
+        settings.pageLines = false;
+        engine.setSettings(settings);
+        CHECK_FALSE(at(page, {802, 1201}).isValid());
     }
 }

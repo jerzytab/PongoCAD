@@ -1477,6 +1477,7 @@ constexpr auto kWindows = std::to_array<Translation>({
     {"Clear All", "Odznacz wszystkie"},
     {"Object snap", "Przyciąganie do obiektów"},
     {"Snap to objects", "Przyciąganie włączone"},
+    {"Also to the lines of PDF pages", "Także do linii na stronach PDF"},
     {"Snap range:", "Zasięg przyciągania:"},
     {"Marker size:", "Wielkość znacznika:"},
     {"Files", "Pliki"},

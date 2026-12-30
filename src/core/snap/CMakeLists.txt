@@ -1,4 +1,5 @@
 add_library(pongocad_core_snap STATIC
+    src/PageLines.cpp
     src/SnapEngine.cpp
     src/TouchingCircle.cpp
     src/TouchingLine.cpp

@@ -335,6 +335,7 @@ if(TARGET PongoCAD::io_native)
         io/test_compare_files.cpp
         io/test_block_lengths.cpp
         io/test_images.cpp
+        io/test_page_drawing.cpp
         io/test_frames_and_leaders.cpp
         io/test_multilines.cpp
         io/test_groups.cpp
@@ -368,6 +369,7 @@ if(TARGET PongoCAD::io_native)
             PongoCAD::io_dxf
             PongoCAD::io_package
             PongoCAD::io_patterns
+            PongoCAD::io_pdf
             PongoCAD::core_text
             Catch2::Catch2WithMain
             pongocad_warnings

@@ -461,3 +461,27 @@ TEST_CASE("Pages of a PDF are saved, listed and changed", "[ui][images][pdf]") {
     dialog.changeFile(folder.picture("skan.png")); // a picture has no pages
     CHECK(dialog.chosenFile() == folder.file("nowy.pdf"));
 }
+
+TEST_CASE("Lines of a page are read once it is shown", "[ui][images][pdf]") {
+    if (!ui::canReadPdf()) {
+        SKIP("built without reading PDF files");
+    }
+    const Folder folder;
+    folder.write("plan.pdf", twoPages());
+    auto& store = ui::ImageStore::instance();
+    const ui::PictureSource source{folder.file("plan.pdf"), 1};
+    CHECK(store.lines(source) == nullptr);
+    store.waitForAll();
+    CHECK(store.lines(source) == nullptr); // asks for them
+    store.waitForAll();
+    const auto lines = store.lines(source);
+    REQUIRE(lines != nullptr);
+
+    auto image = firstPage(source.file); // the edge of the red half
+    image.position = {};
+    image.u = {10.0, 0.0};
+    image.v = {0.0, 5.0};
+    CHECK(lines->near(image, {5.0, 1.0}, 0.1).size() == 1);
+    CHECK(lines->near(image, {7.0, 1.0}, 0.1).empty());
+    CHECK(store.lines(ui::PictureSource{source.file}) == nullptr);
+}

@@ -92,7 +92,7 @@
     {
       "name": "fuzz",
       "configurePreset": "fuzz",
-      "targets": ["pongocad_fuzz_drawing", "pongocad_fuzz_dxf", "pongocad_fuzz_packages"]
+      "targets": ["pongocad_fuzz_drawing", "pongocad_fuzz_dxf", "pongocad_fuzz_packages", "pongocad_fuzz_pdf"]
     },
     {
       "name": "debug",

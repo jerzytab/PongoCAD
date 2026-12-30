@@ -184,10 +184,12 @@ TEST_CASE("OSNAP opens its window, and the console takes a list", "[ui][settings
     inWindow([](auto& dialog) {
         dialog.template findChild<QPushButton*>(QStringLiteral("osnapNone"))->click();
         dialog.template findChild<QCheckBox*>(QStringLiteral("osnapPoint1"))->setChecked(true);
+        dialog.template findChild<QCheckBox*>(QStringLiteral("osnapPages"))->setChecked(false);
         dialog.accept();
     });
     CHECK(desk.canvas->snapSettings().midpoint);
     CHECK_FALSE(desk.canvas->snapSettings().endpoint);
+    CHECK_FALSE(desk.canvas->snapSettings().pageLines);
     CHECK(ui::CanvasPreferences::load().snap == desk.canvas->snapSettings());
 
     desk.run("-OBIEKT");

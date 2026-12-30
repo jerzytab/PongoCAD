@@ -24,6 +24,7 @@ private:
 
     core::snap::SnapSettings settings_;
     QCheckBox* on_{nullptr};
+    QCheckBox* pages_{nullptr}; ///< whether lines of PDF pages count, too
     std::vector<QCheckBox*> modes_; ///< as in kOsnapModes
 };
 

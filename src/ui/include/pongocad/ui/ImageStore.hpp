@@ -1,6 +1,7 @@
 #pragma once
 
 #include <pongocad/core/model/RasterImage.hpp>
+#include <pongocad/core/snap/PageLines.hpp>
 
 #include <QHash>
 #include <QImage>
@@ -63,6 +64,8 @@ public:
     [[nodiscard]] State state(const PictureSource& source);
     /// The size the file has now; empty until it is read.
     [[nodiscard]] QSize size(const PictureSource& source) const;
+    /// What is drawn on a page of a PDF, read when first asked for; null until then and for pictures.
+    [[nodiscard]] std::shared_ptr<const core::snap::PageLines> lines(const PictureSource& source);
     /// Reads it, and all its pages, again when it is next drawn, which loaded() asks for.
     void forget(const QString& file);
     /// Until everything asked for is read.
@@ -85,6 +88,8 @@ private:
         std::vector<Detail> details;
         QRect asked; ///< the detail being read
         int askedLevel{0};
+        std::shared_ptr<const core::snap::PageLines> lines;
+        bool linesAsked{false};
         /// Which of the wishes is the last: while the view moves only that one counts.
         std::shared_ptr<std::atomic<std::uint64_t>> wish{std::make_shared<std::atomic<std::uint64_t>>(0)};
         std::uint64_t reading{0}; ///< tells answers of a forgotten reading
