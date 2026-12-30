@@ -162,6 +162,7 @@ if(TARGET PongoCAD::ui)
         ui/test_git_versions.cpp
         ui/test_drawing_history.cpp
         ui/test_history_panel.cpp
+        ui/test_commit_panel.cpp
         ui/test_transmit.cpp
         ui/test_find.cpp
         ui/test_views.cpp

@@ -26,6 +26,8 @@ enum class CadIconId {
     FileVersion,
     VersionCommit,
     History,
+    Commit,
+    CommitWaiting,
     PlotPrint,
     PrintPreview,
     Publish,

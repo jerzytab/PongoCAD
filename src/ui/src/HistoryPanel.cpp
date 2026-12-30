@@ -4,7 +4,6 @@
 #include "DockTitle.hpp"
 #include "Translated.hpp"
 
-#include <pongocad/core/model/Units.hpp>
 #include <pongocad/ui/CadIcons.hpp>
 
 #include <QAction>
@@ -367,18 +366,7 @@ void HistoryPanel::showContents(std::shared_ptr<const Contents> contents) {
         summary_->setText(tl("The first version. Objects: %1").arg(contents_->objects));
         return;
     }
-    const auto& before = contents_->before;
-    fillDifferences(*changes_, {
-        .here = before,
-        .comparison = contents_->comparison,
-        .otherIsNewer = true,
-        .canTakeOver = false,
-        .length = [&](double value) { return QString::fromStdString(formatLength(before.units(), value, core::model::Zeros::Trim)); },
-        .nameOfSpace = [&](core::model::SpaceId space) {
-            const auto* layout = before.findLayout(space);
-            return layout != nullptr ? QString::fromStdString(layout->name) : QStringLiteral("Model");
-        },
-    });
+    fillPastDifferences(*changes_, contents_->before, contents_->comparison);
     QStringList lines;
     const auto count = contents_->comparison.changes.size();
     lines << (count == 0 ? tl("No objects have changed since the version of %1.") : tl("Changes since the version of %1: %2"))
@@ -396,8 +384,7 @@ void HistoryPanel::showChange(const QTreeWidgetItem* row) {
         return;
     }
     const auto& change = contents_->comparison.changes[static_cast<std::size_t>(at.toInt())];
-    const auto* layout = contents_->before.findLayout(change.space);
-    actions_.show(layout != nullptr ? QString::fromStdString(layout->name) : QString{}, change.area);
+    actions_.show(layoutOf(contents_->before, change), change.area);
 }
 
 void HistoryPanel::compareChosen() {

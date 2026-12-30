@@ -1,0 +1,239 @@
+#include <pongocad/ui/GitChanges.hpp>
+
+#include "Git.hpp"
+#include "Translated.hpp"
+
+#include <QDir>
+#include <QFileInfo>
+#include <QTemporaryFile>
+
+#include <algorithm>
+#include <array>
+#include <optional>
+#include <utility>
+
+namespace pongocad::ui {
+
+namespace {
+
+using Kind = ChangedFile::Kind;
+
+QStringList words(const char* text) { return QString::fromLatin1(text).split(QLatin1Char{' '}); }
+
+QStringList partsOf(const QByteArray& output) { return QString::fromUtf8(output).split(QChar{0}, Qt::SkipEmptyParts); }
+
+/// Settings of the repository itself that name programs, and how to go without them.
+struct OwnPrograms {
+    QStringList names{};
+    QStringList without{};
+    bool signs{false};
+};
+
+std::expected<OwnPrograms, QString> ownPrograms(const QString& root, const std::atomic<bool>* stop) {
+    const auto listed = askGit({
+        .folder = root,
+        .arguments = words("config -z --show-scope --get-regexp") << QStringLiteral(R"(^(filter\..*\.(clean|smudge|process)|gpg\..*(program|command))$)"),
+        .alsoFine = 1, // there are none
+        .stop = stop,
+    });
+    if (!listed) {
+        return std::unexpected{listed.error()};
+    }
+    OwnPrograms out;
+    const auto parts = QString::fromUtf8(*listed).split(QChar{0});
+    for (qsizetype i = 0; i + 1 < parts.size(); i += 2) {
+        const auto& scope = parts[i];
+        if (scope != QStringLiteral("local") && scope != QStringLiteral("worktree")) {
+            continue; // chosen by the user for the whole computer
+        }
+        const auto key = parts[i + 1].section(QLatin1Char{'\n'}, 0, 0);
+        out.names << key;
+        if (key.startsWith(QStringLiteral("gpg."))) {
+            out.signs = true;
+            continue;
+        }
+        if (key.contains(QLatin1Char{'='})) { // "-c" would take it for another setting, and the program would run
+            return std::unexpected{tl("The settings of this repository are not safe to use: %1").arg(key)};
+        }
+        out.without << QStringLiteral("-c") << key + QLatin1Char{'='};
+        out.without << QStringLiteral("-c") << key.left(key.lastIndexOf(QLatin1Char{'.'})) + QStringLiteral(".required=false");
+    }
+    return out;
+}
+
+QStringList hooksOf(const QString& root, const std::atomic<bool>* stop) {
+    const auto folder = askGit({.folder = root, .arguments = words("rev-parse --git-path hooks"), .stop = stop});
+    if (!folder) {
+        return {};
+    }
+    const QDir hooks{QDir{root}.absoluteFilePath(QString::fromUtf8(*folder).trimmed())};
+    constexpr std::array kWithCommit{
+        "pre-commit", "prepare-commit-msg", "commit-msg", "post-commit", "post-index-change", "reference-transaction", "pre-auto-gc", "post-rewrite"
+    };
+    QStringList out;
+    for (const auto* name : kWithCommit) {
+        if (hooks.exists(QLatin1String{name})) {
+            out << QLatin1String{name};
+        }
+    }
+    return out;
+}
+
+/// One entry of `git status --porcelain=v2`, a header or a file.
+void readEntry(const QString& entry, RepositoryState& state) {
+    const auto fieldsBefore = [&]() -> int { // the name may have spaces
+        switch (entry.front().toLatin1()) {
+            case '1': return 8;
+            case 'u': return 10;
+            default: return 1;
+        }
+    }();
+    const auto rest = entry.section(QLatin1Char{' '}, fieldsBefore);
+    if (entry.startsWith(QStringLiteral("# branch.oid "))) {
+        state.hasCommits = !entry.endsWith(QStringLiteral("(initial)"));
+    } else if (entry.startsWith(QStringLiteral("# branch.head "))) {
+        state.branch = entry.section(QLatin1Char{' '}, 2);
+    } else if (entry.startsWith(QLatin1Char{'?'})) {
+        state.files.push_back({rest, Kind::New});
+    } else if (entry.startsWith(QLatin1Char{'u'})) {
+        state.merging = true;
+    } else if (entry.startsWith(QLatin1Char{'1'})) {
+        const auto what = entry.section(QLatin1Char{' '}, 1, 1); // in the index and on the disk
+        const bool deleted = what.contains(QLatin1Char{'D'}) && !QFileInfo::exists(QDir{state.root}.filePath(rest));
+        state.files.push_back({rest, deleted ? Kind::Deleted : what.contains(QLatin1Char{'A'}) ? Kind::New : Kind::Changed});
+    }
+}
+
+/// Those of `unsaved` that git follows.
+std::vector<ChangedFile> onlyInProgram(const RepositoryState& state, const QStringList& unsaved, const std::atomic<bool>* stop) {
+    const QDir root{state.root};
+    QStringList names;
+    for (const auto& path : unsaved) {
+        const auto name = root.relativeFilePath(QFileInfo{path}.canonicalFilePath());
+        if (!name.startsWith(QStringLiteral("..")) && !QDir::isAbsolutePath(name) && !std::ranges::contains(state.files, name, &ChangedFile::name)) {
+            names << name;
+        }
+    }
+    std::vector<ChangedFile> out;
+    if (names.isEmpty()) {
+        return out;
+    }
+    const auto known = askGit({.folder = state.root, .arguments = words("ls-files -z --full-name --") + names, .stop = stop});
+    if (known) {
+        for (const auto& name : partsOf(*known)) {
+            out.push_back({name, Kind::Unsaved});
+        }
+    }
+    return out;
+}
+
+} // namespace
+
+bool hasGit() { return !gitProgram().isEmpty(); }
+
+std::expected<RepositoryState, QString> readRepository(
+    const QString& path, const QStringList& unsaved, bool trusted, const std::atomic<bool>* stop
+) {
+    const auto root = askGit({.folder = QFileInfo{path}.absolutePath(), .arguments = words("rev-parse --show-toplevel"), .stop = stop});
+    if (!root) {
+        return std::unexpected{root.error()};
+    }
+    RepositoryState state{.root = QFileInfo{QString::fromUtf8(*root).trimmed()}.canonicalFilePath()};
+    const auto programs = ownPrograms(state.root, stop);
+    if (!programs) {
+        return std::unexpected{programs.error()};
+    }
+    // Filters are run even to see whether a file has changed.
+    const auto listed = askGit({
+        .folder = state.root,
+        .arguments = (trusted ? QStringList{} : programs->without)
+            + words("status --porcelain=v2 -z --branch --no-renames --untracked-files=all --ignore-submodules=all"),
+        .stop = stop,
+    });
+    if (!listed) {
+        return std::unexpected{listed.error()};
+    }
+    for (const auto& entry : partsOf(*listed)) {
+        readEntry(entry, state);
+    }
+    const auto merge = askGit({.folder = state.root, .arguments = words("rev-parse --git-path MERGE_HEAD"), .stop = stop});
+    state.merging = state.merging || (merge && QFileInfo::exists(QDir{state.root}.absoluteFilePath(QString::fromUtf8(*merge).trimmed())));
+    for (auto& file : onlyInProgram(state, unsaved, stop)) {
+        state.files.push_back(std::move(file));
+    }
+    std::ranges::sort(state.files, {}, &ChangedFile::name);
+    state.runs = hooksOf(state.root, stop) + programs->names;
+    return state;
+}
+
+std::expected<void, QString> commitFiles(
+    const RepositoryState& state, const std::vector<ChangedFile>& files, const QString& description, bool trusted
+) {
+    QTemporaryFile text; // the names of files take the input
+    if (!text.open() || text.write(description.toUtf8()) < 0 || !text.flush()) {
+        return std::unexpected{tl("The description of the commit could not be written to a temporary file.")};
+    }
+    text.close();
+    const auto programs = ownPrograms(state.root, nullptr);
+    if (!programs) {
+        return std::unexpected{programs.error()};
+    }
+    QStringList before = words("-c gc.auto=0 -c maintenance.auto=false");
+    if (!trusted) {
+        before << programs->without << QStringLiteral("-c")
+               << QStringLiteral("core.hooksPath=") + QDir{state.root}.filePath(QStringLiteral(".git/no-hooks/none"));
+    }
+    const auto namesOf = [&](auto wanted) {
+        QByteArray names;
+        for (const auto& file : files) {
+            if (wanted(file)) {
+                names += file.name.toUtf8() + '\0';
+            }
+        }
+        return names;
+    };
+    const auto run = [&](const QStringList& arguments, const QByteArray& names) {
+        constexpr int kTenMinutes = 600'000; // the user may be asked for a signature, and hooks take their time
+        return askGit({
+            .folder = state.root,
+            .arguments = before + arguments + words("--pathspec-from-file=- --pathspec-file-nul"),
+            .input = names,
+            .longest = kTenMinutes,
+        });
+    };
+    if (const auto fresh = namesOf([](const ChangedFile& file) { return file.kind == Kind::New; }); !fresh.isEmpty()) {
+        if (const auto added = run(words("add --intent-to-add"), fresh); !added) {
+            return std::unexpected{added.error()};
+        }
+    }
+    auto arguments = words("commit --quiet --only --cleanup=whitespace") << QStringLiteral("--file=") + text.fileName();
+    if (!trusted && programs->signs) {
+        arguments << QStringLiteral("--no-gpg-sign");
+    }
+    const auto done = run(arguments, namesOf([](const ChangedFile&) { return true; }));
+    return done ? std::expected<void, QString>{} : std::unexpected{done.error()};
+}
+
+std::expected<void, QString> createRepository(const QString& folder) {
+    const auto done = askGit({.folder = folder, .arguments = words("init --quiet")});
+    return done ? std::expected<void, QString>{} : std::unexpected{done.error()};
+}
+
+bool knowsAuthor(const QString& root) {
+    return std::ranges::all_of(std::array{"user.name", "user.email"}, [&](const char* key) {
+        const auto value = askGit({.folder = root, .arguments = words("config --get") << QLatin1String{key}, .alsoFine = 1});
+        return value && !value->trimmed().isEmpty();
+    });
+}
+
+std::expected<void, QString> setAuthor(const QString& root, const QString& name, const QString& address) {
+    for (const auto& [key, value] : {std::pair{"user.name", name}, std::pair{"user.email", address}}) {
+        const auto done = askGit({.folder = root, .arguments = words("config --local") << QLatin1String{key} << value});
+        if (!done) {
+            return std::unexpected{done.error()};
+        }
+    }
+    return {};
+}
+
+} // namespace pongocad::ui

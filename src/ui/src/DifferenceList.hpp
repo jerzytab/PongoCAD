@@ -2,6 +2,7 @@
 
 #include <pongocad/core/commands/Compare.hpp>
 
+#include <QString>
 #include <QStringList>
 #include <Qt>
 
@@ -28,6 +29,10 @@ constexpr int kDifferenceRole = Qt::UserRole + 1;
 
 void setUpDifferences(QTreeWidget& list);
 void fillDifferences(QTreeWidget& list, const Differences& differences);
+/// A drawing and a later one, only to be looked at.
+void fillPastDifferences(QTreeWidget& list, const core::model::Document& before, const core::commands::Comparison& comparison);
+/// Where the change is; empty for the model.
+[[nodiscard]] QString layoutOf(const core::model::Document& before, const core::commands::Change& change);
 /// What is only named: layers, blocks and layouts.
 [[nodiscard]] QStringList otherDifferences(const core::commands::Comparison& comparison);
 

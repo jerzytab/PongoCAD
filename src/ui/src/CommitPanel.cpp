@@ -1,0 +1,492 @@
+#include <pongocad/ui/CommitPanel.hpp>
+
+#include "DifferenceList.hpp"
+#include "DockTitle.hpp"
+#include "Translated.hpp"
+
+#include <pongocad/ui/CadIcons.hpp>
+#include <pongocad/ui/DocumentFile.hpp>
+#include <pongocad/ui/GitVersions.hpp>
+
+#include <QDir>
+#include <QHBoxLayout>
+#include <QHeaderView>
+#include <QLabel>
+#include <QPlainTextEdit>
+#include <QPushButton>
+#include <QSignalBlocker>
+#include <QSplitter>
+#include <QTimer>
+#include <QTreeWidget>
+#include <QVBoxLayout>
+
+#include <algorithm>
+#include <chrono>
+#include <expected>
+#include <utility>
+
+namespace pongocad::ui {
+
+namespace {
+
+using Kind = ChangedFile::Kind;
+
+constexpr int kFileRole = Qt::UserRole; ///< the index in RepositoryState::files
+
+bool isDrawing(const ChangedFile& file) { return formatForPath(toPath(file.name)).has_value(); }
+
+QString shownKind(Kind kind) {
+    switch (kind) {
+        case Kind::New: return tl("new file");
+        case Kind::Changed: return tl("changed file");
+        case Kind::Deleted: return tl("deleted file");
+        case Kind::Unsaved: return tl("not saved yet");
+    }
+    return {};
+}
+
+QLabel* plainLabel(const char* name, QWidget* parent) {
+    auto* label = new QLabel{parent};
+    label->setObjectName(QLatin1String{name});
+    label->setTextFormat(Qt::PlainText); // names and messages of others
+    label->setWordWrap(true);
+    label->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    return label;
+}
+
+} // namespace
+
+/// How the drawing differs from the one in the last commit.
+struct CommitPanel::Contents {
+    QString trouble{};
+    bool isNew{false};
+    core::model::Document before{};
+    core::commands::Comparison comparison{};
+    std::size_t objects{0};
+};
+
+CommitPanel::CommitPanel(Actions actions, QWidget* parent) : QDockWidget{QStringLiteral("Commit"), parent}, actions_{std::move(actions)} {
+    setObjectName(QStringLiteral("CommitPanel"));
+    setTitleBarWidget(new DockTitle{*this});
+    setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);
+    pool_.setMaxThreadCount(1);
+    auto* body = new QWidget{this};
+    auto* layout = new QVBoxLayout{body};
+    layout->setContentsMargins(8, 6, 8, 8);
+    layout->setSpacing(6);
+    about_ = plainLabel("commitAbout", body);
+    layout->addWidget(about_);
+    create_ = new QPushButton{tl("Create Repository..."), body};
+    create_->setObjectName(QStringLiteral("commitCreate"));
+    layout->addWidget(create_, 0, Qt::AlignLeft);
+    auto* parts = new QSplitter{Qt::Vertical, body};
+    parts->setChildrenCollapsible(false);
+    parts->addWidget(createFiles());
+    parts->addWidget(createDetails());
+    parts->addWidget(createMessage());
+    parts->setStretchFactor(0, 3);
+    parts->setStretchFactor(1, 3);
+    parts->setStretchFactor(2, 1);
+    main_ = parts;
+    layout->addWidget(main_, 1);
+    layout->addStretch(0);
+    setWidget(body);
+    setMinimumWidth(260);
+
+    wait_ = new QTimer{this}; // while the user draws or goes through the list
+    wait_->setSingleShot(true);
+    wait_->setInterval(std::chrono::milliseconds{300});
+    connect(wait_, &QTimer::timeout, this, &CommitPanel::readContents);
+    connect(create_, &QPushButton::clicked, this, [this] { actions_.create(); });
+    connect(this, &QDockWidget::visibilityChanged, this, [this](bool visible) {
+        if (visible) {
+            refresh();
+            choiceChanged();
+        }
+    });
+    showState();
+}
+
+CommitPanel::~CommitPanel() {
+    stop_ = true;
+    askedContents_ = askedContents_ + 1;
+    pool_.waitForDone(); // a commit is not broken off
+}
+
+QWidget* CommitPanel::createFiles() {
+    files_ = new QTreeWidget{this};
+    files_->setObjectName(QStringLiteral("commitFiles"));
+    files_->setHeaderHidden(true);
+    files_->setColumnCount(2);
+    files_->setUniformRowHeights(true);
+    files_->header()->setStretchLastSection(false);
+    files_->header()->setSectionResizeMode(0, QHeaderView::Stretch);
+    files_->header()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
+    files_->setTextElideMode(Qt::ElideMiddle);
+    connect(files_, &QTreeWidget::itemChanged, this, &CommitPanel::tickChanged);
+    connect(files_, &QTreeWidget::currentItemChanged, this, [this](const QTreeWidgetItem* row) {
+        const auto* file = fileOf(row);
+        chosen_ = file != nullptr ? file->name : QString{};
+        choiceChanged();
+    });
+    connect(files_, &QTreeWidget::itemDoubleClicked, this, [this](const QTreeWidgetItem* row) {
+        const auto* file = fileOf(row);
+        if (file != nullptr && isDrawing(*file) && (file->kind == Kind::Changed || file->kind == Kind::Unsaved)) {
+            actions_.compare(pathOf(*file));
+        }
+    });
+    return files_;
+}
+
+QWidget* CommitPanel::createDetails() {
+    auto* part = new QWidget{this};
+    auto* layout = new QVBoxLayout{part};
+    layout->setContentsMargins(0, 0, 0, 0);
+    summary_ = plainLabel("commitSummary", part);
+    layout->addWidget(summary_);
+    changes_ = new QTreeWidget{part};
+    changes_->setObjectName(QStringLiteral("commitChanges"));
+    setUpDifferences(*changes_);
+    layout->addWidget(changes_, 1);
+    connect(changes_, &QTreeWidget::itemClicked, this, &CommitPanel::showChange);
+    return part;
+}
+
+QWidget* CommitPanel::createMessage() {
+    auto* part = new QWidget{this};
+    auto* layout = new QVBoxLayout{part};
+    layout->setContentsMargins(0, 0, 0, 0);
+    message_ = new QPlainTextEdit{part};
+    message_->setObjectName(QStringLiteral("commitMessage"));
+    message_->setPlaceholderText(tl("What has changed, for example “windows moved by 20 cm”"));
+    message_->setTabChangesFocus(true);
+    message_->setMinimumHeight(message_->fontMetrics().lineSpacing() * 3);
+    layout->addWidget(message_, 1);
+    result_ = plainLabel("commitResult", part);
+    layout->addWidget(result_);
+    showResult({});
+    auto* row = new QHBoxLayout;
+    branch_ = plainLabel("commitBranch", part);
+    row->addWidget(branch_, 1);
+    commit_ = new QPushButton{QStringLiteral("Commit"), part};
+    commit_->setObjectName(QStringLiteral("commitButton"));
+    row->addWidget(commit_);
+    layout->addLayout(row);
+    connect(message_, &QPlainTextEdit::textChanged, this, &CommitPanel::updateButton);
+    connect(commit_, &QPushButton::clicked, this, &CommitPanel::commit);
+    return part;
+}
+
+void CommitPanel::setDrawing(const QString& path, const QStringList& unsaved) {
+    if (path == path_ && unsaved == unsaved_) {
+        if (const auto* file = fileOf(files_->currentItem()); isVisible() && file != nullptr && file->kind == Kind::Unsaved && !committing_) {
+            wait_->start(); // it may have been drawn on
+        }
+        return;
+    }
+    path_ = path;
+    unsaved_ = unsaved;
+    refresh();
+}
+
+void CommitPanel::refresh() {
+    if (path_.isEmpty() || !canHaveVersions(path_)) {
+        askedContents_ = askedContents_ + 1;
+        trouble_.clear();
+        showRepository({});
+        return;
+    }
+    if (reading_) {
+        again_ = true;
+        return;
+    }
+    read();
+}
+
+void CommitPanel::waitUntilRead() {
+    askedContents_ = askedContents_ + 1; // what has not begun yet is not worth it
+    pool_.waitForDone();
+    choiceChanged();
+}
+
+void CommitPanel::read() {
+    reading_ = true;
+    again_ = false;
+    showState();
+    const auto root = state_.root;
+    constexpr int kFirst = 1; // before the contents of drawings
+    // The root is known only after the first reading; until then nothing is trusted.
+    pool_.start([this, path = path_, unsaved = unsaved_, trusted = !root.isEmpty() && actions_.isTrusted(root)] {
+        auto state = readRepository(path, unsaved, trusted, &stop_);
+        QMetaObject::invokeMethod(this, [this, path, state = std::move(state)]() mutable {
+            reading_ = false;
+            if (path_.isEmpty() || !canHaveVersions(path_)) {
+                return; // another drawing in the meantime
+            }
+            if (path == path_ || again_) {
+                trouble_ = state ? QString{} : state.error();
+                showRepository(state ? std::move(*state) : RepositoryState{});
+            }
+            if (again_) {
+                read();
+            }
+        }, Qt::QueuedConnection);
+    }, kFirst);
+}
+
+void CommitPanel::showRepository(RepositoryState state) {
+    if (state != state_) {
+        if (state.root != state_.root) {
+            ticks_.clear();
+            showResult({});
+        }
+        state_ = std::move(state);
+        fillFiles();
+    }
+    showState();
+    actions_.waiting(std::ranges::any_of(state_.files, isDrawing));
+    choiceChanged(); // the drawing may have been saved with other contents
+}
+
+bool CommitPanel::isTickedAtFirst(const ChangedFile& file) const {
+    // Nothing goes with a commit by accident: new files only when they are what is being drawn.
+    const bool followed = file.kind == Kind::Changed || file.kind == Kind::Unsaved;
+    return isDrawing(file) && (followed || (file.kind == Kind::New && QFileInfo{path_}.canonicalFilePath() == pathOf(file)));
+}
+
+void CommitPanel::fillFiles() {
+    const QSignalBlocker quiet{files_};
+    const bool othersOpen = files_->topLevelItemCount() > 0 && files_->topLevelItem(files_->topLevelItemCount() - 1)->isExpanded();
+    files_->clear();
+    QTreeWidgetItem* current = nullptr;
+    const auto addGroup = [&](const QString& title, bool drawings) {
+        QList<QTreeWidgetItem*> rows;
+        for (std::size_t i = 0; i < state_.files.size(); ++i) {
+            const auto& file = state_.files[i];
+            if (isDrawing(file) != drawings) {
+                continue;
+            }
+            auto* row = new QTreeWidgetItem{{QDir::toNativeSeparators(file.name), shownKind(file.kind)}};
+            const auto tick = ticks_.find(file.name);
+            row->setCheckState(0, (tick != ticks_.end() ? tick->second : isTickedAtFirst(file)) ? Qt::Checked : Qt::Unchecked);
+            row->setData(0, kFileRole, static_cast<int>(i));
+            row->setToolTip(0, QDir::toNativeSeparators(file.name).toHtmlEscaped());
+            if (drawings) {
+                row->setIcon(0, CadIcons::icon(CadIconId::FileDrawing, 16));
+            }
+            current = file.name == chosen_ ? row : current;
+            rows << row;
+        }
+        if (rows.isEmpty()) {
+            return;
+        }
+        auto* heading = new QTreeWidgetItem{files_, {title.arg(rows.size())}};
+        heading->setFlags(Qt::ItemIsEnabled);
+        heading->addChildren(rows);
+        heading->setExpanded(drawings || othersOpen);
+        heading->setFirstColumnSpanned(true);
+    };
+    addGroup(tl("Drawings: %1"), true);
+    addGroup(tl("Other files: %1"), false);
+    files_->setCurrentItem(current);
+    chosen_ = current != nullptr ? chosen_ : QString{};
+}
+
+void CommitPanel::showState() {
+    const bool ready = !state_.root.isEmpty();
+    QString text = trouble_;
+    bool canCreate = false;
+    if (path_.isEmpty()) {
+        text = tl("Save the drawing first: a commit is made of files.");
+    } else if (!hasGit()) {
+        text = tl("Git is not installed on this computer. HISTORY can keep versions of the drawing without it.");
+    } else if (!canHaveVersions(path_)) {
+        canCreate = true;
+        text = tl("This drawing is not in a git repository. A repository keeps the history of all files of a folder.");
+    } else if (!ready && text.isEmpty()) {
+        text = tl("Looking for changes...");
+    } else if (state_.merging) {
+        text = tl("Branches are being merged. Finish that in the program where it began.");
+    } else if (ready && state_.files.empty()) {
+        text = tl("Nothing has changed since the last commit.");
+    }
+    about_->setText(text);
+    about_->setVisible(!text.isEmpty());
+    create_->setVisible(canCreate);
+    main_->setVisible(ready);
+    branch_->setText(ready ? tl("Branch: %1").arg(state_.branch) : QString{});
+    updateButton();
+}
+
+QString CommitPanel::pathOf(const ChangedFile& file) const { return QDir{state_.root}.filePath(file.name); }
+
+const ChangedFile* CommitPanel::fileOf(const QTreeWidgetItem* row) const {
+    const auto at = row != nullptr ? row->data(0, kFileRole) : QVariant{};
+    return at.isValid() ? &state_.files[static_cast<std::size_t>(at.toInt())] : nullptr;
+}
+
+std::vector<ChangedFile> CommitPanel::ticked() const {
+    std::vector<ChangedFile> out;
+    for (int i = 0; i < files_->topLevelItemCount(); ++i) {
+        const auto* heading = files_->topLevelItem(i);
+        for (int j = 0; j < heading->childCount(); ++j) {
+            if (heading->child(j)->checkState(0) == Qt::Checked) {
+                out.push_back(*fileOf(heading->child(j)));
+            }
+        }
+    }
+    return out;
+}
+
+void CommitPanel::tickChanged(QTreeWidgetItem* row) {
+    if (const auto* file = fileOf(row)) {
+        ticks_.insert_or_assign(file->name, row->checkState(0) == Qt::Checked);
+        updateButton();
+    }
+}
+
+void CommitPanel::updateButton() {
+    const auto count = ticked().size();
+    commit_->setEnabled(!committing_ && !state_.merging && count > 0 && !message_->toPlainText().trimmed().isEmpty());
+    commit_->setToolTip(tl("Files to be committed: %1. Drawings with changes are saved first.").arg(count));
+}
+
+void CommitPanel::choiceChanged() {
+    askedContents_ = askedContents_ + 1;
+    const auto* file = fileOf(files_->currentItem());
+    const bool readable = file != nullptr && isDrawing(*file) && file->kind != Kind::Deleted;
+    if (!readable) {
+        wait_->stop();
+        contents_.reset();
+        changes_->clear();
+        summary_->setText(file == nullptr ? tl("Choose a drawing to see what has changed in it.") : QString{});
+        return;
+    }
+    if (isVisible() && !committing_) { // the old list stays until there is a new one
+        wait_->start();
+    }
+}
+
+void CommitPanel::readContents() {
+    const auto* file = fileOf(files_->currentItem());
+    if (file == nullptr || committing_) {
+        return;
+    }
+    if (!contents_) {
+        summary_->setText(tl("Reading the changes..."));
+    }
+    askedContents_ = askedContents_ + 1;
+    const auto path = pathOf(*file);
+    pool_.start([this, asked = askedContents_.load(), path, isNew = file->kind == Kind::New, open = actions_.document(path)]() mutable {
+        if (asked != askedContents_) {
+            return;
+        }
+        auto out = std::make_shared<Contents>();
+        out->isNew = isNew;
+        auto now = open ? std::expected<LoadedDrawing, QString>{LoadedDrawing{.document = std::move(*open)}} : loadDrawing(toPath(path));
+        auto then = isNew ? std::expected<LoadedDrawing, QString>{} : loadCommitted(path);
+        if (!now || !then) {
+            out->trouble = now ? then.error() : now.error();
+        } else {
+            out->objects = now->document.entityCount();
+            out->before = std::move(then->document);
+            if (!isNew) {
+                out->comparison = core::commands::compareDrawings(out->before, now->document);
+            }
+        }
+        QMetaObject::invokeMethod(this, [this, asked, contents = std::shared_ptr<const Contents>{std::move(out)}] {
+            if (asked == askedContents_) {
+                showContents(contents);
+            }
+        }, Qt::QueuedConnection);
+    });
+}
+
+void CommitPanel::showContents(std::shared_ptr<const Contents> contents) {
+    contents_ = std::move(contents);
+    if (contents_->isNew || !contents_->trouble.isEmpty()) {
+        changes_->clear();
+        summary_->setText(contents_->trouble.isEmpty() ? tl("A new drawing. Objects: %1").arg(contents_->objects) : contents_->trouble);
+        return;
+    }
+    fillPastDifferences(*changes_, contents_->before, contents_->comparison);
+    const auto count = contents_->comparison.changes.size();
+    QStringList lines{count == 0 ? tl("No objects have changed since the last commit.") : tl("Changes since the last commit: %1").arg(count)};
+    lines << otherDifferences(contents_->comparison);
+    summary_->setText(lines.join(QLatin1Char{'\n'}));
+}
+
+void CommitPanel::showChange(const QTreeWidgetItem* row) {
+    const auto at = row->data(0, kChangeRole);
+    const auto* file = fileOf(files_->currentItem());
+    if (!at.isValid() || !contents_ || file == nullptr) {
+        return;
+    }
+    const auto& change = contents_->comparison.changes[static_cast<std::size_t>(at.toInt())];
+    actions_.show(pathOf(*file), layoutOf(contents_->before, change), change.area);
+}
+
+void CommitPanel::showResult(const QString& text) {
+    result_->setText(text);
+    result_->setVisible(!text.isEmpty());
+}
+
+void CommitPanel::commit() {
+    if (committing_) {
+        return;
+    }
+    committing_ = true; // the questions let other events in
+    updateButton();
+    if (!beginCommit()) {
+        committing_ = false;
+        updateButton();
+    }
+}
+
+bool CommitPanel::beginCommit() {
+    const auto files = ticked();
+    const auto description = message_->toPlainText().trimmed();
+    if (files.empty() || description.isEmpty()) {
+        return false;
+    }
+    const auto state = state_;
+    bool trusted = actions_.isTrusted(state.root);
+    if (!trusted && !state.runs.isEmpty()) {
+        const auto allowed = actions_.allowPrograms(state);
+        if (!allowed) {
+            return false;
+        }
+        trusted = *allowed;
+    }
+    if (!actions_.askAuthor(state.root)) {
+        return false;
+    }
+    QStringList paths;
+    for (const auto& file : files) {
+        paths << QDir{state.root}.filePath(file.name);
+    }
+    if (!actions_.save(paths)) {
+        return false;
+    }
+    showResult(tl("Committing..."));
+    pool_.start([this, state, files, description, trusted] {
+        QMetaObject::invokeMethod(this, [this, done = commitFiles(state, files, description, trusted)] { committed(done); }, Qt::QueuedConnection);
+    });
+    return true;
+}
+
+void CommitPanel::committed(const std::expected<void, QString>& done) {
+    committing_ = false;
+    if (done) {
+        showResult(tl("Committed: %1").arg(message_->toPlainText().trimmed().section(QLatin1Char{'\n'}, 0, 0)));
+        message_->clear();
+        ticks_.clear();
+        actions_.committed();
+    } else {
+        showResult(done.error());
+    }
+    refresh();
+    updateButton();
+}
+
+} // namespace pongocad::ui

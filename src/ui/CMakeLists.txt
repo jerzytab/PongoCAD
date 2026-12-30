@@ -62,6 +62,8 @@ add_library(pongocad_ui STATIC
     include/pongocad/ui/DrawingVersion.hpp
     include/pongocad/ui/GitVersions.hpp
     include/pongocad/ui/HistoryPanel.hpp
+    include/pongocad/ui/CommitPanel.hpp
+    include/pongocad/ui/GitChanges.hpp
     include/pongocad/ui/FindDialog.hpp
     include/pongocad/ui/Transmit.hpp
     include/pongocad/ui/TransmitDialog.hpp
@@ -220,6 +222,10 @@ add_library(pongocad_ui STATIC
     src/DifferenceList.cpp
     src/DrawingVersion.cpp
     src/HistoryPanel.cpp
+    src/CommitPanel.cpp
+    src/Git.cpp
+    src/GitChanges.cpp
+    src/MainWindowCommit.cpp
     src/FindDialog.cpp
     src/MainWindowUtilities.cpp
     src/MainWindowWriteBlock.cpp

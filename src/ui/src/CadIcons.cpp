@@ -139,6 +139,8 @@ const char* svgIconName(CadIconId id) {
         case CadIconId::FileVersion: return "file-version";
         case CadIconId::VersionCommit: return "version-commit";
         case CadIconId::History: return "history";
+        case CadIconId::Commit: return "commit";
+        case CadIconId::CommitWaiting: return "commit-waiting";
         case CadIconId::ETransmit: return "file-transmit";
         case CadIconId::FileCloseAll: return "file-close-all";
         case CadIconId::Package: return "package";

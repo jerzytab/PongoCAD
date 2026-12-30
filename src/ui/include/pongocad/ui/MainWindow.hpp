@@ -75,6 +75,8 @@ class DrawingPane;
 class ModelPanes;
 struct DraftState;
 struct ChatServices;
+class CommitPanel;
+struct RepositoryState;
 class HistoryPanel;
 class LibraryPanel;
 class PropertiesPanel;
@@ -428,6 +430,20 @@ private:
     void askForComparison();
     void setupHistory();
     void toggleHistory();
+    /// `layout` is empty for the model.
+    void showPlace(const QString& layout, const core::geometry::BoundingBox& area);
+
+    // Commits (MainWindowCommit.cpp)
+    void setupCommit();
+    void toggleCommit();
+    /// Tells the panel which drawings are open and changed.
+    void followRepository();
+    [[nodiscard]] std::optional<bool> allowPrograms(const RepositoryState& state);
+    [[nodiscard]] bool askAuthor(const QString& root);
+    [[nodiscard]] bool saveOpenDrawings(const QStringList& paths);
+    void compareWithCommitted(const QString& path);
+    void createRepositoryHere();
+
     /// Of drawings: `name` is what the user knows the other one by.
     bool showComparison(std::expected<LoadedDrawing, QString> loaded, const QString& name, bool newer);
     [[nodiscard]] CompareDialog& compareDialog();
@@ -810,6 +826,8 @@ private:
     LibraryPanel* libraryPanel_{nullptr};
     CalculatorPanel* calculatorPanel_{nullptr};
     HistoryPanel* historyPanel_{nullptr};
+    CommitPanel* commitPanel_{nullptr};
+    QAction* commitAction_{nullptr}; ///< in the toolbar; tells that something waits
     int historyHeight_{260}; ///< below the drawing; Qt forgets it when the panel is closed
     QDockWidget* helpPanel_{nullptr};
     HelpView* helpView_{nullptr};

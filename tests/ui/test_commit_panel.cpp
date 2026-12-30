@@ -1,0 +1,333 @@
+// COMMIT: changes in the repository of the drawing and commits of them.
+
+#include <pongocad/io/native/NativeSerializer.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/CommitPanel.hpp>
+#include <pongocad/ui/CompareDialog.hpp>
+#include <pongocad/ui/GitChanges.hpp>
+#include <pongocad/ui/GitVersions.hpp>
+#include <pongocad/ui/MainWindow.hpp>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <QApplication>
+#include <QDialog>
+#include <QElapsedTimer>
+#include <QFile>
+#include <QFileInfo>
+#include <QLabel>
+#include <QLineEdit>
+#include <QMessageBox>
+#include <QPlainTextEdit>
+#include <QProcess>
+#include <QPushButton>
+#include <QStandardPaths>
+#include <QTemporaryDir>
+#include <QTimer>
+#include <QTreeWidget>
+
+#include <algorithm>
+
+using namespace pongocad;
+namespace geo = core::geometry;
+namespace model = core::model;
+using Kind = ui::ChangedFile::Kind;
+
+namespace {
+
+model::Document lines(int count) {
+    model::Document document;
+    for (int i = 0; i < count; ++i) {
+        document.addEntity(geo::LineSegment{{0, i * 10.0}, {100, i * 10.0}});
+    }
+    return document;
+}
+
+template <typename Done> bool waitFor(Done done) {
+    constexpr int kLongest = 20'000;
+    QElapsedTimer timer;
+    timer.start();
+    while (!done() && timer.elapsed() < kLongest) {
+        QApplication::processEvents(QEventLoop::AllEvents, 20);
+    }
+    return done();
+}
+
+/// With a commit of plan.pongo (one line) and notes.txt.
+struct Repository {
+    QTemporaryDir settings{};
+    QTemporaryDir folder{};
+    QString plan{folder.filePath(QStringLiteral("plan.pongo"))};
+
+    explicit Repository(bool author = true) {
+        if (!ui::hasGit()) {
+            SKIP("git is not installed");
+        }
+        // The settings of this computer are not a part of the tests.
+        QFile empty{settings.filePath(QStringLiteral("config"))};
+        REQUIRE(empty.open(QIODevice::WriteOnly));
+        qputenv("GIT_CONFIG_GLOBAL", empty.fileName().toUtf8());
+        qputenv("GIT_CONFIG_NOSYSTEM", "1");
+        git({"init", "-q", "-b", "main"});
+        if (author) {
+            git({"config", "user.name", "Łucja"});
+            git({"config", "user.email", "somebody@example.com"});
+        }
+        save(lines(1), QStringLiteral("plan.pongo"));
+        write(QStringLiteral("notes.txt"), "one");
+        git({"add", "-A"});
+        git({"-c", "user.name=A", "-c", "user.email=a@example.com", "commit", "-q", "-m", "First"});
+    }
+    ~Repository() {
+        qunsetenv("GIT_CONFIG_GLOBAL");
+        qunsetenv("GIT_CONFIG_NOSYSTEM");
+    }
+    QString git(const QStringList& arguments) const {
+        QProcess process;
+        process.setWorkingDirectory(folder.path());
+        process.start(QStandardPaths::findExecutable(QStringLiteral("git")), arguments);
+        REQUIRE(process.waitForFinished());
+        INFO(process.readAllStandardError().toStdString());
+        REQUIRE(process.exitCode() == 0);
+        return QString::fromUtf8(process.readAllStandardOutput()).trimmed();
+    }
+    void write(const QString& name, const QByteArray& contents) const {
+        QFile file{folder.filePath(name)};
+        REQUIRE(file.open(QIODevice::WriteOnly));
+        file.write(contents);
+    }
+    void save(const model::Document& document, const QString& name) const {
+        REQUIRE(io::native::saveFile(document, ui::toPath(folder.filePath(name))));
+    }
+    void hook(const char* name) const {
+        const auto path = QStringLiteral(".git/hooks/") + QLatin1String{name};
+        QDir{folder.path()}.mkpath(QStringLiteral(".git/hooks"));
+        write(path, "#!/bin/sh\necho ran >> ran.txt\n");
+        QFile::setPermissions(folder.filePath(path), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+    }
+    bool ran() const { return QFile::exists(folder.filePath(QStringLiteral("ran.txt"))); }
+    ui::RepositoryState state(const QStringList& unsaved = {}) const {
+        const auto read = ui::readRepository(plan, unsaved, false);
+        INFO((read ? QString{} : read.error()).toStdString());
+        REQUIRE(read);
+        return *read;
+    }
+};
+
+struct Shown {
+    const Repository& repository;
+    ui::MainWindow window{};
+    ui::CommitPanel* panel{window.findChild<ui::CommitPanel*>()};
+    QTreeWidget* files{panel->findChild<QTreeWidget*>(QStringLiteral("commitFiles"))};
+    QTreeWidget* changes{panel->findChild<QTreeWidget*>(QStringLiteral("commitChanges"))};
+    QPlainTextEdit* message{panel->findChild<QPlainTextEdit*>(QStringLiteral("commitMessage"))};
+    QPushButton* button{panel->findChild<QPushButton*>(QStringLiteral("commitButton"))};
+    QLabel* about{panel->findChild<QLabel*>(QStringLiteral("commitAbout"))};
+    QLabel* result{panel->findChild<QLabel*>(QStringLiteral("commitResult"))};
+
+    explicit Shown(const Repository& from) : repository{from} {
+        window.resize(1400, 900);
+        window.show();
+        REQUIRE(window.openDrawingFile(repository.plan));
+        run("COMMIT");
+    }
+    void run(const char* command) {
+        QMetaObject::invokeMethod(&window, "onCommandSubmitted", Qt::DirectConnection, Q_ARG(QString, QString::fromUtf8(command)));
+        QApplication::processEvents();
+    }
+    QTreeWidgetItem* row(const char* name) const {
+        const auto found = files->findItems(QString::fromUtf8(name), Qt::MatchExactly | Qt::MatchRecursive);
+        return found.isEmpty() ? nullptr : found.front();
+    }
+    void eraseAll() {
+        window.findChild<ui::CanvasWidget*>()->selectAll();
+        run("_ERASE");
+    }
+};
+
+} // namespace
+
+TEST_CASE("Changes since the last commit are found", "[ui][commit]") {
+    const Repository repository;
+    CHECK(repository.state().files.empty());
+    CHECK(repository.state().branch == QStringLiteral("main"));
+    CHECK(repository.state({repository.plan}).files == std::vector<ui::ChangedFile>{{QStringLiteral("plan.pongo"), Kind::Unsaved}});
+
+    repository.save(lines(2), QStringLiteral("plan.pongo"));
+    repository.save(lines(2), QStringLiteral("rzut żółty 2.pongo"));
+    QFile::remove(repository.folder.filePath(QStringLiteral("notes.txt")));
+    const auto state = repository.state({repository.plan});
+    REQUIRE(state.files.size() == 3);
+    CHECK(state.files[0] == ui::ChangedFile{QStringLiteral("notes.txt"), Kind::Deleted});
+    CHECK(state.files[1] == ui::ChangedFile{QStringLiteral("plan.pongo"), Kind::Changed});
+    CHECK(state.files[2] == ui::ChangedFile{QStringLiteral("rzut żółty 2.pongo"), Kind::New});
+}
+
+TEST_CASE("Only the chosen files are committed", "[ui][commit]") {
+    const Repository repository;
+    repository.save(lines(2), QStringLiteral("plan.pongo"));
+    repository.save(lines(2), QStringLiteral("żółty 2.pongo"));
+    repository.write(QStringLiteral("notes.txt"), "two");
+    repository.write(QStringLiteral("other.txt"), "other");
+    repository.git({"add", "notes.txt"}); // chosen in another program for later
+    const auto state = repository.state();
+    const auto done = ui::commitFiles(
+        state, {{QStringLiteral("plan.pongo"), Kind::Changed}, {QStringLiteral("żółty 2.pongo"), Kind::New}}, QStringLiteral("Okna\n\n# 20 cm wyżej"), false
+    );
+    INFO((done ? QString{} : done.error()).toStdString());
+    REQUIRE(done);
+    CHECK(repository.git({"log", "-1", "--format=%an|%B"}) == QStringLiteral("Łucja|Okna\n\n# 20 cm wyżej"));
+    CHECK(repository.git({"-c", "core.quotePath=false", "show", "--name-only", "--format="}) == QStringLiteral("plan.pongo\nżółty 2.pongo"));
+    CHECK(repository.git({"diff", "--cached", "--name-only"}) == QStringLiteral("notes.txt"));
+    CHECK(repository.state().files.size() == 2);
+
+    QFile::remove(repository.plan);
+    REQUIRE(ui::commitFiles(state, {{QStringLiteral("plan.pongo"), Kind::Deleted}}, QStringLiteral("Bez planu"), false));
+    CHECK(repository.git({"ls-files", "plan.pongo"}).isEmpty());
+}
+
+TEST_CASE("A folder becomes a repository with a first commit", "[ui][commit]") {
+    const Repository outside; // for the settings of git
+    const QTemporaryDir folder;
+    const auto plan = folder.filePath(QStringLiteral("plan.pongo"));
+    REQUIRE(io::native::saveFile(lines(1), ui::toPath(plan)));
+    REQUIRE(ui::createRepository(folder.path()));
+    const auto state = ui::readRepository(plan, {}, false);
+    REQUIRE(state);
+    CHECK_FALSE(state->hasCommits);
+    CHECK_FALSE(ui::knowsAuthor(state->root));
+    const auto versions = ui::drawingVersions(plan);
+    REQUIRE(versions);
+    CHECK(versions->empty());
+    REQUIRE(ui::setAuthor(state->root, QStringLiteral("Jan"), QStringLiteral("jan@example.com")));
+    CHECK(ui::knowsAuthor(state->root));
+    REQUIRE(ui::commitFiles(*state, state->files, QStringLiteral("One"), false));
+    CHECK(ui::drawingVersions(plan)->size() == 1);
+}
+
+TEST_CASE("Programs of a repository run only with consent", "[ui][commit]") {
+    const Repository repository;
+    repository.write(QStringLiteral(".gitattributes"), "*.pongo filter=trap\n*.txt filter=second\n");
+    for (const auto* setting : {"filter.trap.clean", "filter.trap.smudge", "filter.second.process", "core.fsmonitor"}) {
+        repository.git({"config", QString::fromLatin1(setting), "echo ran >> ran.txt; cat"});
+    }
+    repository.git({"config", "filter.trap.required", "true"});
+    for (const auto* name : {"pre-commit", "post-commit", "commit-msg", "post-index-change", "reference-transaction"}) {
+        repository.hook(name);
+    }
+    repository.save(lines(2), QStringLiteral("plan.pongo"));
+    repository.write(QStringLiteral("notes.txt"), "two");
+    const auto state = repository.state();
+    CHECK_FALSE(repository.ran());
+    CHECK(state.runs.contains(QStringLiteral("pre-commit")));
+    CHECK(state.runs.contains(QStringLiteral("filter.trap.clean")));
+    const auto done = ui::commitFiles(state, {{QStringLiteral("plan.pongo"), Kind::Changed}}, QStringLiteral("Two"), false);
+    INFO((done ? QString{} : done.error()).toStdString());
+    REQUIRE(done);
+    CHECK_FALSE(repository.ran());
+
+    // A name that would get around it.
+    repository.git({"config", "filter.a=b.clean", "echo ran >> ran.txt; cat"});
+    CHECK_FALSE(ui::readRepository(repository.plan, {}, false));
+    CHECK_FALSE(repository.ran());
+}
+
+TEST_CASE("Hooks run in a trusted repository and may refuse", "[ui][commit]") {
+    const Repository repository;
+    repository.hook("post-commit");
+    repository.save(lines(2), QStringLiteral("plan.pongo"));
+    REQUIRE(ui::commitFiles(repository.state(), {{QStringLiteral("plan.pongo"), Kind::Changed}}, QStringLiteral("Two"), true));
+    CHECK(repository.ran());
+    repository.write(QStringLiteral(".git/hooks/pre-commit"), "#!/bin/sh\necho too early >&2\nexit 1\n");
+    QFile::setPermissions(repository.folder.filePath(QStringLiteral(".git/hooks/pre-commit")), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+    repository.save(lines(3), QStringLiteral("plan.pongo"));
+    const auto refused = ui::commitFiles(repository.state(), {{QStringLiteral("plan.pongo"), Kind::Changed}}, QStringLiteral("Three"), true);
+    REQUIRE_FALSE(refused);
+    CHECK(refused.error().contains(QStringLiteral("too early")));
+}
+
+TEST_CASE("COMMIT saves the drawing and commits it", "[ui][commit]") {
+    const Repository repository;
+    repository.write(QStringLiteral("notes.txt"), "two");
+    Shown shown{repository};
+    REQUIRE(waitFor([&] { return shown.row("notes.txt") != nullptr; }));
+    CHECK(shown.row("notes.txt")->checkState(0) == Qt::Unchecked);
+    CHECK(shown.row("plan.pongo") == nullptr);
+    shown.eraseAll();
+    REQUIRE(waitFor([&] { return shown.row("plan.pongo") != nullptr; }));
+    CHECK(shown.row("plan.pongo")->checkState(0) == Qt::Checked);
+    CHECK(shown.row("plan.pongo")->text(1) == QStringLiteral("jeszcze niezapisany"));
+
+    shown.files->setCurrentItem(shown.row("plan.pongo"));
+    REQUIRE(waitFor([&] { return shown.changes->topLevelItemCount() == 1; }));
+    CHECK(shown.changes->topLevelItem(0)->text(0) == QStringLiteral("Usunięte (1)"));
+
+    CHECK_FALSE(shown.button->isEnabled()); // no description
+    shown.message->setPlainText(QStringLiteral("Bez ściany"));
+    REQUIRE(shown.button->isEnabled());
+    shown.button->click();
+    REQUIRE(waitFor([&] { return shown.message->toPlainText().isEmpty(); }));
+    CHECK(shown.result->text().contains(QStringLiteral("Bez ściany")));
+    CHECK(repository.git({"show", "--name-only", "--format=%s"}) == QStringLiteral("Bez ściany\n\nplan.pongo"));
+    CHECK_FALSE(shown.window.isWindowModified());
+    CHECK(waitFor([&] { return shown.row("plan.pongo") == nullptr; }));
+    CHECK(shown.row("notes.txt") != nullptr);
+}
+
+TEST_CASE("A drawing is compared with the last commit", "[ui][commit]") {
+    const Repository repository;
+    repository.save(lines(3), QStringLiteral("plan.pongo"));
+    Shown shown{repository};
+    REQUIRE(waitFor([&] { return shown.row("plan.pongo") != nullptr; }));
+    emit shown.files->itemDoubleClicked(shown.row("plan.pongo"), 0);
+    const auto* dialog = shown.window.findChild<ui::CompareDialog*>();
+    REQUIRE(dialog != nullptr);
+    CHECK(dialog->findChild<QTreeWidget*>()->topLevelItem(0)->text(0) == QStringLiteral("Dodane (2)"));
+}
+
+TEST_CASE("The user is asked about programs and about the author", "[ui][commit]") {
+    const Repository repository{false};
+    repository.hook("pre-commit");
+    repository.save(lines(2), QStringLiteral("plan.pongo"));
+    Shown shown{repository};
+    REQUIRE(waitFor([&] { return shown.row("plan.pongo") != nullptr; }));
+    shown.message->setPlainText(QStringLiteral("Dwa"));
+    bool asked = false;
+    QTimer answers;
+    QObject::connect(&answers, &QTimer::timeout, [&] {
+        auto* modal = QApplication::activeModalWidget();
+        if (auto* box = qobject_cast<QMessageBox*>(modal)) {
+            asked = box->informativeText().contains(QStringLiteral("pre-commit"));
+            box->defaultButton()->click();
+        } else if (auto* dialog = qobject_cast<QDialog*>(modal)) {
+            dialog->findChild<QLineEdit*>(QStringLiteral("authorName"))->setText(QStringLiteral("Ewa"));
+            dialog->findChild<QLineEdit*>(QStringLiteral("authorAddress"))->setText(QStringLiteral("ewa@example.com"));
+            dialog->accept();
+        }
+    });
+    answers.start(50);
+    shown.button->click();
+    REQUIRE(waitFor([&] { return shown.message->toPlainText().isEmpty(); }));
+    CHECK(asked);
+    CHECK_FALSE(repository.ran());
+    CHECK(repository.git({"log", "-1", "--format=%an %s"}) == QStringLiteral("Ewa Dwa"));
+}
+
+TEST_CASE("A drawing outside a repository can get one", "[ui][commit]") {
+    const Repository settings;
+    const QTemporaryDir folder;
+    const auto plan = folder.filePath(QStringLiteral("plan.pongo"));
+    REQUIRE(io::native::saveFile(lines(1), ui::toPath(plan)));
+    Shown shown{settings};
+    REQUIRE(shown.window.openDrawingFile(plan));
+    auto* create = shown.panel->findChild<QPushButton*>(QStringLiteral("commitCreate"));
+    CHECK(create->isVisible());
+    QTimer::singleShot(100, [] { qobject_cast<QMessageBox*>(QApplication::activeModalWidget())->button(QMessageBox::Yes)->click(); });
+    create->click();
+    REQUIRE(waitFor([&] { return shown.row("plan.pongo") != nullptr; }));
+    CHECK(shown.row("plan.pongo")->checkState(0) == Qt::Checked); // new, but it is the one on the screen
+    CHECK_FALSE(create->isVisible());
+    shown.run("NOWY");
+    CHECK(shown.row("plan.pongo") == nullptr);
+    CHECK_FALSE(shown.about->text().isEmpty());
+}

@@ -31,5 +31,8 @@ CTestTestfile.cmake
 .DS_Store
 Thumbs.db
 
+# Crash reports that Autodesk programs leave in the current folder
+ErrorReports/
+
 # Files that break the program, left by tests/fuzz/run.sh
 found/

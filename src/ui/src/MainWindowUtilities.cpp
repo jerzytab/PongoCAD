@@ -224,14 +224,7 @@ void MainWindow::setupHistory() {
             .compareBoth = [this](const DrawingVersion& older, const DrawingVersion& newer) { compareVersions(older, newer); },
             .open = [this](const DrawingVersion& version) { openVersion(version); },
             .remove = [this](const DrawingVersion& version) { removeVersion(version); },
-            .show = [this](const QString& layout, const core::geometry::BoundingBox& area) {
-                const auto& layouts = document_.layouts();
-                const auto found = std::ranges::find(layouts, layout.toStdString(), &core::model::Layout::name);
-                if (blockEdit_ || (!layout.isEmpty() && found == layouts.end())) {
-                    return; // the place is not in this drawing any more
-                }
-                showArea(layout.isEmpty() ? core::model::SpaceId{} : found->id, area);
-            },
+            .show = [this](const QString& layout, const core::geometry::BoundingBox& area) { showPlace(layout, area); },
         },
         this
     };
@@ -250,6 +243,15 @@ void MainWindow::setupHistory() {
             historyPanel_->refresh();
         }
     });
+}
+
+void MainWindow::showPlace(const QString& layout, const core::geometry::BoundingBox& area) {
+    const auto& layouts = document_.layouts();
+    const auto found = std::ranges::find(layouts, layout.toStdString(), &core::model::Layout::name);
+    if (blockEdit_ || (!layout.isEmpty() && found == layouts.end())) {
+        return; // the place is not in this drawing any more
+    }
+    showArea(layout.isEmpty() ? core::model::SpaceId{} : found->id, area);
 }
 
 void MainWindow::toggleHistory() {

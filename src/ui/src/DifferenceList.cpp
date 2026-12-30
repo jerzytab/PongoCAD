@@ -2,6 +2,7 @@
 
 #include "Translated.hpp"
 
+#include <pongocad/core/model/Units.hpp>
 #include <pongocad/ui/CadIcons.hpp>
 #include <pongocad/ui/CanvasWidget.hpp>
 
@@ -165,6 +166,25 @@ void fillDifferences(QTreeWidget& list, const Differences& differences) {
     for (const auto kind : {Difference::Added, Difference::Changed, Difference::Removed}) {
         addKind(list, differences, kind);
     }
+}
+
+void fillPastDifferences(QTreeWidget& list, const model::Document& before, const core::commands::Comparison& comparison) {
+    fillDifferences(list, {
+        .here = before,
+        .comparison = comparison,
+        .otherIsNewer = true,
+        .canTakeOver = false,
+        .length = [&](double value) { return QString::fromStdString(formatLength(before.units(), value, model::Zeros::Trim)); },
+        .nameOfSpace = [&](model::SpaceId space) {
+            const auto* layout = before.findLayout(space);
+            return layout != nullptr ? QString::fromStdString(layout->name) : QStringLiteral("Model");
+        },
+    });
+}
+
+QString layoutOf(const model::Document& before, const Change& change) {
+    const auto* layout = before.findLayout(change.space);
+    return layout != nullptr ? QString::fromStdString(layout->name) : QString{};
 }
 
 QStringList otherDifferences(const core::commands::Comparison& comparison) {

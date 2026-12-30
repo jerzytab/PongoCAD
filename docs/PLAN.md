@@ -69,6 +69,7 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - Then older versions from git, when the drawing is in a repository: chosen from the list of commits, only read. Done.
   - Then a simple history for those without git: versions saved with a description, in a file beside the drawing. Done.
   - Both in one panel, with what each version changed. Done.
+  - Changes since the last commit and commits, in a panel too. Done; sending them to a server comes next.
 - Own data of objects, such as the number and the owner of a plot. GIS needs them, and tables can use them.
 - PDF as an underlay.
 - The design of the modules of 0.4, so that what follows already fits it.
@@ -233,3 +234,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - versions of a drawing from git ([ADR 0140](adr/0140-versions-from-git.md))
   - versions saved with a description ([ADR 0141](adr/0141-history-of-a-drawing.md))
   - a panel for the history of a drawing ([ADR 0142](adr/0142-history-panel.md))
+  - commits from the program ([ADR 0143](adr/0143-commit-panel.md))

@@ -204,6 +204,14 @@ void MainWindow::setupTopToolbarsRow1() {
         tl("Opens or closes the history panel."),
         QStringLiteral("HISTORY")
     );
+    registerToolAction(
+        standardToolbar_, static_cast<int>(CadIconId::Commit),
+        QStringLiteral("Commit"),
+        tl("Changes of the drawings since the last commit in git"),
+        tl("Opens or closes the commit panel. A dot on the icon means that there are changes."),
+        QStringLiteral("COMMIT")
+    );
+    commitAction_ = standardToolbar_->actions().constLast();
     standardToolbar_->addSeparator();
     registerToolAction(
         standardToolbar_, static_cast<int>(CadIconId::HelpQuestion),

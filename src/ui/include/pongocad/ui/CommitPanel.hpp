@@ -1,0 +1,114 @@
+#pragma once
+
+#include <pongocad/core/geometry/BoundingBox.hpp>
+#include <pongocad/core/model/Document.hpp>
+#include <pongocad/ui/GitChanges.hpp>
+
+#include <QDockWidget>
+#include <QThreadPool>
+
+#include <atomic>
+#include <functional>
+#include <map>
+#include <memory>
+#include <optional>
+#include <vector>
+
+class QLabel;
+class QPlainTextEdit;
+class QPushButton;
+class QTimer;
+class QTreeWidget;
+class QTreeWidgetItem;
+
+namespace pongocad::ui {
+
+/// COMMIT: the files of the repository of the drawing that have changed, what
+/// has changed in each drawing, and a commit of the chosen ones. Git works in
+/// the background.
+class CommitPanel final : public QDockWidget {
+    Q_OBJECT
+
+public:
+    /// What the main window does. Paths are whole.
+    struct Actions {
+        /// The drawing as it is in the program; none when it is not open.
+        std::function<std::optional<core::model::Document>(const QString& path)> document;
+        std::function<bool(const QString& root)> isTrusted;
+        /// Whether the programs of the repository may run; none: no commit.
+        std::function<std::optional<bool>(const RepositoryState&)> allowPrograms;
+        /// False when git does not know the author and the user has not told.
+        std::function<bool(const QString& root)> askAuthor;
+        std::function<bool(const QStringList& paths)> save; ///< those that are open and modified
+        std::function<void(const QString& path)> compare;   ///< with the last commit
+        /// `layout` is empty for the model.
+        std::function<void(const QString& path, const QString& layout, const core::geometry::BoundingBox& area)> show;
+        std::function<void()> create; ///< a repository in the folder of the drawing
+        std::function<void()> committed;
+        std::function<void(bool any)> waiting; ///< drawings that could be committed
+    };
+
+    explicit CommitPanel(Actions actions, QWidget* parent = nullptr);
+    ~CommitPanel() override;
+
+    /// `path` is empty for a drawing without a file; `unsaved` are the open ones
+    /// with changes. Nothing happens when both are as before.
+    void setDrawing(const QString& path, const QStringList& unsaved);
+    /// Something may have changed in the files.
+    void refresh();
+    /// Before something changes that reading a drawing uses.
+    void waitUntilRead();
+
+private:
+    struct Contents;
+
+    [[nodiscard]] QWidget* createFiles();
+    [[nodiscard]] QWidget* createDetails();
+    [[nodiscard]] QWidget* createMessage();
+    void read();
+    void showRepository(RepositoryState state);
+    void fillFiles();
+    void showState();
+    [[nodiscard]] bool isTickedAtFirst(const ChangedFile& file) const;
+    [[nodiscard]] QString pathOf(const ChangedFile& file) const;
+    [[nodiscard]] const ChangedFile* fileOf(const QTreeWidgetItem* row) const;
+    [[nodiscard]] std::vector<ChangedFile> ticked() const;
+    void tickChanged(QTreeWidgetItem* row);
+    void updateButton();
+    void choiceChanged();
+    void readContents();
+    void showContents(std::shared_ptr<const Contents> contents);
+    void showChange(const QTreeWidgetItem* row);
+    void showResult(const QString& text);
+    void commit();
+    [[nodiscard]] bool beginCommit();
+    void committed(const std::expected<void, QString>& done);
+
+    Actions actions_;
+    QString path_{};
+    QStringList unsaved_{};
+    RepositoryState state_{};
+    QString trouble_{};
+    std::map<QString, bool> ticks_{}; ///< by the user
+    bool reading_{false};
+    bool again_{false}; ///< something has changed while reading
+    bool committing_{false};
+    QString chosen_{}; ///< the name of the file with details
+    std::atomic<bool> stop_{false};
+    std::atomic<int> askedContents_{0};
+    std::shared_ptr<const Contents> contents_{};
+    QTimer* wait_{nullptr};
+    QWidget* main_{nullptr};
+    QLabel* about_{nullptr};
+    QPushButton* create_{nullptr};
+    QTreeWidget* files_{nullptr};
+    QLabel* summary_{nullptr};
+    QTreeWidget* changes_{nullptr};
+    QPlainTextEdit* message_{nullptr};
+    QLabel* result_{nullptr};
+    QLabel* branch_{nullptr};
+    QPushButton* commit_{nullptr};
+    QThreadPool pool_; ///< the last one: its work uses the others
+};
+
+} // namespace pongocad::ui
