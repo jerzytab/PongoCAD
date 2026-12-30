@@ -20,6 +20,7 @@
 #include <QInputDialog>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMenu>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QSettings>
@@ -54,12 +55,14 @@ void MainWindow::setupCommit() {
             .allowSending = [this](const RepositoryState& state) { return allowSending(state); },
             .askAuthor = [this](const QString& root) { return askAuthor(root); },
             .save = [this](const QStringList& paths) { return saveOpenDrawings(paths); },
-            .compare = [this](const QString& path) { compareWithCommitted(path); },
-            .show = [this](const QString& path, const QString& layout, const core::geometry::BoundingBox& area) {
-                if (openDrawingFile(path)) {
-                    showPlace(layout, area);
+            .show = [this](const QString& path, PastChange change) {
+                const int open = findOpenDrawing(toPath(path));
+                if ((open >= 0 && open == activeDocTabIndex_) || openDrawingFile(path)) {
+                    historyPanel_->forgetChange();
+                    showPastChange(std::move(change));
                 }
             },
+            .hide = [this] { hidePastChange(); },
             .create = [this] { createRepositoryHere(); },
             .addServer = [this](const QString& root) { askForServer(root); },
             .committed = [this] { historyPanel_->refresh(); },
@@ -71,6 +74,8 @@ void MainWindow::setupCommit() {
     };
     addDockWidget(Qt::RightDockWidgetArea, commitPanel_);
     commitPanel_->hide();
+    connect(historyPanel_, &HistoryPanel::changeShown, commitPanel_, &CommitPanel::forgetChange);
+    connect(canvasWidget_, &CanvasWidget::pastChangeDropped, this, &MainWindow::forgetPastChange);
     connect(qGuiApp, &QGuiApplication::applicationStateChanged, commitPanel_, [this](Qt::ApplicationState state) {
         if (state == Qt::ApplicationActive) { // files may have been changed by another program
             commitPanel_->refresh();
@@ -187,6 +192,11 @@ bool MainWindow::askAuthor(const QString& root) {
     return true;
 }
 
+void MainWindow::forgetPastChange() {
+    historyPanel_->forgetChange();
+    commitPanel_->forgetChange();
+}
+
 bool MainWindow::saveOpenDrawings(const QStringList& paths) {
     const int shown = activeDocTabIndex_;
     bool saved = true;
@@ -209,8 +219,27 @@ bool MainWindow::saveOpenDrawings(const QStringList& paths) {
     return saved;
 }
 
-void MainWindow::compareWithCommitted(const QString& path) {
-    if (!openDrawingFile(path)) {
+void MainWindow::addGitMenu(QMenu* menu) {
+    auto* git = menu->addMenu(QStringLiteral("&Git"));
+    // The panel says why something cannot be done.
+    const auto add = [&](CadIconId icon, const QString& text, auto action) {
+        git->addAction(CadIcons::icon(icon, 16), text, this, [this, action] {
+            showPanel(*commitPanel_);
+            action();
+        });
+    };
+    addMenuItem(git, QStringLiteral("Co&mmit"), QStringLiteral("COMMIT"), CadIconId::Commit);
+    add(CadIconId::ETransmit, tl("&Send Commits"), [this] { commitPanel_->sendWaiting(); });
+    addMenuItem(git, tl("&History"), QStringLiteral("HISTORY"), CadIconId::History);
+    git->addAction(CadIcons::icon(CadIconId::FileCompare, 16), tl("Compare with the &Last Commit"), this, [this] { compareWithCommitted(); });
+    git->addSeparator();
+    add(CadIconId::VersionCommit, tl("Create &Repository..."), [this] { createRepositoryHere(); });
+    add(CadIconId::VersionCommit, tl("&Add Server..."), [this] { commitPanel_->askForServer(); });
+}
+
+void MainWindow::compareWithCommitted() {
+    if (activeDocTabIndex_ < 0 || !filePath_ || !canHaveVersions(toQString(*filePath_))) {
+        showPanel(*commitPanel_); // it says why not
         return;
     }
     if (blockEdit_) {
@@ -218,13 +247,17 @@ void MainWindow::compareWithCommitted(const QString& path) {
         return;
     }
     QGuiApplication::setOverrideCursor(Qt::WaitCursor);
-    auto loaded = loadCommitted(path);
+    auto loaded = loadCommitted(toQString(*filePath_));
     QGuiApplication::restoreOverrideCursor();
     showComparison(std::move(loaded), tl("the last commit"), false);
 }
 
 void MainWindow::createRepositoryHere() {
     if (!filePath_) {
+        return;
+    }
+    if (canHaveVersions(toQString(*filePath_))) {
+        QMessageBox::information(this, tl("Create Repository"), tl("This drawing is in a git repository already."));
         return;
     }
     const QString folder = QFileInfo{toQString(*filePath_)}.absolutePath();

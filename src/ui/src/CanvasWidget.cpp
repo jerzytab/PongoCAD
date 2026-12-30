@@ -2552,6 +2552,9 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
         event->accept();
         return;
     }
+    if (event->button() == Qt::LeftButton) {
+        dropPastChange();
+    }
     if (textEditor_ != nullptr && !request_ && event->button() == Qt::LeftButton) {
         finishTextEditing(); // a click beside the text only ends the editing
         event->accept();
@@ -2977,6 +2980,7 @@ bool CanvasWidget::handleDynamicKeyPress(QKeyEvent* event) {
             return true;
         }
         if (key == Qt::Key_Escape) {
+            dropPastChange();
             cancelActiveTool();
             return true;
         }

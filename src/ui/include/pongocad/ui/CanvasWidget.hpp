@@ -61,6 +61,11 @@ struct ComparedLook {
     std::vector<core::model::EntityId> onlyThere{};
     std::vector<core::model::EntityId> changedHere{};
     std::vector<core::model::EntityId> changedThere{};
+    /// Set when neither of the two is the one shown: how a version differs from
+    /// the one before. Goes away with Esc or a click in the drawing.
+    std::shared_ptr<const core::model::Document> here{};
+    core::model::SpaceId spaceOfBoth{};  ///< with `here`: where the objects are in the two
+    core::model::SpaceId spaceShown{};   ///< the same place in the drawing shown
 
     struct Colors {
         QColor there; ///< of what is only in the other drawing
@@ -338,7 +343,10 @@ public:
     void setDraftLook(std::optional<DraftLook> look);
     /// The same.
     void setComparedLook(std::optional<ComparedLook> look);
+    [[nodiscard]] const std::optional<ComparedLook>& comparedLook() const noexcept { return comparedLook_; }
     [[nodiscard]] bool showsComparison() const noexcept { return comparedLook_.has_value(); }
+    /// Of two other drawings.
+    [[nodiscard]] bool showsPastChange() const noexcept { return comparedLook_ && comparedLook_->here; }
     void rotateView90(int deltaQuarterTurns);
     /// PLAN: makes a direction of the drawing level on the screen. Sheets stay upright.
     void turnView(core::geometry::Angle level);
@@ -386,6 +394,7 @@ signals:
     /// VPORTS in the model.
     void modelDivisionRequested(std::size_t count, core::model::ViewArrangement arrangement);
     void hiddenObjectsChanged();
+    void pastChangeDropped(); ///< by the user
     void preferencesChanged();
     void cursorWorldPositionChanged(double worldX, double worldY);
     void canvasContextMenuRequested(const QPoint& globalPos);
@@ -473,6 +482,7 @@ private:
     void drawActiveToolPreview(QPainter& painter) const;
     void drawDraft(QPainter& painter) const;
     void drawCompared(QPainter& painter);
+    void dropPastChange();
     void drawDifferences(QPainter& painter) const;
     void drawPolarTrackingGuide(QPainter& painter) const;
     void drawOsnapMarker(QPainter& painter) const;

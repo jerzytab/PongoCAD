@@ -13,6 +13,7 @@
 #include <pongocad/ui/AuditDialog.hpp>
 #include <pongocad/ui/CanvasWidget.hpp>
 #include <pongocad/ui/CompareDialog.hpp>
+#include <pongocad/ui/PastChange.hpp>
 #include <pongocad/ui/DrawingVersion.hpp>
 #include <pongocad/ui/ModelDivision.hpp>
 #include <pongocad/ui/ProgramSettings.hpp>
@@ -430,8 +431,11 @@ private:
     void askForComparison();
     void setupHistory();
     void toggleHistory();
-    /// `layout` is empty for the model.
-    void showPlace(const QString& layout, const core::geometry::BoundingBox& area);
+    /// A change chosen in one of the panels, in colours over the drawing.
+    void showPastChange(PastChange change);
+    void hidePastChange();
+    /// It is not chosen in the panels any more.
+    void forgetPastChange();
 
     // Commits (MainWindowCommit.cpp)
     void setupCommit();
@@ -443,7 +447,8 @@ private:
     void askForServer(const QString& root);
     [[nodiscard]] bool askAuthor(const QString& root);
     [[nodiscard]] bool saveOpenDrawings(const QStringList& paths);
-    void compareWithCommitted(const QString& path);
+    void compareWithCommitted();
+    void addGitMenu(QMenu* menu);
     void createRepositoryHere();
 
     /// Of drawings: `name` is what the user knows the other one by.
@@ -829,6 +834,7 @@ private:
     CalculatorPanel* calculatorPanel_{nullptr};
     HistoryPanel* historyPanel_{nullptr};
     CommitPanel* commitPanel_{nullptr};
+    std::uint64_t pastChangeRevision_{0}; ///< of the drawing it is shown over
     QAction* commitAction_{nullptr}; ///< in the toolbar; tells that something waits
     int historyHeight_{260}; ///< below the drawing; Qt forgets it when the panel is closed
     QDockWidget* helpPanel_{nullptr};

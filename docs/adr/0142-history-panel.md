@@ -16,7 +16,8 @@ had changed.
   branches, merging or pushing. It is below the drawing at first and can stand at a side too.
 - The list has both kinds of versions together, by date. The details tell what the chosen version changed since the one
   before it, or how two chosen ones differ.
-- Comparing on the canvas stays with the window of `COMPARE`. It works on the open drawing, so of two old versions the newer
+- A chosen change is shown on the canvas ([ADR 0143](0143-commit-panel.md)); comparing whole drawings there stays with the
+  window of `COMPARE`. It works on the open drawing, so of two old versions the newer
   one is opened as a copy first. A copy has no file: saving cannot put an old version in the place of the drawing.
 - Versions are read in the background by one thread, and only when the panel is seen. The list is read again when the
   drawing is saved and when the user comes back to the program, as another one may have made a commit.

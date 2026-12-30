@@ -1,8 +1,8 @@
 #pragma once
 
-#include <pongocad/core/geometry/BoundingBox.hpp>
 #include <pongocad/core/model/Document.hpp>
 #include <pongocad/ui/GitChanges.hpp>
+#include <pongocad/ui/PastChange.hpp>
 
 #include <QDockWidget>
 #include <QThreadPool>
@@ -23,6 +23,8 @@ class QTreeWidgetItem;
 
 namespace pongocad::ui {
 
+class PastDifferences;
+
 /// COMMIT: the files of the repository of the drawing that have changed, what
 /// has changed in each drawing, and a commit of the chosen ones. Git works in
 /// the background.
@@ -42,9 +44,8 @@ public:
         /// False when git does not know the author and the user has not told.
         std::function<bool(const QString& root)> askAuthor;
         std::function<bool(const QStringList& paths)> save; ///< those that are open and modified
-        std::function<void(const QString& path)> compare;   ///< with the last commit
-        /// `layout` is empty for the model.
-        std::function<void(const QString& path, const QString& layout, const core::geometry::BoundingBox& area)> show;
+        std::function<void(const QString& path, PastChange)> show;
+        std::function<void()> hide;
         std::function<void()> create; ///< a repository in the folder of the drawing
         std::function<void(const QString& root)> addServer;
         std::function<void()> committed;
@@ -59,6 +60,11 @@ public:
     void setDrawing(const QString& path, const QStringList& unsaved);
     /// Something may have changed in the files.
     void refresh();
+    /// The drawing does not show the chosen change any more.
+    void forgetChange();
+    /// From the menu; when it cannot be done, the panel says why.
+    void sendWaiting();
+    void askForServer();
     /// Before something changes that reading a drawing uses.
     void waitUntilRead();
 
@@ -81,7 +87,6 @@ private:
     void choiceChanged();
     void readContents();
     void showContents(std::shared_ptr<const Contents> contents);
-    void showChange(const QTreeWidgetItem* row);
     void showResult(const QString& text);
     void commit(bool andSend);
     [[nodiscard]] bool beginCommit(bool andSend);
@@ -110,7 +115,7 @@ private:
     QPushButton* create_{nullptr};
     QTreeWidget* files_{nullptr};
     QLabel* summary_{nullptr};
-    QTreeWidget* changes_{nullptr};
+    PastDifferences* changes_{nullptr};
     QPlainTextEdit* message_{nullptr};
     QLabel* result_{nullptr};
     QLabel* branch_{nullptr};

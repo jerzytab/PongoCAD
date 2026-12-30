@@ -13,6 +13,10 @@ nuisance. Programs for git also cannot tell what has changed in a drawing.
 
 - `COMMIT` is a panel at the side with the files that have changed in the repository of the drawing, what has changed in the
   chosen one since the last commit, a description and a button. A dot on its icon tells that some drawing has changed.
+- A change chosen in the list, here and in `HISTORY`, is seen in the colours of `COMPARE` over the paler drawing, without its
+  window. Both versions come from the list, so it works for old commits too. It ends with Esc, a click in the drawing or
+  the next change of it, as it is not a mode to work in. Double-clicking a file does nothing: it was too easy to do while
+  ticking. Tools → Git has the comparing with the last commit, and what can be done with the repository.
 - Nothing goes with a commit by accident. Changed drawings are ticked at first, new ones only when they are on the screen;
   deleted and other files never. The commit has only the ticked files, whatever another program has put in the index.
 - Drawings with unsaved changes count as changed and are saved before the commit.

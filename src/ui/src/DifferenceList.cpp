@@ -6,10 +6,15 @@
 #include <pongocad/ui/CadIcons.hpp>
 #include <pongocad/ui/CanvasWidget.hpp>
 
+#include <QGuiApplication>
 #include <QHeaderView>
+#include <QSignalBlocker>
 #include <QTreeWidget>
+#include <QTreeWidgetItemIterator>
 
 #include <algorithm>
+#include <iterator>
+#include <tuple>
 #include <utility>
 #include <variant>
 
@@ -168,23 +173,137 @@ void fillDifferences(QTreeWidget& list, const Differences& differences) {
     }
 }
 
-void fillPastDifferences(QTreeWidget& list, const model::Document& before, const core::commands::Comparison& comparison) {
-    fillDifferences(list, {
-        .here = before,
-        .comparison = comparison,
-        .otherIsNewer = true,
-        .canTakeOver = false,
-        .length = [&](double value) { return QString::fromStdString(formatLength(before.units(), value, model::Zeros::Trim)); },
-        .nameOfSpace = [&](model::SpaceId space) {
-            const auto* layout = before.findLayout(space);
-            return layout != nullptr ? QString::fromStdString(layout->name) : QStringLiteral("Model");
-        },
+ComparedLook lookOf(
+    const model::Document& here, const core::commands::Comparison& comparison, std::span<const Change> changes, bool otherIsNewer
+) {
+    ComparedLook look{.other = comparison.other, .otherIsNewer = otherIsNewer};
+    for (const auto& change : changes) {
+        const bool changed = change.kind == Difference::Changed;
+        const auto* mine = changed && change.shape ? here.findEntity(change.here) : nullptr;
+        if (mine != nullptr && std::holds_alternative<geo::Text>(mine->geometry)) { // two texts in one place could not be read
+            if (otherIsNewer) {
+                look.changedThere.push_back(change.there);
+            } else {
+                look.changedHere.push_back(change.here);
+            }
+            continue;
+        }
+        if (change.here.value != 0) {
+            (changed ? look.changedHere : look.onlyHere).push_back(change.here);
+        }
+        if (change.there.value != 0) {
+            (changed ? look.changedThere : look.onlyThere).push_back(change.there);
+        }
+    }
+    return look;
+}
+
+PastDifferences::PastDifferences(QTreeWidget& list, Actions actions) : QObject{&list}, list_{list}, actions_{std::move(actions)} {
+    setUpDifferences(list_);
+    list_.setSelectionMode(QAbstractItemView::ExtendedSelection);
+    connect(&list_, &QTreeWidget::itemSelectionChanged, this, [this] { choiceChanged(); });
+    connect(&list_, &QTreeWidget::itemClicked, this, [this] { // also one that is chosen already, to come back to it
+        if (!std::exchange(pressed_, false)) {
+            show();
+        }
     });
 }
 
-QString layoutOf(const model::Document& before, const Change& change) {
-    const auto* layout = before.findLayout(change.space);
-    return layout != nullptr ? QString::fromStdString(layout->name) : QString{};
+void PastDifferences::fill(std::shared_ptr<const model::Document> before, core::commands::Comparison comparison) {
+    const auto keyOf = [](const Change& change) { return std::tuple{change.kind, change.here, change.there}; };
+    const auto wanted = chosen();
+    const QSignalBlocker quiet{list_};
+    before_ = std::move(before);
+    comparison_ = std::move(comparison);
+    fillDifferences(list_, {
+        .here = *before_,
+        .comparison = comparison_,
+        .otherIsNewer = true,
+        .canTakeOver = false,
+        .length = [this](double value) { return QString::fromStdString(formatLength(before_->units(), value, model::Zeros::Trim)); },
+        .nameOfSpace = [this](model::SpaceId space) {
+            const auto* layout = before_->findLayout(space);
+            return layout != nullptr ? QString::fromStdString(layout->name) : QStringLiteral("Model");
+        },
+    });
+    bool found = false;
+    for (QTreeWidgetItemIterator at{&list_}; *at != nullptr && !wanted.empty(); ++at) {
+        const auto index = (*at)->data(0, kChangeRole);
+        if (index.isValid() && std::ranges::contains(wanted, keyOf(comparison_.changes[static_cast<std::size_t>(index.toInt())]), keyOf)) {
+            (*at)->setSelected(true);
+            found = true;
+        }
+    }
+    if (!found) {
+        hide();
+    }
+}
+
+void PastDifferences::clear() {
+    const QSignalBlocker quiet{list_};
+    list_.clear();
+    before_.reset();
+    comparison_ = {};
+    hide();
+}
+
+void PastDifferences::forget() {
+    const QSignalBlocker quiet{list_};
+    list_.clearSelection();
+    shown_ = false;
+}
+
+void PastDifferences::drop() {
+    hide();
+    forget();
+}
+
+std::vector<Change> PastDifferences::chosen() const {
+    std::vector<Change> out;
+    for (const auto* row : list_.selectedItems()) {
+        if (const auto at = row->data(0, kChangeRole); at.isValid()) {
+            out.push_back(comparison_.changes[static_cast<std::size_t>(at.toInt())]);
+        } else { // a heading: all of the kind
+            const auto kind = static_cast<Difference>(row->data(0, kDifferenceRole).toInt());
+            std::ranges::copy_if(comparison_.changes, std::back_inserter(out), [&](const Change& change) { return change.kind == kind; });
+        }
+    }
+    return out;
+}
+
+void PastDifferences::choiceChanged() {
+    pressed_ = QGuiApplication::mouseButtons() != Qt::NoButton;
+    if (list_.selectedItems().isEmpty()) {
+        hide();
+    } else {
+        show();
+    }
+}
+
+void PastDifferences::show() {
+    auto changes = chosen();
+    if (changes.empty()) {
+        return;
+    }
+    const auto space = changes.front().space;
+    std::erase_if(changes, [&](const Change& change) { return change.space != space; }); // one sheet is seen at a time
+    PastChange out{.look = lookOf(*before_, comparison_, changes, true), .area = changes.front().area};
+    for (const auto& change : changes) {
+        out.area.expandToInclude(change.area);
+    }
+    out.look.here = before_;
+    out.look.spaceOfBoth = space;
+    if (const auto* layout = before_->findLayout(space)) {
+        out.layout = QString::fromStdString(layout->name);
+    }
+    shown_ = true;
+    actions_.show(std::move(out));
+}
+
+void PastDifferences::hide() {
+    if (std::exchange(shown_, false)) {
+        actions_.hide();
+    }
 }
 
 QStringList otherDifferences(const core::commands::Comparison& comparison) {

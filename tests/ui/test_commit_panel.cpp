@@ -10,11 +10,13 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <QAction>
 #include <QApplication>
 #include <QDialog>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
+#include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMessageBox>
@@ -292,10 +294,77 @@ TEST_CASE("A drawing is compared with the last commit", "[ui][commit]") {
     repository.save(lines(3), QStringLiteral("plan.pongo"));
     Shown shown{repository};
     REQUIRE(waitFor([&] { return shown.row("plan.pongo") != nullptr; }));
-    emit shown.files->itemDoubleClicked(shown.row("plan.pongo"), 0);
+    emit shown.files->itemDoubleClicked(shown.row("plan.pongo"), 0); // ticking quickly must not open anything
+    CHECK(shown.window.findChild<ui::CompareDialog*>() == nullptr);
+    for (auto* action : shown.window.findChildren<QAction*>()) {
+        if (action->text() == QStringLiteral("Porównaj z &ostatnim commitem")) {
+            action->trigger();
+        }
+    }
     const auto* dialog = shown.window.findChild<ui::CompareDialog*>();
     REQUIRE(dialog != nullptr);
     CHECK(dialog->findChild<QTreeWidget*>()->topLevelItem(0)->text(0) == QStringLiteral("Dodane (2)"));
+}
+
+TEST_CASE("A chosen change is seen over the drawing", "[ui][commit]") {
+    const Repository repository;
+    repository.save(lines(3), QStringLiteral("plan.pongo"));
+    Shown shown{repository};
+    auto* canvas = shown.window.findChild<ui::CanvasWidget*>();
+    shown.eraseAll(); // the line of the commit too
+    REQUIRE(waitFor([&] { return shown.row("plan.pongo") != nullptr; }));
+    shown.files->setCurrentItem(shown.row("plan.pongo"));
+    REQUIRE(waitFor([&] { return shown.changes->topLevelItemCount() == 1; }));
+    CHECK_FALSE(canvas->showsComparison());
+
+    auto* removed = shown.changes->topLevelItem(0)->child(0);
+    const auto view = canvas->shownArea();
+    shown.changes->setCurrentItem(removed);
+    REQUIRE(canvas->showsPastChange());
+    CHECK(canvas->comparedLook()->onlyHere.size() == 1);
+    CHECK(canvas->comparedLook()->onlyThere.empty());
+    CHECK(canvas->shownArea().width != view.width);
+    const auto picture = canvas->grab().toImage();
+    const auto red = ui::ComparedLook::colors(true).here;
+    CHECK(picture.pixelColor(picture.width() / 2, picture.height() / 2) == red); // it is not in the drawing any more
+
+    // The list is read again when the user comes back to the program.
+    shown.panel->refresh();
+    waitFor([&] { return shown.changes->topLevelItem(0)->child(0) != removed; });
+    CHECK(shown.changes->selectedItems().size() == 1);
+    CHECK(canvas->showsPastChange());
+
+    QKeyEvent escape{QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier};
+    canvas->handleDynamicKeyPress(&escape);
+    CHECK_FALSE(canvas->showsComparison());
+    CHECK(shown.changes->selectedItems().isEmpty());
+
+    shown.changes->topLevelItem(0)->setSelected(true); // all of the kind
+    CHECK(canvas->showsPastChange());
+    shown.run("_UNDO");
+    CHECK_FALSE(canvas->showsComparison());
+
+    REQUIRE(waitFor([&] { return shown.changes->topLevelItemCount() == 1 && shown.changes->topLevelItem(0)->text(0).startsWith(QStringLiteral("Dodane")); }));
+    shown.changes->setCurrentItem(shown.changes->topLevelItem(0)->child(0));
+    CHECK(canvas->comparedLook()->onlyThere.size() == 1);
+    shown.run("COMMIT");
+    CHECK(shown.panel->isHidden());
+    CHECK_FALSE(canvas->showsComparison());
+}
+
+TEST_CASE("The menu of git tells why something cannot be done", "[ui][commit][menu]") {
+    const Repository repository;
+    Shown shown{repository};
+    REQUIRE(waitFor([&] { return shown.panel->findChild<QLabel*>(QStringLiteral("commitBranch"))->text().contains(QStringLiteral("main")); }));
+    repository.git({"remote", "add", "origin", "https://example.com/drawings.git"});
+    repository.git({"update-ref", "refs/remotes/origin/main", "main"});
+    shown.panel->refresh();
+    auto* send = shown.panel->findChild<QPushButton*>(QStringLiteral("commitSend"));
+    REQUIRE(waitFor([&] { return send->text() == QStringLiteral("Wyślij"); }));
+    shown.panel->sendWaiting();
+    CHECK(shown.result->text() == QStringLiteral("Nie ma commitów do wysłania."));
+    shown.panel->askForServer();
+    CHECK(shown.result->text().endsWith(QStringLiteral("origin")));
 }
 
 TEST_CASE("Commits are sent to the server", "[ui][commit][send]") {

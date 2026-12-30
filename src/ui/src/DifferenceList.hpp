@@ -2,11 +2,18 @@
 
 #include <pongocad/core/commands/Compare.hpp>
 
+#include <pongocad/ui/PastChange.hpp>
+
+#include <QObject>
 #include <QString>
 #include <QStringList>
 #include <Qt>
 
 #include <functional>
+#include <memory>
+#include <optional>
+#include <span>
+#include <vector>
 
 class QTreeWidget;
 
@@ -29,11 +36,44 @@ constexpr int kDifferenceRole = Qt::UserRole + 1;
 
 void setUpDifferences(QTreeWidget& list);
 void fillDifferences(QTreeWidget& list, const Differences& differences);
-/// A drawing and a later one, only to be looked at.
-void fillPastDifferences(QTreeWidget& list, const core::model::Document& before, const core::commands::Comparison& comparison);
-/// Where the change is; empty for the model.
-[[nodiscard]] QString layoutOf(const core::model::Document& before, const core::commands::Change& change);
+/// `here` is the drawing that was compared.
+[[nodiscard]] ComparedLook lookOf(
+    const core::model::Document& here, const core::commands::Comparison& comparison, std::span<const core::commands::Change> changes, bool otherIsNewer
+);
 /// What is only named: layers, blocks and layouts.
 [[nodiscard]] QStringList otherDifferences(const core::commands::Comparison& comparison);
+
+/// The list of what has changed between a drawing and a later one. The chosen
+/// changes are shown over the drawing.
+class PastDifferences final : public QObject {
+public:
+    struct Actions {
+        std::function<void(PastChange)> show;
+        std::function<void()> hide;
+    };
+
+    PastDifferences(QTreeWidget& list, Actions actions);
+
+    /// What was chosen stays so if it is there still.
+    void fill(std::shared_ptr<const core::model::Document> before, core::commands::Comparison comparison);
+    void clear();
+    /// The drawing does not show them any more.
+    void forget();
+    /// Neither chosen nor shown.
+    void drop();
+
+private:
+    [[nodiscard]] std::vector<core::commands::Change> chosen() const;
+    void choiceChanged();
+    void show();
+    void hide();
+
+    QTreeWidget& list_;
+    Actions actions_;
+    std::shared_ptr<const core::model::Document> before_{};
+    core::commands::Comparison comparison_{};
+    bool shown_{false};
+    bool pressed_{false}; ///< the click that ends now has shown it already
+};
 
 } // namespace pongocad::ui

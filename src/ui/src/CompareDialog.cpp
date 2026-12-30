@@ -20,14 +20,12 @@
 #include <iterator>
 #include <set>
 #include <utility>
-#include <variant>
 
 namespace pongocad::ui {
 
 namespace {
 
 using core::commands::Difference;
-namespace geo = core::geometry;
 
 } // namespace
 
@@ -176,26 +174,7 @@ QString CompareDialog::summary() const {
 }
 
 void CompareDialog::showLook() {
-    ComparedLook look{.other = comparison_.other, .otherIsNewer = isNewer()};
-    for (const auto& change : comparison_.changes) {
-        const bool changed = change.kind == Difference::Changed;
-        const auto* mine = changed && change.shape ? drawing_.document().findEntity(change.here) : nullptr;
-        if (mine != nullptr && std::holds_alternative<geo::Text>(mine->geometry)) { // two texts in one place could not be read
-            if (isNewer()) {
-                look.changedThere.push_back(change.there);
-            } else {
-                look.changedHere.push_back(change.here);
-            }
-            continue;
-        }
-        if (change.here.value != 0) {
-            (changed ? look.changedHere : look.onlyHere).push_back(change.here);
-        }
-        if (change.there.value != 0) {
-            (changed ? look.changedThere : look.onlyThere).push_back(change.there);
-        }
-    }
-    drawing_.look(std::move(look));
+    drawing_.look(lookOf(drawing_.document(), comparison_, comparison_.changes, isNewer()));
 }
 
 void CompareDialog::takeSelected() {

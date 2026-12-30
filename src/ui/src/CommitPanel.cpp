@@ -102,6 +102,8 @@ CommitPanel::CommitPanel(Actions actions, QWidget* parent) : QDockWidget{QString
         if (visible) {
             refresh();
             choiceChanged();
+        } else {
+            changes_->drop();
         }
     });
     showState();
@@ -130,12 +132,6 @@ QWidget* CommitPanel::createFiles() {
         chosen_ = file != nullptr ? file->name : QString{};
         choiceChanged();
     });
-    connect(files_, &QTreeWidget::itemDoubleClicked, this, [this](const QTreeWidgetItem* row) {
-        const auto* file = fileOf(row);
-        if (file != nullptr && isDrawing(*file) && (file->kind == Kind::Changed || file->kind == Kind::Unsaved)) {
-            actions_.compare(pathOf(*file));
-        }
-    });
     return files_;
 }
 
@@ -145,11 +141,17 @@ QWidget* CommitPanel::createDetails() {
     layout->setContentsMargins(0, 0, 0, 0);
     summary_ = plainLabel("commitSummary", part);
     layout->addWidget(summary_);
-    changes_ = new QTreeWidget{part};
-    changes_->setObjectName(QStringLiteral("commitChanges"));
-    setUpDifferences(*changes_);
-    layout->addWidget(changes_, 1);
-    connect(changes_, &QTreeWidget::itemClicked, this, &CommitPanel::showChange);
+    auto* changes = new QTreeWidget{part};
+    changes->setObjectName(QStringLiteral("commitChanges"));
+    changes_ = new PastDifferences{*changes, {
+        .show = [this](PastChange change) {
+            if (const auto* file = fileOf(files_->currentItem())) {
+                actions_.show(pathOf(*file), std::move(change));
+            }
+        },
+        .hide = actions_.hide,
+    }};
+    layout->addWidget(changes, 1);
     return part;
 }
 
@@ -186,10 +188,8 @@ QWidget* CommitPanel::createMessage() {
     connect(send_, &QPushButton::clicked, this, [this] {
         if (sending_) {
             stopSending_ = true;
-        } else if (state_.server.isEmpty()) {
-            actions_.addServer(state_.root);
         } else {
-            send();
+            sendWaiting();
         }
     });
     return part;
@@ -197,13 +197,16 @@ QWidget* CommitPanel::createMessage() {
 
 void CommitPanel::setDrawing(const QString& path, const QStringList& unsaved) {
     if (path == path_ && unsaved == unsaved_) {
-        if (const auto* file = fileOf(files_->currentItem()); isVisible() && file != nullptr && file->kind == Kind::Unsaved && !committing_) {
+        if (const auto* file = fileOf(files_->currentItem()); isVisible() && file != nullptr && unsaved_.contains(path_) && !committing_) {
             wait_->start(); // it may have been drawn on
         }
         return;
     }
     path_ = path;
     unsaved_ = unsaved;
+    if (const auto* file = fileOf(files_->currentItem()); file != nullptr && QFileInfo{path}.canonicalFilePath() != pathOf(*file)) {
+        changes_->forget(); // it was over that drawing
+    }
     refresh();
 }
 
@@ -448,22 +451,14 @@ void CommitPanel::showContents(std::shared_ptr<const Contents> contents) {
         summary_->setText(contents_->trouble.isEmpty() ? tl("A new drawing. Objects: %1").arg(contents_->objects) : contents_->trouble);
         return;
     }
-    fillPastDifferences(*changes_, contents_->before, contents_->comparison);
+    changes_->fill({contents_, &contents_->before}, contents_->comparison);
     const auto count = contents_->comparison.changes.size();
     QStringList lines{count == 0 ? tl("No objects have changed since the last commit.") : tl("Changes since the last commit: %1").arg(count)};
     lines << otherDifferences(contents_->comparison);
     summary_->setText(lines.join(QLatin1Char{'\n'}));
 }
 
-void CommitPanel::showChange(const QTreeWidgetItem* row) {
-    const auto at = row->data(0, kChangeRole);
-    const auto* file = fileOf(files_->currentItem());
-    if (!at.isValid() || !contents_ || file == nullptr) {
-        return;
-    }
-    const auto& change = contents_->comparison.changes[static_cast<std::size_t>(at.toInt())];
-    actions_.show(pathOf(*file), layoutOf(contents_->before, change), change.area);
-}
+void CommitPanel::forgetChange() { changes_->forget(); }
 
 void CommitPanel::showResult(const QString& text) {
     result_->setText(text);
@@ -534,6 +529,27 @@ void CommitPanel::committed(const std::expected<void, QString>& done, bool andSe
     }
     refresh();
     updateButtons();
+}
+
+void CommitPanel::sendWaiting() {
+    if (state_.root.isEmpty() || committing_) {
+        return; // the panel tells about it
+    }
+    if (state_.server.isEmpty()) {
+        actions_.addServer(state_.root);
+    } else if (state_.unsent == 0) {
+        showResult(tl("There are no commits to send."));
+    } else if (send_->isEnabled()) {
+        send();
+    }
+}
+
+void CommitPanel::askForServer() {
+    if (state_.server.isEmpty() && !state_.root.isEmpty()) {
+        actions_.addServer(state_.root);
+    } else if (!state_.server.isEmpty()) {
+        showResult(tl("This repository has a server already: %1").arg(state_.server));
+    }
 }
 
 void CommitPanel::send() {

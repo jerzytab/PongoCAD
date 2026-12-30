@@ -20,8 +20,15 @@ void CanvasWidget::setComparedLook(std::optional<ComparedLook> look) {
     update();
 }
 
+void CanvasWidget::dropPastChange() {
+    if (showsPastChange()) {
+        setComparedLook(std::nullopt);
+        emit pastChangeDropped();
+    }
+}
+
 void CanvasWidget::drawCompared(QPainter& painter) {
-    if (!comparedLook_ || document_ == nullptr) {
+    if (!comparedLook_ || document_ == nullptr || (comparedLook_->here && comparedLook_->spaceShown != space_)) {
         return;
     }
     if (paintsOther_) { // the picture is kept for the view of this widget only
@@ -54,13 +61,16 @@ void CanvasWidget::drawDifferences(QPainter& painter) const {
     style.lineweights = prefs_.lineweights;
     style.background = colors().background;
     style.onPaper = isPaperSpace();
-    const auto here = entityPainter();
+    const auto& past = comparedLook_->here;
+    const auto& document = past ? *past : *document_;
+    const auto space = past ? comparedLook_->spaceOfBoth : space_;
+    const auto here = past ? EntityPainter{*past, viewport_, glyphs_, style} : entityPainter();
     const EntityPainter there{*comparedLook_->other, viewport_, glyphs_, style};
-    const auto drawAll = [&](const EntityPainter& with, const core::model::Document& document, const std::vector<core::model::EntityId>& ids, const QPen& pen) {
+    const auto drawAll = [&](const EntityPainter& with, const core::model::Document& from, const std::vector<core::model::EntityId>& ids, const QPen& pen) {
         const auto seen = viewport_.visibleWorldBounds();
         for (const auto id : ids) {
-            const auto* entity = document.findEntity(id);
-            if (entity != nullptr && entity->space == space_ && with.isLayerShown(*entity) && core::model::searchBounds(entity->geometry).intersects(seen)) {
+            const auto* entity = from.findEntity(id);
+            if (entity != nullptr && entity->space == space && with.isLayerShown(*entity) && core::model::searchBounds(entity->geometry).intersects(seen)) {
                 with.drawShape(painter, entity->geometry, pen);
             }
         }
@@ -73,9 +83,9 @@ void CanvasWidget::drawDifferences(QPainter& painter) const {
     const QPen before{pale, 1.0, Qt::DashLine};
     const QPen after{colors.changed, kWidth};
     const bool newer = comparedLook_->otherIsNewer;
-    drawAll(here, *document_, comparedLook_->changedHere, newer ? before : after);
+    drawAll(here, document, comparedLook_->changedHere, newer ? before : after);
     drawAll(there, *comparedLook_->other, comparedLook_->changedThere, newer ? after : before);
-    drawAll(here, *document_, comparedLook_->onlyHere, QPen{colors.here, kWidth});
+    drawAll(here, document, comparedLook_->onlyHere, QPen{colors.here, kWidth});
     drawAll(there, *comparedLook_->other, comparedLook_->onlyThere, QPen{colors.there, kWidth});
     painter.restore();
 }

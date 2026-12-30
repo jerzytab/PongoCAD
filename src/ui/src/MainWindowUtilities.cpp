@@ -224,7 +224,10 @@ void MainWindow::setupHistory() {
             .compareBoth = [this](const DrawingVersion& older, const DrawingVersion& newer) { compareVersions(older, newer); },
             .open = [this](const DrawingVersion& version) { openVersion(version); },
             .remove = [this](const DrawingVersion& version) { removeVersion(version); },
-            .show = [this](const QString& layout, const core::geometry::BoundingBox& area) { showPlace(layout, area); },
+            .show = [this](PastChange change) {
+                showPastChange(std::move(change));
+            },
+            .hide = [this] { hidePastChange(); },
         },
         this
     };
@@ -245,13 +248,33 @@ void MainWindow::setupHistory() {
     });
 }
 
-void MainWindow::showPlace(const QString& layout, const core::geometry::BoundingBox& area) {
-    const auto& layouts = document_.layouts();
-    const auto found = std::ranges::find(layouts, layout.toStdString(), &core::model::Layout::name);
-    if (blockEdit_ || (!layout.isEmpty() && found == layouts.end())) {
-        return; // the place is not in this drawing any more
+void MainWindow::showPastChange(PastChange change) {
+    if (blockEdit_) {
+        appendHistory(tl("COMPARE Close the block editor first."));
+        return;
     }
-    showArea(layout.isEmpty() ? core::model::SpaceId{} : found->id, area);
+    const auto& layouts = document_.layouts();
+    const auto found = std::ranges::find(layouts, change.layout.toStdString(), &core::model::Layout::name);
+    if (!change.layout.isEmpty() && found == layouts.end()) {
+        hidePastChange();
+        appendHistory(tl("The drawing does not have this layout any more: %1").arg(change.layout));
+        return;
+    }
+    if (auto* compared = findChild<CompareDialog*>()) {
+        compared->close(); // there are colours of one comparison at a time
+    }
+    const auto space = change.layout.isEmpty() ? core::model::SpaceId{} : found->id;
+    canvasWidget_->clearSelection();
+    showArea(space, change.area);
+    change.look.spaceShown = space;
+    canvasWidget_->setComparedLook(std::move(change.look));
+    pastChangeRevision_ = document_.revision();
+}
+
+void MainWindow::hidePastChange() {
+    if (canvasWidget_->showsPastChange()) {
+        canvasWidget_->setComparedLook(std::nullopt);
+    }
 }
 
 void MainWindow::toggleHistory() {
@@ -401,6 +424,7 @@ bool MainWindow::showComparison(std::expected<LoadedDrawing, QString> loaded, co
         return false;
     }
     canvasWidget_->clearSelection(); // its colour would hide those of the differences
+    forgetPastChange();
     auto& dialog = compareDialog();
     dialog.compareWith({std::move(loaded->document), name, newer});
     dialog.show();

@@ -300,6 +300,10 @@ void MainWindow::onDocumentChanged() {
     if (auto* compared = findChild<CompareDialog*>()) {
         compared->drawingChanged();
     }
+    if (canvasWidget_ && canvasWidget_->showsPastChange() && document_.revision() != pastChangeRevision_) {
+        hidePastChange(); // the user draws on
+        forgetPastChange();
+    }
     refreshLayoutTabs();
     refreshBlockLooks();
     onCursorWorldPositionChanged(cursorWorld_.x, cursorWorld_.y); // perhaps in other units

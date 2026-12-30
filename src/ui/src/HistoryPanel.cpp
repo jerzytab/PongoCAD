@@ -90,6 +90,9 @@ HistoryPanel::HistoryPanel(Actions actions, QWidget* parent) : QDockWidget{tl("H
         if (visible && stale_) {
             read();
         }
+        if (!visible) {
+            changes_->drop();
+        }
     });
     showState();
     choiceChanged();
@@ -175,11 +178,16 @@ QWidget* HistoryPanel::createDetails() {
     summary_->setTextFormat(Qt::PlainText);
     summary_->setWordWrap(true);
     layout->addWidget(summary_);
-    changes_ = new QTreeWidget{side};
-    changes_->setObjectName(QStringLiteral("historyChanges"));
-    setUpDifferences(*changes_);
-    layout->addWidget(changes_, 1);
-    connect(changes_, &QTreeWidget::itemClicked, this, &HistoryPanel::showChange);
+    auto* changes = new QTreeWidget{side};
+    changes->setObjectName(QStringLiteral("historyChanges"));
+    changes_ = new PastDifferences{*changes, {
+        .show = [this](PastChange change) {
+            emit changeShown();
+            actions_.show(std::move(change));
+        },
+        .hide = actions_.hide,
+    }};
+    layout->addWidget(changes, 1);
     return side;
 }
 
@@ -366,7 +374,7 @@ void HistoryPanel::showContents(std::shared_ptr<const Contents> contents) {
         summary_->setText(tl("The first version. Objects: %1").arg(contents_->objects));
         return;
     }
-    fillPastDifferences(*changes_, contents_->before, contents_->comparison);
+    changes_->fill({contents_, &contents_->before}, contents_->comparison);
     QStringList lines;
     const auto count = contents_->comparison.changes.size();
     lines << (count == 0 ? tl("No objects have changed since the version of %1.") : tl("Changes since the version of %1: %2"))
@@ -378,14 +386,7 @@ void HistoryPanel::showContents(std::shared_ptr<const Contents> contents) {
     summary_->setText(lines.join(QLatin1Char{'\n'}));
 }
 
-void HistoryPanel::showChange(const QTreeWidgetItem* row) {
-    const auto at = row->data(0, kChangeRole);
-    if (!at.isValid() || !contents_) {
-        return;
-    }
-    const auto& change = contents_->comparison.changes[static_cast<std::size_t>(at.toInt())];
-    actions_.show(layoutOf(contents_->before, change), change.area);
-}
+void HistoryPanel::forgetChange() { changes_->forget(); }
 
 void HistoryPanel::compareChosen() {
     // Copies: the list may be read again in the meantime.

@@ -1,7 +1,7 @@
 #pragma once
 
-#include <pongocad/core/geometry/BoundingBox.hpp>
 #include <pongocad/ui/DrawingVersion.hpp>
+#include <pongocad/ui/PastChange.hpp>
 
 #include <QDockWidget>
 #include <QThreadPool>
@@ -23,6 +23,8 @@ class QTreeWidgetItem;
 
 namespace pongocad::ui {
 
+class PastDifferences;
+
 /// HISTORY: the versions of the drawing, from git and saved beside it, and what
 /// each of them changed. Versions are read in the background, only when they
 /// are to be seen.
@@ -37,8 +39,8 @@ public:
         std::function<void(const DrawingVersion& older, const DrawingVersion& newer)> compareBoth;
         std::function<void(const DrawingVersion&)> open;
         std::function<void(const DrawingVersion&)> remove;
-        /// `layout` is empty for the model.
-        std::function<void(const QString& layout, const core::geometry::BoundingBox& area)> show;
+        std::function<void(PastChange)> show;
+        std::function<void()> hide;
     };
 
     explicit HistoryPanel(Actions actions, QWidget* parent = nullptr);
@@ -48,8 +50,13 @@ public:
     void setDrawing(const QString& path);
     /// There may be new versions.
     void refresh();
+    /// The drawing does not show the chosen change any more.
+    void forgetChange();
     /// Before something changes that reading a drawing uses.
     void waitUntilRead();
+
+signals:
+    void changeShown();
 
 protected:
     void resizeEvent(QResizeEvent* event) override;
@@ -69,7 +76,6 @@ private:
     void choiceChanged();
     void readContents();
     void showContents(std::shared_ptr<const Contents> contents);
-    void showChange(const QTreeWidgetItem* row);
     void compareChosen();
 
     Actions actions_;
@@ -87,7 +93,7 @@ private:
     QTreeWidget* versions_{nullptr};
     QPlainTextEdit* description_{nullptr};
     QLabel* summary_{nullptr};
-    QTreeWidget* changes_{nullptr};
+    PastDifferences* changes_{nullptr};
     QAction* save_{nullptr};
     QAction* compare_{nullptr};
     QAction* open_{nullptr};

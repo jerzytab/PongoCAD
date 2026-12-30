@@ -99,11 +99,18 @@ TEST_CASE("HISTORY lists the versions and what each of them changed", "[ui][hist
     CHECK(shown.changes->topLevelItem(0)->text(0) == QStringLiteral("Dodane (2)")); // since the version before, not till now
     CHECK(shown.panel->findChild<QPlainTextEdit*>()->toPlainText().startsWith(QStringLiteral("Okna\n")));
     const auto view = shown.window.findChild<ui::CanvasWidget*>()->shownArea();
-    emit shown.changes->itemClicked(shown.changes->topLevelItem(0)->child(0), 0);
+    shown.changes->setCurrentItem(shown.changes->topLevelItem(0)->child(0));
     CHECK(shown.window.findChild<ui::CanvasWidget*>()->shownArea().width != view.width);
+
+    // What that version added is seen in its colour, and goes with the choice.
+    const auto* canvas = shown.window.findChild<ui::CanvasWidget*>();
+    shown.changes->setCurrentItem(shown.changes->topLevelItem(0)->child(1));
+    REQUIRE(canvas->showsPastChange());
+    CHECK(canvas->comparedLook()->onlyThere.size() == 1);
 
     shown.choose({1});
     CHECK(shown.changes->topLevelItemCount() == 0);
+    CHECK_FALSE(canvas->showsComparison());
     CHECK(waitFor([&] { return shown.summary->text() == QStringLiteral("Pierwsza wersja. Obiekty: 1"); }));
     shown.run("HISTORIA");
     CHECK(shown.panel->isHidden());

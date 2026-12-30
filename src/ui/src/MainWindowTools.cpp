@@ -62,6 +62,7 @@ QMenu* MainWindow::addToolsMenu(QMenuBar* bar) {
     addMenuItem(palettes, tl("&AI Chat"), QStringLiteral("AICHAT"), CadIconId::Chat);
     addMenuItem(palettes, tl("L&ayers"), QStringLiteral("LAYER"), CadIconId::LayerManager);
     addMenuItem(palettes, tl("&Command Line"), QStringLiteral("COMMANDLINE"), CadIconId::CommandLineIcon);
+    addGitMenu(menu);
     menu->addSeparator();
     addMenuItem(menu, tl("&Quick Select..."), QStringLiteral("QSELECT"), CadIconId::QuickSelect);
     addMenuItem(menu, tl("&Filter Objects..."), QStringLiteral("FILTER"), CadIconId::QuickSelect);
