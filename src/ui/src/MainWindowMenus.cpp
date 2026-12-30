@@ -555,6 +555,7 @@ void MainWindow::setupMenuBar() {
     addMenuItem(menuPlik, tl("Pac&k to Send..."), QStringLiteral("ETRANSMIT"), CadIconId::ETransmit);
     addMenuItem(menuPlik, tl("&Export to PDF..."), QStringLiteral("EXPORTPDF"), CadIconId::FilePdf);
     addMenuItem(menuPlik, tl("Export to D&XF..."), QStringLiteral("EXPORTDXF"), CadIconId::FileDxf);
+    addMenuItem(menuPlik, tl("Export to D&WG..."), QStringLiteral("EXPORTDWG"), CadIconId::FileDrawing);
     addMenuItem(menuPlik, tl("Drawing &Recovery..."), QStringLiteral("DRAWINGRECOVERY"));
     menuPlik->addSeparator();
     addMenuItem(menuPlik, tl("Pa&ge Setup Manager..."), QStringLiteral("PAGESETUP"), CadIconId::PageSetup);

@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted. Partly replaced by [ADR 0148](0148-saving-copies-as-dwg.md): copies can be saved as DWG, and the program is now `pongocad-dwg`.
 
 ## Context
 
@@ -22,6 +22,8 @@ of them is nearly the same as from the DXF files that AutoCAD writes of the same
   dimensions of constraints and rotations in dynamic blocks.
 - DWG files are not written. AutoCAD opens our DXF files, and a badly written DWG could ruin the only copy of a drawing. So an
   opened DWG is not tied to its file: saving asks for a new name.
+- Opening a DWG shows a warning that parts of it may differ or be missing. The user can switch it off, but it always comes when
+  something was left out.
 - An attached DWG is read itself. A DXF saved under the same name stands for it only when the DWG is missing.
 
 ## Consequences

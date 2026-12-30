@@ -1,8 +1,8 @@
-# dwg2dxf of LibreDWG (GPL-3.0-or-later): PongoCAD runs it beside itself to open DWG files. See ADR 0147.
-# The released sources have no CMakeLists.txt, and only the part that reads DWG and writes DXF is wanted.
+# pongocad-dwg: a program made of LibreDWG (GPL-3.0-or-later) that turns DWG into DXF and back. PongoCAD runs it to open
+# and save DWG files. See ADR 0147. The released sources have no CMakeLists.txt, and only the part between DWG and DXF is wanted.
 include(FetchContent)
 # The source package carries it along.
-if(EXISTS "${PROJECT_SOURCE_DIR}/third_party/libredwg/programs/dwg2dxf.c")
+if(EXISTS "${PROJECT_SOURCE_DIR}/third_party/libredwg/src/dwg.c")
     set(FETCHCONTENT_SOURCE_DIR_LIBREDWG "${PROJECT_SOURCE_DIR}/third_party/libredwg")
 endif()
 set(_version 0.15.9686)
@@ -34,47 +34,45 @@ check_type_size(size_t SIZEOF_SIZE_T)
 check_type_size(wchar_t SIZEOF_WCHAR_T)
 unset(CMAKE_REQUIRED_DEFINITIONS)
 
-# The program includes "../src/config.h".
 set(_generated "${CMAKE_CURRENT_BINARY_DIR}/libredwg")
-file(MAKE_DIRECTORY "${_generated}/programs")
 configure_file(config.h.in "${_generated}/src/config.h")
 set(PACKAGE_VERSION ${_version})
 configure_file("${libredwg_SOURCE_DIR}/src/version.c.in" "${_generated}/src/version.c" @ONLY)
 
 set(_sources
     acds acis bits classes codepages common decode decode2 decode_r11 decode_r2007 downconvert dwg dwg_api
-    dxfclasses dynapi free geom hash logging mman objects out_dxf plugin print reedsolomon
+    dxfclasses dynapi encode encode2 encode_acds encode_r2007 free geom hash in_dxf logging mman objects out_dxf plugin print reedsolomon
 )
 list(TRANSFORM _sources REPLACE "(.+)" "${libredwg_SOURCE_DIR}/src/\\1.c")
-add_executable(pongocad_dwg2dxf
+add_executable(pongocad_dwg
     ${_sources}
     no_binary_dxf.c
     "${_generated}/src/version.c"
-    "${libredwg_SOURCE_DIR}/programs/dwg2dxf.c"
+    converter.c
 )
-set_target_properties(pongocad_dwg2dxf PROPERTIES
+set_target_properties(pongocad_dwg PROPERTIES
     C_STANDARD 11
     LINKER_LANGUAGE C
-    OUTPUT_NAME dwg2dxf
+    OUTPUT_NAME pongocad-dwg
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}" # beside PongoCAD, which looks for it there
 )
-target_include_directories(pongocad_dwg2dxf PRIVATE
-    "${_generated}/src" "${_generated}/programs"
-    "${libredwg_SOURCE_DIR}/include" "${libredwg_SOURCE_DIR}/src" "${libredwg_SOURCE_DIR}/programs"
+target_include_directories(pongocad_dwg PRIVATE
+    "${_generated}/src"
+    "${libredwg_SOURCE_DIR}/include" "${libredwg_SOURCE_DIR}/src"
 )
 if(MSVC)
-    target_compile_options(pongocad_dwg2dxf PRIVATE /w /utf-8)
+    target_compile_options(pongocad_dwg PRIVATE /w /utf-8)
 else()
     # As LibreDWG itself is built: its code relies on the first three.
-    target_compile_options(pongocad_dwg2dxf PRIVATE
+    target_compile_options(pongocad_dwg PRIVATE
         -fwrapv -fno-strict-aliasing -fno-delete-null-pointer-checks
         -fstack-protector-strong -ffunction-sections -fdata-sections -w
         -Os -g0 # also in debug builds: without it the program takes 50 MB
     )
-    target_link_options(pongocad_dwg2dxf PRIVATE -fstack-protector-strong LINKER:--gc-sections -s)
-    target_link_libraries(pongocad_dwg2dxf PRIVATE m ${CMAKE_DL_LIBS})
+    target_link_options(pongocad_dwg PRIVATE -fstack-protector-strong LINKER:--gc-sections -s)
+    target_link_libraries(pongocad_dwg PRIVATE m ${CMAKE_DL_LIBS})
     if(MINGW)
         # So that it needs no libraries of the compiler beside it.
-        target_link_options(pongocad_dwg2dxf PRIVATE -static)
+        target_link_options(pongocad_dwg PRIVATE -static)
     endif()
 endif()

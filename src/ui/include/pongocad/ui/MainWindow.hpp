@@ -119,6 +119,8 @@ public:
     void openHyperlink(const core::model::Hyperlink& link);
     /// Saves a copy; the drawing stays with its own file.
     bool exportDxf(const QString& path);
+    /// The same as DWG. Tells what the copy lacks. Never writes over a DWG that was opened here.
+    bool exportDwg(const QString& path);
     /// Every layout as a page of one PDF.
     bool publishLayouts(const QString& path);
     /// Offers to restore the autosave copy left by a session that did not
@@ -683,6 +685,9 @@ private:
     bool saveDrawingAs(std::optional<FileFormat> only = std::nullopt);
     void askForImport();
     void askForDxfExport();
+    void askForDwgExport();
+    /// Finishes what is being edited, so that a copy can be saved; false when the user does not want that.
+    bool prepareForExport();
     void askForExport();
     /// DRAWINGRECOVERY: unlike the question at the start, "No" keeps the copies.
     void recoverDrawings();
@@ -692,8 +697,8 @@ private:
     [[nodiscard]] std::vector<std::filesystem::path> forsakenCopies() const;
     void restoreCopies(const std::vector<std::filesystem::path>& copies);
     void askForPublishing();
-    /// Says in the console what a DXF file does not keep of this drawing.
-    void tellWhatDxfLoses();
+    /// Says in the console what a file of AutoCAD, "DXF" or "DWG", does not keep of this drawing.
+    void tellWhatIsLost(const QString& format);
     bool saveDrawingTo(const std::filesystem::path& path);
     /// false when the user cancels; true after saving or discarding.
     [[nodiscard]] bool confirmDiscardChanges();
@@ -789,6 +794,7 @@ private:
     QComboBox* blockLook_{nullptr};
     /// Where the drawing is saved; empty for a new, never saved drawing.
     std::optional<std::filesystem::path> filePath_{};
+    QStringList openedDwg_{}; ///< in this window; exporting leaves them alone
     std::uint64_t savedRevision_{0};
     std::uint64_t autosavedRevision_{0};
     std::filesystem::path autosaveFile_{}; ///< empty until the first copy

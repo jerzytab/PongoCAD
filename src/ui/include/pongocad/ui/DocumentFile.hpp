@@ -17,12 +17,12 @@ namespace pongocad::ui {
 enum class FileFormat {
     Native, // .pongo: lossless
     Dxf,    // .dxf: exchange format, keeps only what DXF and PongoCAD share
-    Dwg,    // .dwg: only read, as the DXF that LibreDWG makes of it
+    Dwg,    // .dwg: read and exported by way of a DXF that LibreDWG converts
 };
 
 /// By extension, case-insensitive. std::nullopt for anything else.
 [[nodiscard]] std::optional<FileFormat> formatForPath(const std::filesystem::path& path);
-/// The same for a file to be written: nothing for one that can only be read.
+/// The same for a file a drawing is kept in: nothing for DWG, which is only imported and exported.
 [[nodiscard]] std::optional<FileFormat> formatToSave(const std::filesystem::path& path);
 
 struct LoadedDrawing {

@@ -1,4 +1,4 @@
-/* PongoCAD never asks dwg2dxf for a binary file, and the code that writes one is a quarter of the program. */
+/* PongoCAD never asks for a binary file, and the code that writes one is a quarter of the program. */
 #include "config.h"
 #include "bits.h"
 #include "dwg.h"

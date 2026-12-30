@@ -10,7 +10,7 @@ if(UNIX AND NOT APPLE)
     target_link_options(pongocad_app PRIVATE LINKER:--as-needed)
     install(TARGETS pongocad_app RUNTIME DESTINATION bin COMPONENT ${_component})
     # Not a command for users, so not in bin.
-    install(TARGETS pongocad_dwg2dxf RUNTIME DESTINATION lib/pongocad COMPONENT ${_component})
+    install(TARGETS pongocad_dwg RUNTIME DESTINATION lib/pongocad COMPONENT ${_component})
     install(FILES LICENSE DESTINATION share/licenses/pongocad COMPONENT ${_component})
     install(DIRECTORY licenses/ DESTINATION share/licenses/pongocad COMPONENT ${_component})
     install(FILES README.md packaging/linux/copyright DESTINATION share/doc/pongocad COMPONENT ${_component})
@@ -26,7 +26,7 @@ else()
         RUNTIME DESTINATION . COMPONENT ${_component}
         BUNDLE DESTINATION . COMPONENT ${_component}
     )
-    install(TARGETS pongocad_dwg2dxf RUNTIME DESTINATION . COMPONENT ${_component})
+    install(TARGETS pongocad_dwg RUNTIME DESTINATION . COMPONENT ${_component})
     install(FILES LICENSE README.md DESTINATION . COMPONENT ${_component})
     install(DIRECTORY licenses DESTINATION . COMPONENT ${_component})
 endif()

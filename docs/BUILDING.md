@@ -129,7 +129,7 @@ unit tests in **Catch2**.
 - `io_patterns` — linetypes and hatch patterns of AutoCAD (`.lin`, `.pat`, shapes in `.shx`)
 - `io_pdf` — the lines drawn on pages of PDF files, for snapping to them
 - `io_dxf` — an isolated adapter over the `libdxfrw` library (`IDxfReader`, `IDxfWriter`)
-- `io/dwg` — the program `dwg2dxf`, built from the sources of LibreDWG (downloaded by `FetchContent`); it has to stay beside PongoCAD, which opens DWG files with it (ADR 0147)
+- `io/dwg` — the program `pongocad-dwg`, built from the sources of LibreDWG (downloaded by `FetchContent`); it has to stay beside PongoCAD, which opens and saves DWG files with it (ADR 0147, 0148)
 - `tools` — interactive drawing and editing tools as state machines
 - `automation` — Python scripts
 - `assistant` — the AI chat: providers, keys and history

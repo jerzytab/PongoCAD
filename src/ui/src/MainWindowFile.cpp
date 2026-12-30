@@ -16,11 +16,13 @@
 #include <pongocad/ui/DocumentFile.hpp>
 
 #include <pongocad/ui/DrawingDraft.hpp>
+#include "DwgCopy.hpp"
 #include "MainWindowShared.hpp"
 #include "RecentList.hpp"
 #include "ModelPanes.hpp"
 #include "Translated.hpp"
 
+#include <QCheckBox>
 #include <QCloseEvent>
 #include <QDir>
 #include <QFileDialog>
@@ -51,6 +53,28 @@ namespace {
 const QString kRecentFilesKey = QStringLiteral("files/recent");
 const QString kPinnedFilesKey = QStringLiteral("files/pinned");
 const QString kLastFolderKey = QStringLiteral("files/lastFolder");
+const QString kDwgWarningOffKey = QStringLiteral("files/dwgWarningOff");
+
+/// Tells that a DWG may have been read with differences. Always shown when
+/// something was left out, otherwise until the user switches it off.
+void warnAboutDwg(QWidget* parent, const QString& skipped) {
+    if (skipped.isEmpty() && QSettings{}.value(kDwgWarningOffKey, false).toBool()) {
+        return;
+    }
+    QMessageBox box{QMessageBox::Warning, tl("DWG Import"),
+        tl("DWG is a closed format, so parts of this drawing may look different than in AutoCAD or be missing. Check it before you rely on it."),
+        QMessageBox::Ok, parent};
+    box.setObjectName(QStringLiteral("dwgWarning"));
+    const QString untouched = tl("The DWG file stays as it is: the drawing will be saved in a new file, .pongo or .dxf.");
+    box.setInformativeText(skipped.isEmpty() ? untouched : QStringLiteral("%1.\n\n%2").arg(skipped, untouched));
+    if (skipped.isEmpty()) {
+        box.setCheckBox(new QCheckBox{tl("Do not show this again"), &box});
+    }
+    box.exec();
+    if (box.checkBox() != nullptr && box.checkBox()->isChecked()) {
+        QSettings{}.setValue(kDwgWarningOffKey, true);
+    }
+}
 
 } // namespace
 
@@ -92,6 +116,7 @@ void MainWindow::registerFileCommands() {
     on("IMPORT", [this] { askForImport(); });
     on("EXPORT", [this] { askForExport(); });
     on("EXPORTDXF", [this] { askForDxfExport(); });
+    on("EXPORTDWG", [this] { askForDwgExport(); });
     on("DRAWINGRECOVERY", [this] { recoverDrawings(); });
     on("CLOSEALL", [this] { closeDrawingsExcept(-1); });
     on("TILEVERTICAL", [this] { toggleTiling(Qt::Horizontal); });
@@ -230,13 +255,18 @@ bool MainWindow::openDrawingFile(const QString& path) {
                       .arg(QDir::toNativeSeparators(path))
                       .arg(document_.entityCount()));
     if (fromDwg) {
+        openedDwg_.append(QFileInfo{path}.canonicalFilePath());
         appendHistory(tl("The DWG file stays as it is: the drawing will be saved in a new file, .pongo or .dxf."));
     }
     if (!skipped.isEmpty()) {
         appendHistory(skipped);
+    }
+    if (fromDwg) {
+        warnAboutDwg(this, skipped);
+    } else if (!skipped.isEmpty()) {
         QMessageBox::information(
             this,
-            fromDwg ? tl("DWG Import") : tl("DXF Import"),
+            tl("DXF Import"),
             tl(
                 "%1.\n\nTo keep these objects in the original file, the drawing will be saved under a new name.")
                 .arg(skipped)
@@ -327,31 +357,31 @@ bool MainWindow::saveDrawingTo(const std::filesystem::path& path) {
     commitPanel_->refresh();
     appendHistory(tl("Saved: %1").arg(QDir::toNativeSeparators(pathText)));
     if (formatForPath(path) == FileFormat::Dxf) {
-        tellWhatDxfLoses();
+        tellWhatIsLost(QStringLiteral("DXF"));
     }
     return true;
 }
 
-void MainWindow::tellWhatDxfLoses() {
+void MainWindow::tellWhatIsLost(const QString& format) {
     if (std::ranges::any_of(drawing().blocks(), [](const auto& block) {
             return core::model::isReference(*block) && !io::dxf::isDwg(toPath(QString::fromStdString(block->traits.file)));
         })) {
-        appendHistory(tl("In a DXF file .pongo and .dxf underlays are saved as plain blocks, without a link to the files."));
+        appendHistory(tl("In a %1 file .pongo and .dxf underlays are saved as plain blocks, without a link to the files.").arg(format));
     }
     if (std::ranges::any_of(drawing().entities(), core::model::hasFields, &core::model::Entity::geometry)) {
-        appendHistory(tl("In a DXF file fields are saved as plain text. A .pongo file keeps them."));
+        appendHistory(tl("In a %1 file fields are saved as plain text. A .pongo file keeps them.").arg(format));
     }
     if (drawing().project() != core::model::ProjectSettings{}) {
-        appendHistory(tl("A DXF file does not keep project properties such as the background color. A .pongo file does."));
+        appendHistory(tl("A %1 file does not keep project properties such as the background color. A .pongo file does.").arg(format));
     }
 }
 
 void MainWindow::askForExport() {
-    const QStringList formats{QStringLiteral("PDF"), QStringLiteral("DXF")};
+    const QStringList formats{QStringLiteral("PDF"), QStringLiteral("DXF"), QStringLiteral("DWG")};
     bool accepted = false;
     const auto format = QInputDialog::getItem(this, tl("Export to Another Format"), tl("Format:"), formats, 0, false, &accepted);
     if (accepted) {
-        commandHandlers_.at(format == formats.front() ? "EXPORTPDF" : "EXPORTDXF")();
+        commandHandlers_.at("EXPORT" + format.toStdString())();
     }
 }
 
@@ -368,7 +398,7 @@ void MainWindow::askForDxfExport() {
     exportDxf(path);
 }
 
-bool MainWindow::exportDxf(const QString& path) {
+bool MainWindow::prepareForExport() {
     canvasWidget_->finishTextEditing();
     if (!applyBlockEdit()) {
         return false;
@@ -376,6 +406,13 @@ bool MainWindow::exportDxf(const QString& path) {
     canvasWidget_->leaveSheetView();
     updateFields(fieldFacts(filePath_));
     keepScreenParts();
+    return true;
+}
+
+bool MainWindow::exportDxf(const QString& path) {
+    if (!prepareForExport()) {
+        return false;
+    }
     const auto saved = findOpenDrawing(toPath(path)) >= 0
         ? std::unexpected{tl("This file is open in PongoCAD. Choose another name or use Save.")}
         : ui::saveDrawing(drawing(), toPath(path));
@@ -385,7 +422,54 @@ bool MainWindow::exportDxf(const QString& path) {
     }
     rememberFolder(path);
     appendHistory(tl("Saved: %1").arg(QDir::toNativeSeparators(path)));
-    tellWhatDxfLoses();
+    tellWhatIsLost(QStringLiteral("DXF"));
+    return true;
+}
+
+void MainWindow::askForDwgExport() {
+    canvasWidget_->finishTextEditing();
+    const QString name = QFileInfo{documentDisplayName()}.completeBaseName() + tl(" - copy");
+    QString path = QFileDialog::getSaveFileName(
+        this, tl("Export to DWG"), QDir{startFolder()}.filePath(name + QStringLiteral(".dwg")), tl("AutoCAD 2004 DWG (*.dwg)")
+    );
+    if (path.isEmpty()) {
+        return;
+    }
+    if (formatForPath(toPath(path)) != FileFormat::Dwg) {
+        path += QStringLiteral(".dwg");
+    }
+    exportDwg(path);
+}
+
+bool MainWindow::exportDwg(const QString& path) {
+    if (!prepareForExport()) {
+        return false;
+    }
+    const auto real = QFileInfo{path}.canonicalFilePath(); // empty for a new file
+    const bool isSource = !real.isEmpty()
+        && (openedDwg_.contains(real) || std::ranges::any_of(drawing().blocks(), [&](const auto& block) {
+               return core::model::isReference(*block) && QFileInfo{QString::fromStdString(block->traits.file)}.canonicalFilePath() == real;
+           }));
+    QGuiApplication::setOverrideCursor(Qt::WaitCursor);
+    const auto lacks = isSource ? std::unexpected{tl("This DWG file was opened or attached in PongoCAD, and a copy could hold less than it does. Choose another name.")}
+                                : saveDwgCopy(drawing(), toPath(path));
+    QGuiApplication::restoreOverrideCursor();
+    if (!lacks) {
+        QMessageBox::warning(this, tl("Export to DWG"), QStringLiteral("%1\n\n%2").arg(QDir::toNativeSeparators(path), lacks.error()));
+        return false;
+    }
+    rememberFolder(path);
+    appendHistory(tl("Saved: %1").arg(QDir::toNativeSeparators(path)));
+    tellWhatIsLost(QStringLiteral("DWG"));
+    const auto& ties = drawing().ties();
+    if (!ties.empty() || std::ranges::any_of(drawing().blocks(), [](const auto& block) { return !block->traits.behavior.empty(); })) {
+        appendHistory(tl("In a DWG file dynamic blocks are saved as plain blocks that look as they do now, and constraints are left out."));
+    }
+    if (!lacks->isEmpty()) {
+        const auto list = tl("The DWG copy differs from the drawing. It has:\n%1").arg(lacks->join(QLatin1Char{'\n'}));
+        appendHistory(list);
+        QMessageBox::warning(this, tl("Export to DWG"), list);
+    }
     return true;
 }
 

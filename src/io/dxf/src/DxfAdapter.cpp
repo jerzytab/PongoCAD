@@ -14,6 +14,7 @@
 #include "DxfMultileaders.hpp"
 #include "DxfMultilines.hpp"
 #include "DxfPdfUnderlays.hpp"
+#include "DxfForDwg.hpp"
 #include "DxfFromDwg.hpp"
 #include "DxfGroups.hpp"
 #include "DxfHyperlinks.hpp"
@@ -4750,6 +4751,27 @@ public:
             std::error_code ignored;
             std::filesystem::remove(fresh, ignored);
             return fail(std::string{shown("The file cannot be saved: ")} + ec.message());
+        }
+        return {};
+    }
+
+    std::expected<void, DxfError> writeFileForDwg(
+        const model::Document& drawing,
+        const std::filesystem::path& filePath
+    ) override {
+        if (auto written = writeFile(withPlainBlocks(drawing), filePath); !written) {
+            return written;
+        }
+        std::string dxf;
+        {
+            std::ifstream in{filePath, std::ios::binary};
+            dxf.assign(std::istreambuf_iterator<char>{in}, {});
+        }
+        dxf = withDetailsForDwg(dxf);
+        std::ofstream out{filePath, std::ios::binary | std::ios::trunc};
+        out.write(dxf.data(), static_cast<std::streamsize>(dxf.size()));
+        if (!out.flush()) {
+            return fail(std::string{shown("The DXF file cannot be saved")});
         }
         return {};
     }

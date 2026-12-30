@@ -62,5 +62,6 @@
 
 #define LIBREDWG_SO_VERSION ""
 #define DISABLE_JSON 1
+#define USE_WRITE 1
 /* The objects of other programs built on AutoCAD (four fifths of the code) are taken for plug-ins, which are not made. */
 #define USE_PLUGINS 1

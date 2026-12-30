@@ -93,7 +93,9 @@ if(PONGOCAD_BUILD_APP)
     add_subdirectory(src/assistant)
     add_subdirectory(src/ui)
     add_subdirectory(src/app)
-    include(cmake/Packaging.cmake)
+    if(NOT PONGOCAD_BUILD_FUZZERS) # which need no packages nor what goes only there
+        include(cmake/Packaging.cmake)
+    endif()
 endif()
 
 # Tests

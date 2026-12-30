@@ -252,3 +252,53 @@ TEST_CASE("Blocks that AutoCAD cannot tie are written as plain ones", "[io][dxf]
     CHECK(back.findBlock("Bent")->traits.behavior.empty());
     CHECK(std::get<geo::Polyline>(std::get<model::Insert>(back.entities().front().geometry).block->entities[0].geometry).vertices[1].position.x == Approx(150));
 }
+
+TEST_CASE("A DXF for a DWG has plain blocks and the owner of every object", "[io][dxf][dwg]") {
+    auto doc = plate();
+    model::BlockTraits traits;
+    traits.behavior.looks.all = {{.name = "Open", .bit = 1}, {.name = "Closed", .bit = 2}};
+    auto hidden = object(2, geo::Circle{{0, 0}, 5});
+    hidden.hiddenIn = 1; // in the first look
+    REQUIRE(doc.defineBlock(model::makeBlock("Valve", {}, {object(1, geo::LineSegment{{0, 0}, {10, 0}}), hidden}, traits)));
+    doc.addEntity(model::Insert{doc.findBlock("Valve"), {}, 1, 1, {}}, model::LayerId{1});
+    geo::Dimension turned;
+    turned.kind = geo::DimensionKind::Linear;
+    turned.first = {0, 0};
+    turned.second = {0, 50};
+    turned.linePoint = {20, 0};
+    turned.rotation = geo::Angle::fromDegrees(90);
+    doc.addEntity(turned, model::LayerId{1});
+
+    REQUIRE(io::dxf::makeDxfWriter()->writeFileForDwg(doc, testFile()).has_value());
+    std::ifstream in{testFile(), std::ios::binary};
+    std::string text{std::istreambuf_iterator<char>{in}, {}};
+    in.close();
+    std::erase(text, '\r');
+    CHECK_FALSE(text.contains("ACDBASSOC"));
+    CHECK_FALSE(text.contains("ACDBPLACEHOLDER"));
+
+    std::string space; // the handle of the model space
+    for (std::size_t from = 0; (from = text.find("  0\nBLOCK_RECORD\n", from)) != std::string::npos; ++from) {
+        const auto record = groupsOf(text.substr(from, text.find("\n  0\n", from) + 1 - from));
+        const auto value = [&](std::string_view code) { return std::ranges::find(record, code, &Groups::value_type::first)->second; };
+        if (value("2") == "*Model_Space") {
+            space = value("5");
+        }
+    }
+    REQUIRE_FALSE(space.empty());
+    const auto objects = text.substr(text.find("\nENTITIES\n"));
+    const auto [start, length] = recordAt(objects, "DIMENSION");
+    const auto record = groupsOf(objects.substr(start, length));
+    CHECK(std::ranges::find(record, "330", &Groups::value_type::first)->second == space);
+    const auto part = std::ranges::find(record, "AcDbRotatedDimension", &Groups::value_type::second);
+    REQUIRE(part != record.end());
+    CHECK((part + 1)->first == "50");
+
+    const auto back = readBack(text);
+    REQUIRE(back.entityCount() == 3);
+    CHECK(back.findBlock("Plate")->traits.behavior.empty());
+    const auto& wide = *std::get<model::Insert>(back.entities()[0].geometry).block;
+    CHECK(std::get<geo::Circle>(wide.entities[1].geometry).center.x == Approx(90));
+    CHECK(back.findBlock("Valve")->entities.size() == 1);
+    CHECK_FALSE(doc.findBlock("Plate")->traits.behavior.empty()); // the drawing itself stays as it was
+}

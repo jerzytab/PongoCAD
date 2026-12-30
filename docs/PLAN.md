@@ -10,7 +10,7 @@ Specification, architecture and roadmap (version 1.0 of the plan).
 | GUI | Qt 6 Widgets |
 | Build | CMake + vcpkg |
 | DXF | libdxfrw (through an adapter) |
-| DWG | dwg2dxf of LibreDWG (a separate process) |
+| DWG | LibreDWG, in the program `pongocad-dwg` (a separate process) |
 | License | GPL-3.0-or-later |
 | Character | Personal project (learning and portfolio) |
 | Name | PongoCAD |
@@ -77,7 +77,7 @@ Specification, architecture and roadmap (version 1.0 of the plan).
 - PDF as an underlay.
   - A page under the drawing: fitting, clipping, fading, printing, saving in both formats. Done.
   - Snapping to the lines of the page. Done.
-- DWG files: opening, attaching and inserting. Done. Saving is left out for now, as AutoCAD opens our DXF files.
+- DWG files: opening, attaching, inserting and saving copies. Done.
 - GIS: data of maps and coordinate systems. To be decided: which formats.
 
 **0.3 Lingua**
@@ -243,3 +243,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - pages of PDF files under the drawing ([ADR 0145](adr/0145-pdf-underlays.md))
   - snapping to the lines of PDF pages ([ADR 0146](adr/0146-snapping-to-lines-of-pdf-pages.md))
   - opening DWG files ([ADR 0147](adr/0147-opening-dwg-files.md))
+  - saving copies as DWG ([ADR 0148](adr/0148-saving-copies-as-dwg.md))

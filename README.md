@@ -62,7 +62,7 @@ The name comes from *Pongo*, the Latin name of the orangutan you can see in the 
 - Sheets with views of the drawing, each in its own scale
 - Printing and PDF, also all sheets in one file
 - Drawings kept in small `.pongo` files
-- Opening and saving **DXF**, to exchange drawings with AutoCAD and other programs, and opening **DWG**
+- Opening and saving **DXF**, to exchange drawings with AutoCAD and other programs, opening **DWG** and saving copies as DWG
 
 ### Let the computer do the boring part
 - Your own commands in Python (needs Python 3.11 or newer)
@@ -138,7 +138,7 @@ the shape instead of `C`.
 PongoCAD is at version 0.1.0: it is ready to be tried, but still young, and you may find errors.
 
 - Keep copies of important drawings.
-- **DWG** files can be opened, but not saved. Save your drawing as `.pongo` or DXF, which AutoCAD opens too.
+- **DWG** is only for exchange: files can be opened, and copies saved in the format of AutoCAD 2004, without dynamic blocks and constraints. Keep your drawing as `.pongo`.
 - PongoCAD is made for 2D; 3D is not planned.
 
 ## Help and ideas

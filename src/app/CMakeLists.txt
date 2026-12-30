@@ -39,8 +39,8 @@ if(WIN32)
     endif()
 endif()
 
-if(TARGET pongocad_dwg2dxf)
-    add_dependencies(pongocad_app pongocad_dwg2dxf)
+if(TARGET pongocad_dwg)
+    add_dependencies(pongocad_app pongocad_dwg)
 endif()
 
 # Put executable in the top-level build directory for convenience in CLion

@@ -14,7 +14,9 @@
 #include <QDialog>
 #include <QEnterEvent>
 #include <QFile>
+#include <QCheckBox>
 #include <QLabel>
+#include <QMessageBox>
 #include <QPushButton>
 #include <QLineEdit>
 #include <QMenu>
@@ -117,12 +119,12 @@ TEST_CASE("A row of the application menu shows its options", "[ui][menu]") {
     office.point("Eksportuj");
     CHECK(office.options().isEmpty()); // not at once: the cursor may only pass
     office.wait(250);
-    CHECK(office.options() == list({"PDF", "DXF"}));
+    CHECK(office.options() == list({"PDF", "DXF", "DWG"}));
     office.point("Zamknij");
     QEnterEvent enter{QPointF{5, 5}, QPointF{5, 5}, QPointF{5, 5}};
     QCoreApplication::sendEvent(office.page()->parentWidget()->parentWidget(), &enter); // on the way to an option
     office.wait(250);
-    CHECK(office.options() == list({"PDF", "DXF"}));
+    CHECK(office.options() == list({"PDF", "DXF", "DWG"}));
 
     office.button(office.menu, "Import")->click(); // has no command of its own
     CHECK(office.menu->isVisible());
@@ -385,4 +387,74 @@ TEST_CASE("The Draw menu begins circles and arcs in the chosen way", "[ui][menu]
     CHECK(office.canvas->activeDrawTool() == pongocad::tools::ToolKind::None);
 
     choose("Prze&dłuż", pongocad::tools::ToolKind::Lengthen);
+}
+
+TEST_CASE("Opening a DWG warns until it is switched off", "[ui][file][dwg]") {
+    const QString key = QStringLiteral("files/dwgWarningOff");
+    QSettings{}.remove(key);
+    const QString path = QStringLiteral(PONGOCAD_TEST_DRAWINGS "/plan_2000.dwg");
+    int shown = 0;
+    const auto open = [&](bool switchOff) {
+        Office office;
+        QTimer look;
+        QObject::connect(&look, &QTimer::timeout, &office.window, [&] {
+            if (auto* box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget())) {
+                ++shown;
+                REQUIRE(box->checkBox() != nullptr);
+                box->checkBox()->setChecked(switchOff);
+                box->accept();
+            }
+        });
+        look.start(20);
+        REQUIRE(office.window.openDrawingFile(path));
+        QCoreApplication::processEvents();
+    };
+    open(false);
+    CHECK(shown == 1);
+    open(true);
+    CHECK(shown == 2);
+    open(false);
+    CHECK(shown == 2);
+    QSettings{}.remove(key);
+}
+
+TEST_CASE("A copy is saved as DWG, never over an opened one", "[ui][menu][dwg]") {
+    const QString key = QStringLiteral("files/dwgWarningOff");
+    QSettings{}.setValue(key, true); // it would wait for an answer
+    Office office;
+    const QString original = office.path("żółty.dwg");
+    REQUIRE(QFile::copy(QStringLiteral(PONGOCAD_TEST_DRAWINGS "/plan_2000.dwg"), original));
+    REQUIRE(office.window.openDrawingFile(original));
+    const auto dwg = [](const QString& name) { return pongocad::ui::loadDrawing(pongocad::ui::toPath(name)); };
+
+    // A message would stop here: the copy holds everything.
+    const QString copy = office.path("kopia ż.dwg");
+    REQUIRE(office.window.exportDwg(copy));
+    CHECK_FALSE(office.window.windowTitle().contains(QStringLiteral("kopia")));
+    const auto again = dwg(copy);
+    REQUIRE(again);
+    CHECK(again->document.entityCount() == dwg(original)->document.entityCount());
+    CHECK(again->document.findLayerByName("Ściany") != nullptr);
+    REQUIRE(again->document.findBlock("NOWY") != nullptr);
+    CHECK(again->document.findBlock("NOWY")->entities.size() == 1);
+    CHECK(office.window.exportDwg(copy)); // a copy may be made anew
+
+    QFile before{original};
+    REQUIRE(before.open(QIODevice::ReadOnly));
+    const auto contents = before.readAll();
+    before.close();
+    QTimer look;
+    QString said;
+    QObject::connect(&look, &QTimer::timeout, &office.window, [&] {
+        if (auto* box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget())) {
+            said = box->text();
+            box->accept();
+        }
+    });
+    look.start(20);
+    CHECK_FALSE(office.window.exportDwg(original));
+    CHECK(said.contains(QStringLiteral("inną nazwę")));
+    REQUIRE(before.open(QIODevice::ReadOnly));
+    CHECK(before.readAll() == contents);
+    QSettings{}.remove(key);
 }

@@ -223,6 +223,8 @@ add_library(pongocad_ui STATIC
     src/DrawingHistory.cpp
     src/GitVersions.cpp
     src/DifferenceList.cpp
+    src/DwgCopy.cpp
+    src/DwgCopy.hpp
     src/DrawingVersion.cpp
     src/HistoryPanel.cpp
     src/CommitPanel.cpp

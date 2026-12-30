@@ -217,7 +217,7 @@ std::expected<void, QString> saveDrawing(const core::model::Document& document, 
         return std::unexpected{unsupportedFormat(path)};
     }
     if (*format == FileFormat::Dwg) {
-        return std::unexpected{tl("PongoCAD does not save DWG files. Save the drawing as .pongo or .dxf, which AutoCAD opens too.")};
+        return std::unexpected{tl("A DWG file is only a copy: Export to DWG makes it. Save the drawing as .pongo or .dxf.")};
     }
     if (*format == FileFormat::Native) {
         if (auto saved = io::native::saveFile(document, path); !saved) {

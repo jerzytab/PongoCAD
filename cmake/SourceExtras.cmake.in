@@ -4,7 +4,7 @@ if(CPACK_INSTALLED_DIRECTORIES)
         DESTINATION "${CMAKE_INSTALL_PREFIX}/third_party/libdxfrw"
         PATTERN .git EXCLUDE
     )
-    # What dwg2dxf is built from; the tests of LibreDWG alone are larger than PongoCAD.
+    # What pongocad-dwg is built from; the tests of LibreDWG alone are larger than PongoCAD.
     file(INSTALL "@PONGOCAD_LIBREDWG_SOURCE_DIR@/"
         DESTINATION "${CMAKE_INSTALL_PREFIX}/third_party/libredwg"
         FILES_MATCHING REGEX "/(AUTHORS|COPYING|README|NEWS)$" REGEX "/(src|include|programs)/"

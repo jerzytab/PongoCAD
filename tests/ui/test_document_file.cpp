@@ -5,6 +5,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <QSettings>
 #include <QTemporaryDir>
 
 #include <algorithm>
@@ -93,7 +94,10 @@ TEST_CASE("DWG files are opened through LibreDWG and never written", "[ui][file]
 
     CHECK_FALSE(saveDrawing(document, path).has_value());
     pongocad::ui::MainWindow window;
-    REQUIRE(window.openDrawingFile(pongocad::ui::toQString(path)));
+    const QString warningOff = QStringLiteral("files/dwgWarningOff"); // it would wait for an answer
+    QSettings{}.setValue(warningOff, true);
+    CHECK(window.openDrawingFile(pongocad::ui::toQString(path)));
+    QSettings{}.remove(warningOff);
     CHECK(std::filesystem::file_size(path) == size);
 
     // Damaged ones end with a message.

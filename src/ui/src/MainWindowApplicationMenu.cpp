@@ -73,6 +73,7 @@ void MainWindow::showApplicationMenu() {
             .options = {
                 {CadIconId::FilePdf, QStringLiteral("PDF"), tl("Saves the model or the current layout as a PDF file, with a preview."), command("EXPORTPDF")},
                 {CadIconId::FileDxf, QStringLiteral("DXF"), tl("Saves a copy for AutoCAD and other programs. The current drawing stays in its own file."), command("EXPORTDXF")},
+                {CadIconId::FileDrawing, QStringLiteral("DWG"), tl("Saves a copy as DWG of AutoCAD 2004 and checks what it holds. An opened DWG is never changed."), command("EXPORTDWG")},
             },
         }},
         {CadIconId::Publish, tl("Publish"), {}, {

@@ -19,6 +19,13 @@ public:
         const core::model::Document& document,
         const std::filesystem::path& filePath
     ) = 0;
+
+    /// The same for LibreDWG, which makes a DWG of it: without dynamic blocks
+    /// and constraints, and with details that LibreDWG does not work out itself.
+    [[nodiscard]] virtual std::expected<void, DxfError> writeFileForDwg(
+        const core::model::Document& document,
+        const std::filesystem::path& filePath
+    ) = 0;
 };
 
 } // namespace pongocad::io::dxf
