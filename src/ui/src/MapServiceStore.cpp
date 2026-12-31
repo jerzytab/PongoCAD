@@ -50,20 +50,6 @@ QString allowedKey() {
     return QStringLiteral("map/allowedServers");
 }
 
-/// The part of a map that a part of the drawing needs.
-geo::BoundingBox neededFor(const geo::BoundingBox& box, const geodesy::Conversion& way) {
-    geo::BoundingBox out;
-    constexpr int kSteps = 8;
-    for (int i = 0; i <= kSteps; ++i) {
-        for (int k = 0; k <= kSteps; ++k) {
-            if (const auto there = way.back({box.min.x + box.width() * i / kSteps, box.min.y + box.height() * k / kSteps})) {
-                out.expandToInclude(*there);
-            }
-        }
-    }
-    return out;
-}
-
 /// Straight as the drawing is, out of a picture that lies on another map.
 QImage turned(const QImage& from, const geo::BoundingBox& fromBox, const geo::BoundingBox& box, const QSize& size, const geodesy::Conversion& way) {
     constexpr int kStep = 16; // between them the change is as good as even
@@ -163,7 +149,7 @@ std::expected<Way, QString> wayTo(const io::geo::MapService& service, const io::
     constexpr std::size_t kTries = 12;
     for (const auto& [system, tiles] : systems | std::views::take(kTries)) {
         const auto conversion = geodesy::Conversion::fromFile(system, source.to, source.metresPerUnit);
-        const auto needed = conversion ? neededFor(seen, *conversion) : geo::BoundingBox{};
+        const auto needed = conversion ? neededOfMap(seen, *conversion) : geo::BoundingBox{};
         if (!needed.isValid() || needed.width() <= 0.0 || needed.height() <= 0.0) {
             continue;
         }
@@ -178,6 +164,19 @@ std::expected<Way, QString> wayTo(const io::geo::MapService& service, const io::
 }
 
 } // namespace
+
+geo::BoundingBox neededOfMap(const geo::BoundingBox& box, const geodesy::Conversion& way) {
+    geo::BoundingBox out;
+    constexpr int kSteps = 8;
+    for (int i = 0; i <= kSteps; ++i) {
+        for (int k = 0; k <= kSteps; ++k) {
+            if (const auto there = way.back({box.min.x + box.width() * i / kSteps, box.min.y + box.height() * k / kSteps})) {
+                out.expandToInclude(*there);
+            }
+        }
+    }
+    return out;
+}
 
 ServiceSource::ServiceSource(const model::Document& document, const model::MapLayer& one)
     : kind{one.source}, address{one.file}, layer{one.table}, style{one.style}, to{document.coordinateSystem().code} {
@@ -317,15 +316,24 @@ void MapServiceStore::describe(const QString& address, QObject* context, Describ
         ask(address, Source::Tiles, context, std::move(done));
         return;
     }
-    const bool tiled = address.contains(QLatin1String{"wmts"}, Qt::CaseInsensitive);
-    ask(address, tiled ? Source::Wmts : Source::Wms, context, [this, address, tiled, context, done = std::move(done)](std::expected<ServicePtr, QString> first) {
-        if (first) {
-            done(std::move(first));
-            return;
+    std::vector<Source> kinds{Source::Wms, Source::Wmts, Source::Wfs};
+    const auto rank = [&](Source kind) { return !address.contains(kind == Source::Wfs ? QLatin1String{"wfs"} : kind == Source::Wmts ? QLatin1String{"wmts"} : QLatin1String{"wms"}, Qt::CaseInsensitive); };
+    std::ranges::stable_sort(kinds, {}, rank);
+    askAny(address, std::move(kinds), {}, context, std::move(done));
+}
+
+void MapServiceStore::askAny(const QString& address, std::vector<Source> kinds, const QString& trouble, QObject* context, Described done) {
+    const auto kind = kinds.front();
+    kinds.erase(kinds.begin());
+    ask(address, kind, context, [this, address, kinds = std::move(kinds), trouble, context, done = std::move(done)](std::expected<ServicePtr, QString> service) {
+        const auto first = service || !trouble.isEmpty() ? trouble : service.error();
+        if (service) {
+            done(std::move(service));
+        } else if (kinds.empty()) {
+            done(std::unexpected{first});
+        } else {
+            askAny(address, kinds, first, context, done);
         }
-        ask(address, tiled ? Source::Wms : Source::Wmts, context, [done, why = first.error()](std::expected<ServicePtr, QString> second) {
-            done(second ? std::move(second) : std::unexpected{why});
-        });
     });
 }
 
@@ -573,6 +581,35 @@ void MapServiceStore::stop(const std::function<bool(const Job& job)>& which) {
     }
 }
 
+bool MapServiceStore::waitFor(const std::function<bool()>& until) {
+    QElapsedTimer clock;
+    clock.start();
+    QEventLoop loop;
+    QTimer look;
+    connect(&look, &QTimer::timeout, &loop, &QEventLoop::quit);
+    constexpr int kLookMs = 20;
+    look.start(kLookMs);
+    while (!until() && clock.elapsed() < kPrintPatienceMs) {
+        loop.exec(QEventLoop::ExcludeUserInputEvents);
+    }
+    return until();
+}
+
+QString MapServiceStore::troubleNow(const ServiceSource& source) {
+    const auto isKnown = [&] {
+        const auto now = state(source);
+        return now.service != nullptr || now.kind == State::Kind::Trouble || now.kind == State::Kind::NotAllowed;
+    };
+    if (!waitFor(isKnown)) {
+        return tl("The server takes too long to answer.");
+    }
+    const auto now = state(source);
+    if (now.kind == State::Kind::NotAllowed) {
+        return tl("You have not allowed connecting to this server.");
+    }
+    return !now.service || now.service->find(source.layer) == nullptr || source.to.empty() ? now.trouble : QString{};
+}
+
 MapServiceStore::PicturePtr MapServiceStore::pictureNow(const ServiceSource& source, const geo::BoundingBox& seen, double pixelsPerUnit) {
     if (QThread::currentThread() != thread() || !seen.isValid() || !(pixelsPerUnit > 0.0)) {
         return nullptr;
@@ -583,31 +620,8 @@ MapServiceStore::PicturePtr MapServiceStore::pictureNow(const ServiceSource& sou
         return nullptr;
     };
     const Wish wish{source, seen, pixelsPerUnit};
-    QElapsedTimer clock;
-    clock.start();
-    QEventLoop loop;
-    const auto wait = [&](const auto& until) {
-        const auto wake = connect(this, &MapServiceStore::loaded, &loop, &QEventLoop::quit);
-        while (!until() && clock.elapsed() < kPrintPatienceMs) {
-            QTimer::singleShot(kPrintPatienceMs, &loop, &QEventLoop::quit);
-            loop.exec(QEventLoop::ExcludeUserInputEvents);
-        }
-        disconnect(wake);
-        return until();
-    };
-    const auto isKnown = [&] {
-        const auto now = state(source);
-        return now.service != nullptr || now.kind == State::Kind::Trouble || now.kind == State::Kind::NotAllowed;
-    };
-    if (!wait(isKnown)) {
-        return missed(tl("The server takes too long to answer."));
-    }
-    const auto now = state(source);
-    if (now.kind == State::Kind::NotAllowed) {
-        return missed(tl("You have not allowed connecting to this server."));
-    }
-    if (!now.service || now.service->find(source.layer) == nullptr || source.to.empty()) {
-        return missed(now.trouble);
+    if (const auto trouble = troubleNow(source); !trouble.isEmpty()) {
+        return missed(trouble);
     }
     if (const auto* answer = answerTo(wish); answer != nullptr && !answer->trouble.isEmpty()) {
         std::erase_if(answers_, [&](const Answer& one) { return !one.trouble.isEmpty() && one.wish.source == source; }); // it may work now
@@ -615,7 +629,7 @@ MapServiceStore::PicturePtr MapServiceStore::pictureNow(const ServiceSource& sou
     if (answerTo(wish) == nullptr) {
         start(wish, true);
     }
-    if (!wait([&] { return answerTo(wish) != nullptr; })) {
+    if (!waitFor([&] { return answerTo(wish) != nullptr; })) {
         stop([&](const Job& job) { return job.forPrinting; });
         return missed(tl("The server takes too long to answer."));
     }

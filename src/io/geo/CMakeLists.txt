@@ -7,7 +7,9 @@ add_library(pongocad_io_geo STATIC
     include/pongocad/io/geo/GeoPackage.hpp
     include/pongocad/io/geo/MapExport.hpp
     include/pongocad/io/geo/MapService.hpp
+    include/pongocad/io/geo/PlotSearch.hpp
     include/pongocad/io/geo/Gml.hpp
+    src/Addresses.hpp
     src/Arcs.cpp
     src/Arcs.hpp
     src/Binary.cpp
@@ -24,6 +26,7 @@ add_library(pongocad_io_geo STATIC
     src/Letters.hpp
     src/MapExport.cpp
     src/MapService.cpp
+    src/PlotSearch.cpp
     src/Rings.cpp
     src/Rings.hpp
     src/SamePoint.hpp

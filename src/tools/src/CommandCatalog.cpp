@@ -220,6 +220,7 @@ constexpr std::array kStandardCommands = std::to_array<CommandInfo>({
     {"MAP", "", "MAPA", ""},
     {"MAPADD", "", "DODAJMAPĘ", ""},
     {"MAPSERVICE", "", "MAPAZSIECI", ""},
+    {"MAPPLOT", "", "ZNAJDŹDZIAŁKĘ", ""},
     {"MAPAREA", "", "OBSZARPROJEKTU", ""},
     {"MAPZOOM", "", "POKAŻMAPĘ", ""},
     {"MAPIDENTIFY", "", "IDENTYFIKUJMAPĘ", ""},

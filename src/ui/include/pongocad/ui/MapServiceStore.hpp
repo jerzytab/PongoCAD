@@ -21,6 +21,10 @@ class QNetworkAccessManager;
 class QNetworkReply;
 class QTimer;
 
+namespace pongocad::geodesy {
+class Conversion;
+}
+
 namespace pongocad::ui {
 
 /// What the pictures of a service look like in a drawing depends on all of these.
@@ -37,6 +41,9 @@ struct ServiceSource {
     [[nodiscard]] bool operator==(const ServiceSource& other) const noexcept;
 };
 
+/// The part of a map that a part of the drawing needs; `way` leads from the map to the drawing.
+[[nodiscard]] core::geometry::BoundingBox neededOfMap(const core::geometry::BoundingBox& box, const geodesy::Conversion& way);
+
 /// A piece of a map, upright in the drawing.
 struct ServicePicture {
     QImage image{};
@@ -52,6 +59,7 @@ class MapServiceStore final : public QObject {
 public:
     using PicturePtr = std::shared_ptr<const ServicePicture>;
     using ServicePtr = std::shared_ptr<const io::geo::MapService>;
+    using Body = std::expected<QByteArray, QString>;
     using Described = std::function<void(std::expected<ServicePtr, QString> service)>;
 
     struct State {
@@ -70,7 +78,7 @@ public:
     [[nodiscard]] static bool isAllowed(const QString& address);
     void allow(const QString& address);
 
-    /// Asks an address that the user has typed what it has; the kind is found out. `done` is called once, later.
+    /// Asks an address that the user has typed what it has; the kind is found out, those named in the address first. `done` is called once, later.
     void describe(const QString& address, QObject* context, Described done);
 
     [[nodiscard]] State state(const ServiceSource& source);
@@ -80,6 +88,15 @@ public:
     /// Until it is here, for printing. What did not come is told by takePrintTroubles().
     [[nodiscard]] PicturePtr pictureNow(const ServiceSource& source, const core::geometry::BoundingBox& seen, double pixelsPerUnit);
     [[nodiscard]] QStringList takePrintTroubles();
+    void addPrintTrouble(const QString& trouble) { printTroubles_.append(trouble); }
+    /// Until the service has told about itself: why nothing can be asked of it, or empty.
+    [[nodiscard]] QString troubleNow(const ServiceSource& source);
+    /// The program lives meanwhile, but takes nothing from the user. False when it takes too long.
+    [[nodiscard]] static bool waitFor(const std::function<bool()>& until);
+
+    /// An address of an allowed server, or one that the user has just asked to connect to. `done` is called later, never from
+    /// within.
+    QNetworkReply* fetch(const QString& address, qint64 most, QObject* context, std::function<void(Body body)> done);
     /// Asks the server again when it is next needed.
     void forget(const std::string& address);
 
@@ -87,8 +104,6 @@ signals:
     void loaded(const QString& address);
 
 private:
-    using Body = std::expected<QByteArray, QString>;
-
     struct Wish {
         ServiceSource source{};
         core::geometry::BoundingBox seen{};
@@ -121,8 +136,8 @@ private:
     /// null: it is being asked, or cannot be; see state().
     [[nodiscard]] Service& serviceOf(const ServiceSource& source);
     void ask(const QString& address, core::model::MapLayer::Source kind, QObject* context, Described done);
-    /// `done` is called later, never from within.
-    QNetworkReply* fetch(const QString& address, qint64 most, QObject* context, std::function<void(Body body)> done);
+    /// Of these kinds; the trouble is that of the first one.
+    void askAny(const QString& address, std::vector<core::model::MapLayer::Source> kinds, const QString& trouble, QObject* context, Described done);
     [[nodiscard]] Answer* answerTo(const Wish& wish);
     void start(const Wish& wish, bool forPrinting);
     void pieceCame(std::uint64_t number, std::size_t piece, Body body);

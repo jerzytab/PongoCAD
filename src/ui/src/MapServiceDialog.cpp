@@ -32,6 +32,7 @@ void addKnown(QComboBox& box) {
     const auto add = [&](const QString& name, const char* address) { box.addItem(name, QString::fromLatin1(address)); };
     add(tl("Geoportal: aerial photos of Poland"), "https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMTS/StandardResolution");
     add(tl("Geoportal: plots and buildings of Poland"), "https://integracja.gugik.gov.pl/cgi-bin/KrajowaIntegracjaEwidencjiGruntow");
+    add(tl("Geoportal: plots and buildings of Poland with data (WFS)"), "https://mapy.geoportal.gov.pl/wss/service/PZGiK/EGIB/WFS/UslugaZbiorcza");
     add(tl("Geoportal: base map of Poland"), "https://mapy.geoportal.gov.pl/wss/service/WMTS/guest/wmts/G2_MOBILE_500");
     add(QStringLiteral("OpenStreetMap"), "https://tile.openstreetmap.org/{z}/{x}/{y}.png");
 }
@@ -41,7 +42,7 @@ void addKnown(QComboBox& box) {
 MapServiceDialog::MapServiceDialog(QWidget* parent) : QDialog{parent} {
     setWindowTitle(tl("Add a Map from the Internet"));
     auto* layout = new QVBoxLayout{this};
-    auto* label = new QLabel{tl("Address of a WMS or WMTS service, or a map from the list:"), this};
+    auto* label = new QLabel{tl("Address of a WMS, WMTS or WFS service, or a map from the list:"), this};
     layout->addWidget(label);
     auto* row = new QHBoxLayout;
     address_ = new QComboBox{this};
@@ -87,6 +88,7 @@ MapServiceDialog::MapServiceDialog(QWidget* parent) : QDialog{parent} {
 
     auto* buttons = new QDialogButtonBox{QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this};
     ok_ = buttons->button(QDialogButtonBox::Ok);
+    buttons->button(QDialogButtonBox::Cancel)->setText(tl("Cancel"));
     layout->addWidget(buttons);
 
     connect(address_, &QComboBox::editTextChanged, this, &MapServiceDialog::updateButtons);
@@ -123,7 +125,7 @@ void MapServiceDialog::connectToService() {
     connected_ = QString::fromStdString(io::geo::bareAddress(typed.toStdString()));
     about_->setText(tl("Connecting to %1...").arg(MapServiceStore::serverOf(typed)));
     updateButtons();
-    MapServiceStore::instance().describe(connected_, this, [this, number = ++asked_](std::expected<MapServiceStore::ServicePtr, QString> service) {
+    MapServiceStore::instance().describe(typed, this, [this, number = ++asked_](std::expected<MapServiceStore::ServicePtr, QString> service) {
         if (number != asked_) {
             return;
         }

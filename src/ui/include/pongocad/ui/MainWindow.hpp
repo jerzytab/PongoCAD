@@ -38,6 +38,10 @@
 #include <unordered_map>
 #include <vector>
 
+namespace pongocad::io::geo {
+struct FeatureSet;
+}
+
 class QAbstractButton;
 class QAction;
 class QCloseEvent;
@@ -102,6 +106,8 @@ public:
 
     /// Opens a .pongo or .dxf drawing in a tab, or shows the tab where it is.
     bool openDrawingFile(const QString& path);
+    /// Plots found by their numbers: added to the drawing with their data, or only the place of them is shown.
+    void showPlots(io::geo::FeatureSet plots, bool draws);
     /// Adds the objects of a .pongo or .dxf file to the current space, where
     /// they are in the file, in the units of this drawing.
     bool importFile(const QString& path);
@@ -661,6 +667,7 @@ private:
     void toggleMap();
     void askForMaps();
     void askForMapService();
+    void askForPlot();
     /// Before the maps from the internet of a drawing from somebody else are shown.
     Q_INVOKABLE void askAboutServers();
     /// After printing: which maps are not there.
@@ -673,6 +680,8 @@ private:
     void identifyOnMap();
     void takeFromMap();
     void takeIntoDrawing(const std::vector<FoundFeature>& features);
+    /// Says so when the drawing is not in the model.
+    [[nodiscard]] bool isInModel();
     void takeFieldsOfMap();
     void askForMapExport();
     [[nodiscard]] std::vector<const core::model::Entity*> objectsForMap() const;

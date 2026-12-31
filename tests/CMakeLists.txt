@@ -177,6 +177,7 @@ if(TARGET PongoCAD::ui)
         ui/test_object_data_ui.cpp
         ui/test_map_ui.cpp
         ui/test_map_service_ui.cpp
+        ui/test_map_object_ui.cpp
         ui/test_sight_ui.cpp
         ui/test_command_names.cpp
         ui/test_filter_dialog.cpp

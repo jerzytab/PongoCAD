@@ -1,7 +1,7 @@
 #pragma once
 
-// Services that give pictures of maps over the internet (WMS, WMTS and plain tiles). Only what they say about themselves
-// and what to ask them for: nothing here connects to anything (ADR 0153).
+// Services that give maps over the internet (WMS, WMTS, plain tiles and WFS). Only what they say about themselves
+// and what to ask them for: nothing here connects to anything (ADR 0153, 0154).
 
 #include <pongocad/core/model/MapContents.hpp>
 #include <pongocad/core/geometry/BoundingBox.hpp>
@@ -61,7 +61,8 @@ struct ServiceLayer {
     bool opaque{false};
     std::string attribution{};
     std::optional<core::geometry::BoundingBox> degrees{}; ///< where it lies: longitude and latitude
-    std::vector<std::string> systems{};                   ///< of WMS
+    std::vector<std::string> systems{};                   ///< of WMS and WFS; that of the data is the first one of WFS
+    std::string ownSystem{};                              ///< the first one as WFS writes it
     std::vector<LayerTiles> tiles{};                      ///< of the others
     std::string address{};                                ///< of a tile, with names in braces; empty when it is asked for with parameters
 };
@@ -73,8 +74,10 @@ struct MapService {
     std::string title{};
     std::string terms{}; ///< fees and limits of use
     std::string version{};
-    std::string address{}; ///< of pictures
+    std::string address{}; ///< of pictures or objects
     int mostPixels{0};     ///< on a side; 0: it does not say
+    std::size_t mostObjects{0}; ///< in one answer; 0: it does not say
+    bool pages{false};          ///< objects can be asked for in parts
     std::vector<ServiceLayer> layers{};
     std::vector<TileSet> sets{};
 
@@ -89,7 +92,7 @@ struct MapService {
 /// Whether a system has the north first by its own definition.
 using HasNorthFirst = std::function<bool(const std::string& system)>;
 
-/// What a WMS or WMTS says about itself; which one it is, is found out. `asked`: the address it came from.
+/// What a WMS, WMTS or WFS says about itself; which one it is, is found out. `asked`: the address it came from.
 [[nodiscard]] std::expected<MapService, std::string> readMapService(std::string_view text, std::string_view asked, const HasNorthFirst& hasNorthFirst);
 /// The words of an answer that is a report of a trouble; empty when it is something else.
 [[nodiscard]] std::string troubleToldBy(std::string_view answer);
@@ -118,5 +121,13 @@ struct PicturePlan {
 /// `unitsPerPixel`: the wanted sharpness; the nearest one that needs at most `mostPixels` is taken.
 [[nodiscard]] PicturePlan planOfTiles(const MapService& service, const ServiceLayer& layer, std::string_view style, const LayerTiles& tiles,
                                       const core::geometry::BoundingBox& box, double unitsPerPixel, double mostPixels);
+
+/// Objects of a layer of WFS that reach into a box, which is in `system`: `count` of them after the first `skipped`.
+[[nodiscard]] std::string addressOfObjects(const MapService& service, const ServiceLayer& layer, const std::string& system, const HasNorthFirst& hasNorthFirst,
+                                           const core::geometry::BoundingBox& box, std::size_t skipped, std::size_t count);
+/// How many objects an answer of WFS has; nullopt when it is something else.
+[[nodiscard]] std::optional<std::size_t> objectsIn(std::string_view answer);
+/// Several answers as one, for readGml(). `system`: the one that was asked for, when they do not tell it.
+[[nodiscard]] std::string joinedAnswers(const std::vector<std::string_view>& answers, std::string_view system);
 
 } // namespace pongocad::io::geo

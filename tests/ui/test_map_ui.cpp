@@ -163,7 +163,7 @@ TEST_CASE("Nothing in the Map menu is greyed out", "[ui][map][menu]") {
         items += action->isSeparator() ? 0 : 1;
         CHECK((action->isSeparator() || action->isEnabled()));
     }
-    CHECK(items == 11);
+    CHECK(items == 12);
 }
 
 namespace {

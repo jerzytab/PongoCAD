@@ -109,6 +109,7 @@ private:
     void drawHatch(QPainter& painter, const core::geometry::Hatch& hatch, const QPen& pen) const;
     void drawMultilineFill(QPainter& painter, const core::model::Entity& entity, const core::model::Multiline& line) const;
     void drawFeatures(QPainter& painter, const io::geo::PlacedMap& map) const;
+    [[nodiscard]] std::shared_ptr<const io::geo::PlacedMap> objectsOf(const core::model::MapLayer& layer) const;
     void drawService(QPainter& painter, const core::model::MapLayer& layer) const;
     void drawPicture(QPainter& painter, const core::model::RasterImage& image) const;
     /// The name of the file, in place of a picture that is not there.

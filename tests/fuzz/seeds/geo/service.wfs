@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<wfs:WFS_Capabilities version="2.0.0" xmlns:wfs="http://www.opengis.net/wfs/2.0" xmlns:ows="http://www.opengis.net/ows/1.1" xmlns:xlink="http://www.w3.org/1999/xlink">
+  <ows:ServiceIdentification><ows:Title>EGiB</ows:Title><ows:Fees>Brak opłat</ows:Fees><ows:AccessConstraints/></ows:ServiceIdentification>
+  <ows:OperationsMetadata>
+    <ows:Operation name="GetCapabilities"><ows:DCP><ows:HTTP><ows:Get xlink:href="http://egib.example/other?"/></ows:HTTP></ows:DCP></ows:Operation>
+    <ows:Operation name="GetFeature"><ows:DCP><ows:HTTP><ows:Get xlink:href="http://egib.example/wfs?language=pol&amp;"/><ows:Post xlink:href="http://egib.example/post"/></ows:HTTP></ows:DCP></ows:Operation>
+    <ows:Constraint name="ImplementsResultPaging"><ows:NoValues/><ows:DefaultValue>TRUE</ows:DefaultValue></ows:Constraint>
+    <ows:Constraint name="CountDefault"><ows:NoValues/><ows:DefaultValue>1000</ows:DefaultValue></ows:Constraint>
+  </ows:OperationsMetadata>
+  <wfs:FeatureTypeList><wfs:FeatureType><wfs:Name>ms:dzialki</wfs:Name><wfs:Title>Działki</wfs:Title>
+    <wfs:DefaultCRS>urn:ogc:def:crs:EPSG::2180</wfs:DefaultCRS><wfs:OtherCRS>urn:ogc:def:crs:EPSG::2178</wfs:OtherCRS>
+    <ows:WGS84BoundingBox><ows:LowerCorner>14 49</ows:LowerCorner><ows:UpperCorner>24.5 55</ows:UpperCorner></ows:WGS84BoundingBox>
+  </wfs:FeatureType></wfs:FeatureTypeList>
+</wfs:WFS_Capabilities>

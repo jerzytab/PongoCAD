@@ -1,4 +1,5 @@
 #include <pongocad/ui/PlotDialog.hpp>
+#include <pongocad/ui/MapObjectStore.hpp>
 #include <pongocad/ui/MapServiceStore.hpp>
 #include <pongocad/ui/Theme.hpp>
 
@@ -81,6 +82,7 @@ PlotDialog::PlotDialog(
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     connect(target_, &QComboBox::currentIndexChanged, this, &PlotDialog::refresh);
     connect(&MapServiceStore::instance(), &MapServiceStore::loaded, this, &PlotDialog::refresh);
+    connect(&MapObjectStore::instance(), &MapObjectStore::loaded, this, &PlotDialog::refresh);
     column->addWidget(buttons);
     refresh();
 }

@@ -5,6 +5,7 @@
 
 #include <pongocad/ui/CadIcons.hpp>
 #include <pongocad/ui/CoordinateSystemDialog.hpp>
+#include <pongocad/ui/MapObjectStore.hpp>
 #include <pongocad/ui/MapServiceStore.hpp>
 
 #include <QAction>
@@ -81,6 +82,14 @@ QString stateOf(const MapServiceStore::State& state) {
     return tl("image");
 }
 
+/// The number of objects that are here now, with a plus when there are more.
+QString stateOf(const MapObjectStore::Reading& reading) {
+    if (!reading.map) {
+        return reading.isLoading ? tl("Loading...") : reading.trouble.isEmpty() ? QString{} : tl("cannot be read");
+    }
+    return programLocale().toString(static_cast<qulonglong>(reading.map->features().size())) + (reading.isPart ? QStringLiteral("+") : QString{});
+}
+
 QString detailsOf(const model::MapLayer& layer, const MapServiceStore::State& state) {
     QStringList out{QString::fromStdString(layer.file), tl("Layer of the service: %1").arg(QString::fromStdString(layer.table))};
     if (state.kind == MapServiceStore::State::Kind::NotAllowed) {
@@ -130,6 +139,7 @@ MapPanel::MapPanel(Actions actions, QWidget* parent) : QDockWidget{tl("Map"), pa
     });
     connect(&MapStore::instance(), &MapStore::loaded, this, &MapPanel::refresh);
     connect(&MapServiceStore::instance(), &MapServiceStore::loaded, this, &MapPanel::refresh);
+    connect(&MapObjectStore::instance(), &MapObjectStore::loaded, this, &MapPanel::refresh);
     updateActions();
 }
 
@@ -277,11 +287,14 @@ void MapPanel::refresh() {
         const auto reading = layer.visible && layer.isFile() ? MapStore::instance().map({*document_, layer}) : MapStore::Reading{};
         const auto service = layer.visible && !layer.isFile() ? MapServiceStore::instance().state({*document_, layer}) : MapServiceStore::State{};
         row->setText(0, QString::fromStdString(layer.name));
-        row->setIcon(0, layer.isFile() ? colorIcon(layer.color) : CadIcons::icon(CadIconId::MapService, 16));
+        const bool isService = service.kind == MapServiceStore::State::Kind::Ready && layer.hasObjects() && !layer.isFile() && layer.visible;
+        const auto objects = isService ? MapObjectStore::instance().last({*document_, layer}) : MapObjectStore::Reading{};
+        row->setIcon(0, layer.hasObjects() ? colorIcon(layer.color) : CadIcons::icon(CadIconId::MapService, 16));
         row->setCheckState(0, layer.visible ? Qt::Checked : Qt::Unchecked);
-        row->setText(1, !layer.visible ? tl("hidden") : layer.isFile() ? stateOf(reading) : stateOf(service));
+        row->setText(1, !layer.visible ? tl("hidden") : layer.isFile() ? stateOf(reading) : isService ? stateOf(objects) : stateOf(service));
         for (int column = 0; column < 2; ++column) {
-            row->setToolTip(column, layer.isFile() ? detailsOf(layer, reading) : detailsOf(layer, service));
+            const auto more = objects.isPart ? tl("There are too many objects in this place, so only some of them are shown.") : objects.trouble;
+            row->setToolTip(column, layer.isFile() ? detailsOf(layer, reading) : detailsOf(layer, service) + (more.isEmpty() ? QString{} : QLatin1Char{'\n'} + more));
         }
     }
     if (layers_->topLevelItemCount() > 0 && !chosen) {
@@ -306,9 +319,10 @@ void MapPanel::updateActions() {
     }
     const auto* layer = at ? &document_->mapContents().layers[*at] : nullptr;
     const bool isFile = layer == nullptr || layer->isFile();
-    fields_->setVisible(isFile);
-    color_->setVisible(isFile);
-    fade_->setVisible(!isFile);
+    const bool hasObjects = layer == nullptr || layer->hasObjects();
+    fields_->setVisible(hasObjects);
+    color_->setVisible(hasObjects);
+    fade_->setVisible(!hasObjects);
     const bool allowed = isFile || MapServiceStore::isAllowed(QString::fromStdString(layer->file));
     again_->setText(isFile ? tl("Read the File Again") : allowed ? tl("Download Again") : tl("Connect to %1").arg(MapServiceStore::serverOf(QString::fromStdString(layer->file))));
     up_->setEnabled(at && *at > 0);
@@ -400,6 +414,7 @@ void MapPanel::readAgain() {
     if (layer.isFile()) {
         MapStore::instance().forget(address);
     } else if (MapServiceStore::isAllowed(address)) {
+        MapObjectStore::instance().forget(layer.file);
         MapServiceStore::instance().forget(layer.file);
     } else {
         MapServiceStore::instance().allow(address); // the button says to which server

@@ -1,5 +1,6 @@
 #include <pongocad/io/geo/MapService.hpp>
 
+#include "Addresses.hpp"
 #include "FieldNames.hpp"
 #include "SystemNames.hpp"
 #include "Xml.hpp"
@@ -92,16 +93,6 @@ bool sameWord(std::string_view a, std::string_view b) noexcept {
     return isSameName(a, b);
 }
 
-/// Letters that would mean something else in an address.
-std::string encoded(std::string_view text) {
-    constexpr std::string_view kPlain{"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~:,"};
-    std::string out;
-    for (const char c : text) {
-        out += kPlain.contains(c) ? std::string{c} : std::format("%{:02X}", static_cast<unsigned char>(c));
-    }
-    return out;
-}
-
 /// The address without parameters for which `drops(name)`.
 template <typename Drops>
 std::string without(std::string_view address, Drops drops) {
@@ -129,7 +120,7 @@ std::string withParameters(std::string_view address, const Parameters& parameter
     char before = out.contains('?') ? '&' : '?';
     for (const auto& [name, value] : parameters) {
         out += std::exchange(before, '&');
-        out += std::format("{}={}", name, encoded(value));
+        out += std::format("{}={}", name, encodedInAddress(value));
     }
     return out;
 }
@@ -163,6 +154,8 @@ public:
             readWms(*root);
         } else if (root && root->name == "Capabilities") {
             readWmts(*root);
+        } else if (root && root->name == "WFS_Capabilities") {
+            readWfs(*root);
         } else {
             return std::unexpected{"There is no map service at this address."};
         }
@@ -274,6 +267,70 @@ private:
         each(contents, "Layer", [&](const XmlElement& layer) { addTiledLayer(layer); });
     }
 
+    void readWfs(const XmlElement& root) {
+        out_.source = Source::Wfs;
+        out_.version = std::string{attribute(root, "version")};
+        const auto about = child(root, "ServiceIdentification");
+        const auto old = child(root, "Service");
+        out_.title = text(child(about.name.empty() ? old : about, "Title"));
+        out_.terms = termsOf(about.name.empty() ? old : about);
+        const auto operations = child(root, "OperationsMetadata");
+        std::string address;
+        each(operations, "Operation", [&](const XmlElement& operation) {
+            if (attribute(operation, "name") == "GetFeature") {
+                address = link(at(operation, {"DCP", "HTTP", "Get"}));
+            }
+        });
+        if (operations.name.empty()) { // of version 1.0
+            each(at(root, {"Capability", "Request", "GetFeature"}), "DCPType", [&](const XmlElement& way) {
+                const auto one = xmlText(attribute(at(way, {"HTTP", "Get"}), "onlineResource"), letters_);
+                address = one.empty() ? address : one;
+            });
+        }
+        out_.address = reached(std::move(address), asked_);
+        const auto limit = [&](const XmlElement& one) {
+            const auto name = attribute(one, "name");
+            const auto value = text(child(one, "DefaultValue"));
+            if (name == "CountDefault" || name == "DefaultMaxFeatures") {
+                const auto told = value.empty() ? text(child(one, "Value")) : value;
+                out_.mostObjects = static_cast<std::size_t>(wholeIn(told));
+            } else if (name == "ImplementsResultPaging") {
+                out_.pages = sameWord(value, "true");
+            }
+        };
+        each(operations, "Constraint", limit);
+        each(operations, "Operation", [&](const XmlElement& operation) {
+            if (attribute(operation, "name") == "GetFeature") {
+                each(operation, "Constraint", limit);
+            }
+        });
+        each(child(root, "FeatureTypeList"), "FeatureType", [&](const XmlElement& type) { addObjects(type); });
+    }
+
+    void addObjects(const XmlElement& type) {
+        ServiceLayer layer{.name = text(child(type, "Name")), .title = text(child(type, "Title"))};
+        layer.title = layer.title.empty() ? layer.name : layer.title;
+        for (const char* const name : {"DefaultCRS", "DefaultSRS", "SRS", "OtherCRS", "OtherSRS"}) {
+            each(type, name, [&](const XmlElement& system) {
+                const auto written = text(system);
+                layer.ownSystem = layer.ownSystem.empty() ? written : layer.ownSystem;
+                addSystems(layer.systems, written);
+            });
+        }
+        const auto box = child(type, "WGS84BoundingBox");
+        const auto lower = numbersIn(child(box, "LowerCorner").inside);
+        const auto upper = numbersIn(child(box, "UpperCorner").inside);
+        if (lower.size() == 2 && upper.size() == 2) {
+            layer.degrees = boxOf(lower[0], lower[1], upper[0], upper[1]);
+        }
+        const auto old = child(type, "LatLongBoundingBox");
+        const auto side = [&](std::string_view name) { return numberIn(attribute(old, name)); };
+        layer.degrees = layer.degrees ? layer.degrees : boxOf(side("minx"), side("miny"), side("maxx"), side("maxy"));
+        if (!layer.name.empty() && !layer.systems.empty() && out_.layers.size() < kMostLayers) {
+            out_.layers.push_back(std::move(layer));
+        }
+    }
+
     std::string tileAddress(const XmlElement& operations) const {
         std::string out;
         each(operations, "Operation", [&](const XmlElement& operation) {
@@ -374,7 +431,7 @@ public:
                 return;
             }
             if (sameWord(std::string_view{address}.substr(open + 1, close - open - 1), name)) {
-                const auto written = encoded(value);
+                const auto written = encodedInAddress(value);
                 address.replace(open, close - open + 1, written);
                 open += written.empty() ? 0 : written.size() - 1;
             }
@@ -432,6 +489,15 @@ std::string styleOr(std::string_view style, const ServiceLayer& layer) {
 
 } // namespace
 
+std::string encodedInAddress(std::string_view text) {
+    constexpr std::string_view kPlain{"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~:,"};
+    std::string out;
+    for (const char c : text) {
+        out += kPlain.contains(c) ? std::string{c} : std::format("%{:02X}", static_cast<unsigned char>(c));
+    }
+    return out;
+}
+
 const ServiceLayer* MapService::find(std::string_view layer) const noexcept {
     const auto found = std::ranges::find(layers, layer, &ServiceLayer::name);
     return found != layers.end() ? &*found : nullptr;
@@ -439,7 +505,8 @@ const ServiceLayer* MapService::find(std::string_view layer) const noexcept {
 
 std::string bareAddress(std::string_view address) {
     constexpr auto kAsked = std::to_array<std::string_view>({"SERVICE", "REQUEST", "VERSION", "LAYERS", "LAYER", "STYLES", "STYLE", "CRS", "SRS", "BBOX", "WIDTH", "HEIGHT", "FORMAT",
-                                                             "TRANSPARENT", "EXCEPTIONS", "TILEMATRIXSET", "TILEMATRIX", "TILEROW", "TILECOL"});
+                                                             "TRANSPARENT", "EXCEPTIONS", "TILEMATRIXSET", "TILEMATRIX", "TILEROW", "TILECOL", "TYPENAME", "TYPENAMES", "SRSNAME", "COUNT", "MAXFEATURES", "STARTINDEX",
+                                                             "OUTPUTFORMAT", "RESULTTYPE", "ACCEPTVERSIONS"});
     const auto from = address.find_first_not_of(kSpaces);
     address = from == std::string_view::npos ? std::string_view{} : address.substr(from, address.find_last_not_of(kSpaces) - from + 1);
     return without(address, [&](std::string_view name) { return std::ranges::any_of(kAsked, [&](std::string_view one) { return sameWord(one, name); }); });
@@ -449,7 +516,7 @@ std::string capabilitiesAddress(std::string_view address, Source source) {
     if (address.substr(0, address.find('?')).ends_with(".xml")) { // the answer itself, kept as a file
         return std::string{address};
     }
-    return withParameters(address, {{"SERVICE", source == Source::Wmts ? "WMTS" : "WMS"}, {"REQUEST", "GetCapabilities"}});
+    return withParameters(address, {{"SERVICE", source == Source::Wmts ? "WMTS" : source == Source::Wfs ? "WFS" : "WMS"}, {"REQUEST", "GetCapabilities"}});
 }
 
 std::expected<MapService, std::string> readMapService(std::string_view text, std::string_view asked, const HasNorthFirst& hasNorthFirst) {
@@ -565,6 +632,67 @@ PicturePlan planOfTiles(const MapService& service, const ServiceLayer& layer, st
         }
         return out;
     }
+}
+
+std::string addressOfObjects(const MapService& service, const ServiceLayer& layer, const std::string& system, const HasNorthFirst& hasNorthFirst, const BoundingBox& box,
+                             std::size_t skipped, std::size_t count) {
+    const auto version = service.version.empty() ? std::string{"2.0.0"} : service.version;
+    const bool isFirst = version.starts_with("1.0");
+    const bool isNew = version.starts_with("2.");
+    const auto byStandard = [&] {
+        return system == "OGC:CRS84" ? std::string{"urn:ogc:def:crs:OGC:1.3:CRS84"} : "urn:ogc:def:crs:EPSG::" + system.substr(system.find(':') + 1);
+    };
+    const auto name = !layer.systems.empty() && layer.systems.front() == system ? layer.ownSystem : isFirst ? system : byStandard();
+    const bool northFirst = isByStandard(name) && hasNorthFirst(system);
+    const auto& [low, high] = std::pair{box.min, box.max};
+    auto written = northFirst ? std::format("{},{},{},{}", low.y, low.x, high.y, high.x) : std::format("{},{},{},{}", low.x, low.y, high.x, high.y);
+    Parameters all{{"SERVICE", "WFS"}, {"VERSION", version}, {"REQUEST", "GetFeature"}, {isNew ? "TYPENAMES" : "TYPENAME", layer.name}};
+    if (!isFirst) { // that one knows only the system of the data
+        written += "," + name;
+        all.emplace_back("SRSNAME", name);
+    }
+    all.emplace_back("BBOX", written);
+    all.emplace_back(isNew ? "COUNT" : "MAXFEATURES", std::to_string(count));
+    if (skipped > 0) {
+        all.emplace_back("STARTINDEX", std::to_string(skipped));
+    }
+    return withParameters(service.address, all);
+}
+
+std::optional<std::size_t> objectsIn(std::string_view answer) {
+    auto rest = answer;
+    const auto root = takeTag(rest);
+    if (!root || !root->name.ends_with("FeatureCollection")) {
+        return std::nullopt;
+    }
+    std::size_t count = 0;
+    while (const auto child = takeElement(rest)) { // not all servers count, and some count wrongly
+        if (child->name == "member" || child->name == "featureMember") {
+            ++count;
+        } else if (child->name == "featureMembers") {
+            eachChild(child->inside, [&](const XmlElement&) {
+                ++count;
+                return true;
+            });
+        }
+    }
+    return count;
+}
+
+std::string joinedAnswers(const std::vector<std::string_view>& answers, std::string_view system) {
+    std::string out;
+    for (const auto answer : answers) {
+        const auto declared = answer.find("?>");
+        const bool isDeclared = answer.substr(0, answer.find('<') + 5).ends_with("<?xml") && declared != std::string_view::npos;
+        if (out.empty()) { // the first one tells the alphabet of all
+            out = std::string{isDeclared ? answer.substr(0, declared + 2) : std::string_view{}};
+            out += std::format("<FeatureCollection><boundedBy><Envelope srsName=\"{}\"></Envelope></boundedBy>", system);
+        }
+        out += "<member>";
+        out += isDeclared ? answer.substr(declared + 2) : answer;
+        out += "</member>";
+    }
+    return out.empty() ? out : out + "</FeatureCollection>";
 }
 
 } // namespace pongocad::io::geo

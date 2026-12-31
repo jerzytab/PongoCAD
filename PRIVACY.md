@@ -57,9 +57,12 @@ deleting a file later does not remove it from the earlier commits. Git itself as
 see it.
 
 **Maps from the internet (from 0.2).** When you add a map service, or allow the one of a drawing you got, PongoCAD asks its server
-for pictures of the places you look at. The server sees your IP address, these places, and the name and version of the
+for pictures or objects of the places you look at. The server sees your IP address, these places, and the name and version of the
 program. Your drawing is not sent. The program asks before it connects to a server for the first time, and keeps the list of
 those you have allowed in its settings (`map/allowedServers`). The privacy policy of the service applies.
+
+**Finding a plot (from 0.2).** When you press Find in the window that finds plots by their numbers, what you typed goes to
+`uldk.gugik.gov.pl`, a server of the Polish Head Office of Geodesy and Cartography, which also sees your IP address.
 
 **Links.** A link in a drawing, in the chat or in the menus opens in your browser only after you click it.
 

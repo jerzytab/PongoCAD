@@ -5,6 +5,7 @@
 #include "MainWindowShared.hpp"
 #include "MapChoiceDialog.hpp"
 #include "MapServiceDialog.hpp"
+#include "PlotSearchDialog.hpp"
 #include "QgisProject.hpp"
 #include "Translated.hpp"
 
@@ -18,6 +19,7 @@
 #include <pongocad/ui/CommandLineDock.hpp>
 #include <pongocad/ui/CoordinateSystemDialog.hpp>
 #include <pongocad/ui/MapPanel.hpp>
+#include <pongocad/ui/MapObjectStore.hpp>
 #include <pongocad/ui/MapServiceStore.hpp>
 
 #include <QApplication>
@@ -241,6 +243,7 @@ void MainWindow::registerMapCommands() {
     commandHandlers_.insert_or_assign("MAP", [this] { toggleMap(); });
     commandHandlers_.insert_or_assign("MAPADD", [this] { askForMaps(); });
     commandHandlers_.insert_or_assign("MAPSERVICE", [this] { askForMapService(); });
+    commandHandlers_.insert_or_assign("MAPPLOT", [this] { askForPlot(); });
     commandHandlers_.insert_or_assign("MAPAREA", [this] { askForMapArea(); });
     commandHandlers_.insert_or_assign("MAPZOOM", [this] { zoomToMap(); });
     commandHandlers_.insert_or_assign("MAPIDENTIFY", [this] { identifyOnMap(); });
@@ -254,6 +257,7 @@ void MainWindow::addMapMenu(QMenuBar* bar) {
     addMenuItem(menu, tl("Map &Panel"), QStringLiteral("MAP"), CadIconId::MapLayers);
     addMenuItem(menu, tl("&Add Map Files..."), QStringLiteral("MAPADD"), CadIconId::MapAdd);
     addMenuItem(menu, tl("Add a Map from the I&nternet..."), QStringLiteral("MAPSERVICE"), CadIconId::MapService);
+    addMenuItem(menu, tl("&Find a Plot..."), QStringLiteral("MAPPLOT"), CadIconId::MapPlot);
     addMenuItem(menu, tl("Project A&rea"), QStringLiteral("MAPAREA"), CadIconId::MapArea);
     addMenuItem(menu, tl("&Zoom to Layer"), QStringLiteral("MAPZOOM"), CadIconId::ZoomExtents);
     menu->addSeparator();
@@ -423,12 +427,54 @@ void MainWindow::askForMapService() {
     for (auto& [layer, opaque] : dialog.chosen()) {
         layer.name = freeName(QString::fromStdString(layer.name), contents.layers);
         MapServiceStore::instance().allow(QString::fromStdString(layer.file));
-        // Photos go to the bottom, and lines between them and the files.
-        const auto place = opaque ? contents.layers.end() : std::ranges::find(contents.layers, false, &model::MapLayer::isFile);
+        if (layer.hasObjects()) {
+            layer.color = kLayerColors[contents.layers.size() % kLayerColors.size()];
+        }
+        // Photos go to the bottom, and other pictures between them and the objects.
+        const auto place = opaque ? contents.layers.end() : layer.hasObjects() ? contents.layers.begin() : std::ranges::find(contents.layers, false, &model::MapLayer::hasObjects);
         contents.layers.insert(place, layer);
         added.push_back(std::move(layer));
     }
     putMaps(std::move(contents), added, dialog.proposedSystem());
+}
+
+void MainWindow::askForPlot() {
+    if (!isInModel()) {
+        return;
+    }
+    canvasWidget_->cancelActiveTool();
+    PlotSearchDialog dialog{this};
+    if (dialog.exec() == QDialog::Accepted) {
+        showPlots(dialog.chosen(), dialog.isToBeDrawn());
+    }
+}
+
+void MainWindow::showPlots(io::geo::FeatureSet plots, bool draws) {
+    const auto from = plots.system;
+    if (!document_.coordinateSystem().isSet()) {
+        auto system = systemForMaps(from);
+        if (!system) {
+            appendHistory(tl("MAPPLOT Nothing was done: the drawing has to have a coordinate system."));
+            return;
+        }
+        undoStack_.executeAndPush(std::move(system), document_);
+    }
+    const auto way = geodesy::Conversion::fromFile(from, document_.coordinateSystem().code, MapSource{document_, {}}.metresPerUnit);
+    const auto map = way ? std::make_shared<const io::geo::PlacedMap>(std::move(plots), [&](const core::geometry::Vec2& p) { return (*way)(p); }) : MapPtr{};
+    if (!map || map->features().empty()) {
+        appendHistory(tl("MAPPLOT The plot lies too far from the area of the coordinate system of the drawing."));
+        return;
+    }
+    if (draws) {
+        std::vector<FoundFeature> found;
+        for (std::size_t i = 0; i < map->features().size(); ++i) {
+            found.push_back({tl("Plots").toStdString(), map, i});
+        }
+        undoStack_.executeAndPush(std::make_unique<commands::PasteCommand>(drawnFrom(found, {}), core::geometry::Vec2{}, "MAPPLOT"), document_);
+        appendHistory(tl("MAPPLOT Plots added to the drawing: %1").arg(found.size()));
+    }
+    canvasWidget_->rememberView();
+    canvasWidget_->zoomTo(map->boundingBox());
 }
 
 void MainWindow::askAboutServers() {
@@ -475,6 +521,7 @@ void MainWindow::addMaps(const QStringList& files) {
             if (one.source != model::MapLayer::Source::File) {
                 model::MapLayer layer{.name = freeName(one.name, contents.layers), .file = one.file.toStdString(), .table = one.table, .visible = one.visible, .source = one.source};
                 layer.style = one.style;
+                layer.color = one.color.value_or(kLayerColors[contents.layers.size() % kLayerColors.size()]);
                 added.push_back(layer);
                 place = contents.layers.insert(place, std::move(layer)) + 1;
                 continue;
@@ -536,12 +583,19 @@ void MainWindow::putMaps(model::MapContents contents, const std::vector<model::M
     }
 }
 
-bool MainWindow::isModelWithMaps() {
+bool MainWindow::isInModel() {
     if (!isWholeDrawingShown()) {
         return false;
     }
     if (!document_.currentSpace().isModel()) {
         appendHistory(tl("Go to the model first."));
+        return false;
+    }
+    return true;
+}
+
+bool MainWindow::isModelWithMaps() {
+    if (!isInModel()) {
         return false;
     }
     if (document_.mapContents().layers.empty()) {
@@ -597,11 +651,7 @@ void MainWindow::showMapToZoom() {
 }
 
 void MainWindow::askForMapArea() {
-    if (!isWholeDrawingShown()) {
-        return;
-    }
-    if (!document_.currentSpace().isModel()) {
-        appendHistory(tl("Go to the model first."));
+    if (!isInModel()) {
         return;
     }
     const auto first = tools::msg("MAPAREA Specify the first corner of the project area or [Whole maps (W)] <Whole maps>:");
@@ -648,9 +698,9 @@ void MainWindow::identifyOnMap() {
         const double reach = canvasWidget_->viewport().pixelsToWorld(kReachPixels);
         std::vector<FoundFeature> found;
         for (const auto& layer : document_.mapContents().layers) {
-            const auto reading = layer.visible && layer.isFile() ? MapStore::instance().map({document_, layer}) : MapStore::Reading{};
-            for (const auto index : reading.map ? reading.map->at(*at, reach) : std::vector<std::size_t>{}) {
-                found.push_back({layer.name, reading.map, index});
+            const auto map = objectsAt(document_, layer, core::geometry::BoundingBox{*at, *at}.inflated(reach));
+            for (const auto index : map ? map->at(*at, reach) : std::vector<std::size_t>{}) {
+                found.push_back({layer.name, map, index});
             }
         }
         constexpr std::size_t kMost = 100;
@@ -673,9 +723,12 @@ void MainWindow::takeFromMap() {
             const auto box = boxOf(*area);
             std::vector<FoundFeature> found;
             for (const auto& layer : document_.mapContents().layers) {
-                const auto reading = layer.visible && layer.isFile() ? MapStore::instance().map({document_, layer}) : MapStore::Reading{};
-                for (const auto index : reading.map ? reading.map->touching(box) : std::vector<std::size_t>{}) {
-                    found.push_back({layer.name, reading.map, index});
+                const auto map = objectsAt(document_, layer, box);
+                for (const auto index : map ? map->touching(box) : std::vector<std::size_t>{}) {
+                    found.push_back({layer.name, map, index});
+                }
+                if (layer.visible && layer.hasObjects() && !layer.isFile() && MapObjectStore::instance().at({document_, layer}, box).isPart) {
+                    appendHistory(tl("MAPTAKE Not all objects of the layer %1 have been downloaded here. Zoom in and take them again.").arg(QString::fromStdString(layer.name)));
                 }
             }
             takeIntoDrawing(found);
@@ -831,13 +884,17 @@ void MainWindow::takeFieldsOfMap() {
         return;
     }
     const auto layer = document_.mapContents().layers[mapPanel_->chosenLayer().value_or(0)];
-    if (!layer.isFile()) {
+    if (!layer.hasObjects()) {
         appendHistory(tl("MAPFIELDS This map has no fields."));
         return;
     }
     QGuiApplication::setOverrideCursor(Qt::WaitCursor);
-    const auto reading = MapStore::instance().mapNow({document_, layer});
+    const auto reading = layer.isFile() ? MapStore::instance().mapNow({document_, layer}) : MapStore::Reading{.map = MapObjectStore::instance().last({document_, layer}).map};
     QGuiApplication::restoreOverrideCursor();
+    if (!layer.isFile() && (!reading.map || reading.map->features().empty())) {
+        appendHistory(tl("MAPFIELDS Nothing of this map has been downloaded yet. Zoom to a place where it has objects."));
+        return;
+    }
     if (!reading.map || reading.map->fields().empty()) {
         appendHistory(reading.map ? tl("MAPFIELDS This map has no fields.") : tl("MAPFIELDS The map cannot be read: %1").arg(reading.trouble));
         return;

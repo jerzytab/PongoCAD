@@ -10,11 +10,13 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QRegularExpression>
 #include <QUrlQuery>
 #include <QXmlStreamReader>
 
 #include <algorithm>
 #include <iterator>
+#include <optional>
 #include <utility>
 
 namespace pongocad::ui {
@@ -74,6 +76,20 @@ std::vector<QgisLayer> servicesIn(const QString& source, const QgisLayer& like) 
         out.push_back(one);
     }
     return out;
+}
+
+/// "pagingEnabled='true' srsname='EPSG:2180' typename='ms:dzialki' url='https://…'"; nullopt when it cannot be used.
+std::optional<QgisLayer> objectServiceIn(const QString& source, const QgisLayer& like) {
+    const auto value = [&](const QString& name) {
+        const QRegularExpression pair{QStringLiteral("(?:^|\\s)%1='([^']*)'").arg(name), QRegularExpression::CaseInsensitiveOption};
+        return pair.match(source).captured(1);
+    };
+    auto out = like;
+    out.system.clear();
+    out.source = core::model::MapLayer::Source::Wfs;
+    out.file = QString::fromStdString(io::geo::bareAddress(value(QStringLiteral("url")).toStdString()));
+    out.table = value(QStringLiteral("typename")).toStdString();
+    return MapServiceStore::troubleOf(out.file).isEmpty() && !out.table.empty() ? std::optional{std::move(out)} : std::nullopt;
 }
 
 class Reader {
@@ -178,6 +194,8 @@ private:
             found_.push_back({id, {std::move(out)}});
         } else if (auto services = provider == QLatin1String{"wms"} ? servicesIn(source, out) : std::vector<QgisLayer>{}; !services.empty()) {
             found_.push_back({id, std::move(services)});
+        } else if (auto objects = provider == QLatin1String{"WFS"} ? objectServiceIn(source, out) : std::nullopt) {
+            found_.push_back({id, {std::move(*objects)}});
         } else if (!out.name.isEmpty()) {
             out_.leftOut << out.name;
         }

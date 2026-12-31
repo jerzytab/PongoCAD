@@ -13,8 +13,8 @@ namespace pongocad::core::model {
 
 /// A map under the model: seen, snapped to and asked for data, but no object of the drawing.
 struct MapLayer {
-    /// A file, or a service that gives pictures over the internet: one that answers questions, or two kinds with tiles.
-    enum class Source : std::uint8_t { File, Wms, Wmts, Tiles };
+    /// A file, or a service in the internet: one that draws what is asked for, two kinds with tiles, and one that gives objects.
+    enum class Source : std::uint8_t { File, Wms, Wmts, Tiles, Wfs };
 
     std::string name{};
     std::string file{};   ///< with forward slashes; absolute, as those of pictures. Of a service its address
@@ -28,6 +28,8 @@ struct MapLayer {
 
     static constexpr int kMostFade = 90;
     [[nodiscard]] bool isFile() const noexcept { return source == Source::File; }
+    /// Not only a picture of them.
+    [[nodiscard]] bool hasObjects() const noexcept { return isFile() || source == Source::Wfs; }
 
     [[nodiscard]] bool operator==(const MapLayer&) const noexcept = default;
 };

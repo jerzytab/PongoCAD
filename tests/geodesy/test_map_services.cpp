@@ -1,13 +1,16 @@
 // What services of maps say about themselves, and what they are asked for.
 
 #include <pongocad/geodesy/CoordinateSystems.hpp>
+#include <pongocad/io/geo/Gml.hpp>
 #include <pongocad/io/geo/MapService.hpp>
+#include <pongocad/io/geo/PlotSearch.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <set>
+#include <format>
 #include <string>
 
 using namespace pongocad;
@@ -160,4 +163,107 @@ TEST_CASE("Troubles are told in the words of the server", "[geo][service]") {
     CHECK(troubleToldBy("\x89PNG\r\n").empty());
     CHECK_FALSE(readMapService("<html><body>404</body></html>", "https://a.pl", geodesy::hasNorthFirst));
     CHECK_FALSE(readMapService("", "https://a.pl", geodesy::hasNorthFirst));
+}
+
+namespace {
+
+const char* const kWfs = R"(<?xml version="1.0" encoding="UTF-8"?>
+<wfs:WFS_Capabilities version="2.0.0" xmlns:wfs="http://www.opengis.net/wfs/2.0" xmlns:ows="http://www.opengis.net/ows/1.1" xmlns:xlink="http://www.w3.org/1999/xlink">
+  <ows:ServiceIdentification><ows:Title>EGiB</ows:Title><ows:Fees>Brak opłat</ows:Fees><ows:AccessConstraints/></ows:ServiceIdentification>
+  <ows:OperationsMetadata>
+    <ows:Operation name="GetCapabilities"><ows:DCP><ows:HTTP><ows:Get xlink:href="http://egib.example/other?"/></ows:HTTP></ows:DCP></ows:Operation>
+    <ows:Operation name="GetFeature"><ows:DCP><ows:HTTP><ows:Get xlink:href="http://egib.example/wfs?language=pol&amp;"/><ows:Post xlink:href="http://egib.example/post"/></ows:HTTP></ows:DCP></ows:Operation>
+    <ows:Constraint name="ImplementsResultPaging"><ows:NoValues/><ows:DefaultValue>TRUE</ows:DefaultValue></ows:Constraint>
+    <ows:Constraint name="CountDefault"><ows:NoValues/><ows:DefaultValue>1000</ows:DefaultValue></ows:Constraint>
+  </ows:OperationsMetadata>
+  <wfs:FeatureTypeList><wfs:FeatureType><wfs:Name>ms:dzialki</wfs:Name><wfs:Title>Działki</wfs:Title>
+    <wfs:DefaultCRS>urn:ogc:def:crs:EPSG::2180</wfs:DefaultCRS><wfs:OtherCRS>urn:ogc:def:crs:EPSG::2178</wfs:OtherCRS>
+    <ows:WGS84BoundingBox><ows:LowerCorner>14 49</ows:LowerCorner><ows:UpperCorner>24.5 55</ows:UpperCorner></ows:WGS84BoundingBox>
+  </wfs:FeatureType></wfs:FeatureTypeList>
+</wfs:WFS_Capabilities>)";
+
+std::string plotAnswer(const char* id, double north) {
+    return std::format(R"(<?xml version='1.0' encoding="UTF-8" ?><wfs:FeatureCollection xmlns:ms="m" xmlns:gml="g" xmlns:wfs="w" numberReturned="1"><wfs:member><ms:dzialki gml:id="{0}"><ms:geom>
+        <gml:Polygon srsName="urn:ogc:def:crs:EPSG::2180"><gml:exterior><gml:LinearRing><gml:posList>{1} 637000 {2} 637000 {2} 637010 {1} 637000</gml:posList></gml:LinearRing></gml:exterior></gml:Polygon>
+        </ms:geom><ms:ID>{0}</ms:ID></ms:dzialki></wfs:member></wfs:FeatureCollection>)", id, north, north + 10.0);
+}
+
+} // namespace
+
+TEST_CASE("A WFS tells its layers and is asked for objects in a box", "[geo][service][wfs]") {
+    const auto service = read(kWfs, "https://egib.example/wfs?SERVICE=WFS");
+    CHECK(service.source == Source::Wfs);
+    CHECK(service.title == "EGiB");
+    CHECK(service.terms == "Brak opłat");
+    CHECK(service.pages);
+    CHECK(service.mostObjects == 1000);
+    const auto* plots = service.find("ms:dzialki");
+    REQUIRE(plots != nullptr);
+    CHECK(plots->title == "Działki");
+    CHECK(plots->systems == std::vector<std::string>{"EPSG:2180", "EPSG:2178"});
+    REQUIRE(plots->degrees);
+
+    const BoundingBox box{{637000, 486000}, {637500, 486400}};
+    CHECK(addressOfObjects(service, *plots, "EPSG:2180", geodesy::hasNorthFirst, box, 1000, 500)
+          == "https://egib.example/wfs?language=pol&SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=ms:dzialki&SRSNAME=urn:ogc:def:crs:EPSG::2180"
+             "&BBOX=486000,637000,486400,637500,urn:ogc:def:crs:EPSG::2180&COUNT=500&STARTINDEX=1000");
+
+    auto old = service;
+    old.version = "1.0.0";
+    old.layers.front().ownSystem = "EPSG:2180";
+    CHECK(addressOfObjects(old, old.layers.front(), "EPSG:2180", geodesy::hasNorthFirst, box, 0, 500)
+          == "https://egib.example/wfs?language=pol&SERVICE=WFS&VERSION=1.0.0&REQUEST=GetFeature&TYPENAME=ms:dzialki&BBOX=637000,486000,637500,486400&MAXFEATURES=500");
+    CHECK(capabilitiesAddress("https://a.pl/ows", Source::Wfs) == "https://a.pl/ows?SERVICE=WFS&REQUEST=GetCapabilities");
+    CHECK(bareAddress("https://a.pl/ows?map=x&service=WFS&TYPENAMES=a&COUNT=5") == "https://a.pl/ows?map=x");
+}
+
+TEST_CASE("An old WFS tells the same in its own way", "[geo][service][wfs]") {
+    const auto service = read(R"(<WFS_Capabilities version="1.0.0"><Service><Name>WFS</Name><Title>Powiat</Title></Service>
+        <Capability><Request><GetFeature><DCPType><HTTP><Get onlineResource="https://powiat.example/ows?"/></HTTP></DCPType><DCPType><HTTP><Post onlineResource="https://powiat.example/post"/></HTTP></DCPType></GetFeature></Request></Capability>
+        <FeatureTypeList><FeatureType><Name>budynki</Name><SRS>EPSG:2178</SRS><LatLongBoundingBox minx="20" miny="52" maxx="21" maxy="53"/></FeatureType></FeatureTypeList></WFS_Capabilities>)",
+                              "https://powiat.example/ows");
+    CHECK(service.title == "Powiat");
+    CHECK(service.address == "https://powiat.example/ows?");
+    CHECK_FALSE(service.pages);
+    REQUIRE(service.layers.size() == 1);
+    CHECK(service.layers[0].ownSystem == "EPSG:2178");
+    CHECK(service.layers[0].degrees);
+}
+
+TEST_CASE("Answers in parts are read as one", "[geo][service][wfs]") {
+    const auto one = plotAnswer("a", 486000.0);
+    const auto two = plotAnswer("b", 486100.0);
+    CHECK(objectsIn(one) == 1);
+    CHECK(objectsIn("<wfs:FeatureCollection numberReturned=\"0\"></wfs:FeatureCollection>") == 0);
+    CHECK_FALSE(objectsIn("<ows:ExceptionReport/>"));
+    CHECK_FALSE(objectsIn("nic"));
+    const auto northFirst = [](const std::string& system, bool byStandard, const core::geometry::Vec2& first) { return geodesy::isNorthFirst(system, byStandard, first); };
+    const auto all = readGml(joinedAnswers({one, two}, "EPSG:2180"), {}, northFirst);
+    REQUIRE(all);
+    CHECK(all->system == "EPSG:2180");
+    REQUIRE(all->features.size() == 2);
+    CHECK(all->features[1].parts.front().front().distanceTo({637000, 486100}) < 1e-6);
+    const auto none = readGml(joinedAnswers({"<wfs:FeatureCollection/>"}, "EPSG:2180"), {}, northFirst);
+    REQUIRE(none);
+    CHECK(none->features.empty());
+}
+
+TEST_CASE("Plots found by their numbers are read with their outlines", "[geo][service][plots]") {
+    CHECK(addressOfPlots("https://uldk.example/", " Krzewina 134/2 ").contains("?request=GetParcelByIdOrNr&id=Krzewina%20134%2F2&"));
+    const PlotNames names{"Id", "Number", "District", "Commune", "County", "Voivodeship"};
+    const auto found = readPlots("2\nSRID=2180;POLYGON((0 0,10 0,10 10,0 10,0 0),(2 2,4 2,4 4,2 2))|0225.134|134|Krzewina|Bogatynia|powiat|dolnośląskie\n"
+                                 "SRID=2180;MULTIPOLYGON(((20 0,30 0,30 10,20 0)),((40 0,50 0,50 10,40 0)))|0226.134|134|Krzewina|Inna|powiat|dolnośląskie\nzly|1|2\n\n", names);
+    REQUIRE(found);
+    REQUIRE(found->features.size() == 2);
+    CHECK(found->leftOut == 1);
+    CHECK(found->features[0].parts.size() == 2);
+    CHECK(found->features[0].parts[0].size() == 4);
+    CHECK(found->features[1].parts.size() == 2);
+    CHECK(found->features[0].values == std::vector<std::string>{"0225.134", "134", "Krzewina", "Bogatynia", "powiat", "dolnośląskie"});
+    const auto none = readPlots("-1 brak wyników\n", names);
+    REQUIRE(none);
+    CHECK(none->features.empty());
+    CHECK(readPlots("-1 błędny format", names).error() == "błędny format");
+    CHECK_FALSE(readPlots("<html>", names));
+    CHECK_FALSE(readPlots("", names));
 }

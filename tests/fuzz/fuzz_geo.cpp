@@ -3,6 +3,7 @@
 
 #include <pongocad/io/geo/Gml.hpp>
 #include <pongocad/io/geo/MapService.hpp>
+#include <pongocad/io/geo/PlotSearch.hpp>
 #include <pongocad/io/geo/PlacedMap.hpp>
 
 #include <cstddef>
@@ -15,6 +16,7 @@ namespace {
 void useService(std::string_view text) {
     using namespace pongocad::io::geo;
     static_cast<void>(troubleToldBy(text));
+    static_cast<void>(objectsIn(text));
     const auto service = readMapService(text, "https://a.example/b?c=d", [](const std::string& system) { return system.ends_with('0'); });
     if (!service) {
         return;
@@ -26,6 +28,10 @@ void useService(std::string_view text) {
             return;
         }
         static_cast<void>(planOfPicture(*service, layer, {}, "EPSG:2180", true, box, 1000, 500));
+        for (const auto& system : layer.systems) {
+            static_cast<void>(addressOfObjects(*service, layer, system, [](const std::string& one) { return one.ends_with('0'); }, box, 0, 1000));
+            break;
+        }
         for (const auto& tiles : layer.tiles) {
             static_cast<void>(planOfTiles(*service, layer, {}, tiles, box, 1.0, 16e6));
         }
@@ -56,7 +62,9 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         useService(all);
         const auto kinds = tablesOfGml(all);
         static_cast<void>(systemOfGml(all, {}));
-        read = readGml(all, {}, [](const std::string&, bool byStandard, const auto&) { return byStandard; });
+        read = readGml(objectsIn(all) ? joinedAnswers({all, all}, "EPSG:2180") : std::string{all}, {}, [](const std::string&, bool byStandard, const auto&) { return byStandard; });
+    } else if (all.front() == '-' || (all.front() >= '0' && all.front() <= '9')) {
+        read = readPlots(all, {"a", "b", "c", "d", "e", "f"});
     } else {
         read = readGeoJson(all);
     }

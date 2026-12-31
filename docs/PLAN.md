@@ -86,7 +86,7 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - GML, Polish data of plots and buildings first. Done.
   - Maps from the internet: WMS, WMTS and tiles as of OpenStreetMap. Nothing is connected before the user allows a server, and nothing
     is downloaded in advance. Done.
-  - Objects from the internet: WFS, and finding a plot by its number (ULDK). The same applies to them.
+  - Objects from the internet: WFS, and finding a plot by its number (ULDK). The same applies to them. Done.
   - Left out: GDAL, which reads nearly everything but is large; editing data on a server; services of ArcGIS.
 
 **0.3 Lingua**
@@ -258,3 +258,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - exchange of maps with QGIS ([ADR 0151](adr/0151-exchange-of-maps-with-qgis.md))
   - maps in GML ([ADR 0152](adr/0152-maps-in-gml.md))
   - maps from the internet ([ADR 0153](adr/0153-maps-from-the-internet.md))
+  - objects of maps from the internet ([ADR 0154](adr/0154-objects-of-maps-from-the-internet.md))

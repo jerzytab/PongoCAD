@@ -2,6 +2,7 @@
 
 #include <pongocad/ui/CanvasColors.hpp>
 #include <pongocad/ui/ImageStore.hpp>
+#include <pongocad/ui/MapObjectStore.hpp>
 #include <pongocad/ui/MapServiceStore.hpp>
 #include <pongocad/ui/MapStore.hpp>
 
@@ -922,15 +923,13 @@ void EntityPainter::drawMaps(QPainter& painter) const {
         if (!layer.visible) {
             continue;
         }
-        if (!layer.isFile()) {
+        if (!layer.hasObjects()) {
             drawService(painter, layer);
             continue;
         }
-        const MapSource source{document_, layer};
-        auto& store = MapStore::instance();
-        if (const auto reading = style_.printing ? store.mapNow(source) : store.map(source); reading.map) {
+        if (const auto objects = objectsOf(layer)) {
             painter.setPen(QPen{shownColor(layer.color, false), width, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin});
-            drawFeatures(painter, *reading.map);
+            drawFeatures(painter, *objects);
         }
     }
     if (map.area && !style_.printing) {
@@ -939,6 +938,17 @@ void EntityPainter::drawMaps(QPainter& painter) const {
         painter.drawPath(pathOf(corners));
     }
     painter.restore();
+}
+
+MapPtr EntityPainter::objectsOf(const core::model::MapLayer& layer) const {
+    if (layer.isFile()) {
+        const MapSource source{document_, layer};
+        auto& store = MapStore::instance();
+        return (style_.printing ? store.mapNow(source) : store.map(source)).map;
+    }
+    const ObjectSource source{document_, layer};
+    auto& store = MapObjectStore::instance();
+    return style_.waiting ? store.showNow(source, whole_) : store.show(source, whole_).map;
 }
 
 void EntityPainter::drawService(QPainter& painter, const core::model::MapLayer& layer) const {

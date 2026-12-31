@@ -221,6 +221,7 @@ constexpr auto kMessages = std::to_array<Translation>({
     {"There is no known way from the coordinate system of the file to that of the drawing.", "Nie wiadomo, jak przeliczyć układ pliku na układ rysunku."},
     {"This is not a shapefile.", "To nie jest plik SHP."},
     {"This is not a GeoJSON file.", "To nie jest plik GeoJSON."},
+    {"The answer of the server cannot be read.", "Nie można odczytać odpowiedzi serwera."},
     {"There is no map service at this address.", "Pod tym adresem nie ma usługi map."},
     {"This service has no maps that can be shown.", "Ta usługa nie ma map, które można pokazać."},
     {"This is not a GML file.", "To nie jest plik GML."},

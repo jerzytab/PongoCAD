@@ -2978,8 +2978,8 @@ void readDataSets(const QJsonObject& root, model::Document& document) {
     model::completeDataSets(document);
 }
 
-constexpr std::array<std::pair<std::string_view, model::MapLayer::Source>, 3> kMapSources{{
-    {"wms", model::MapLayer::Source::Wms}, {"wmts", model::MapLayer::Source::Wmts}, {"tiles", model::MapLayer::Source::Tiles}
+constexpr std::array<std::pair<std::string_view, model::MapLayer::Source>, 4> kMapSources{{
+    {"wms", model::MapLayer::Source::Wms}, {"wmts", model::MapLayer::Source::Wmts}, {"tiles", model::MapLayer::Source::Tiles}, {"wfs", model::MapLayer::Source::Wfs}
 }};
 
 /// Since schema 67.
