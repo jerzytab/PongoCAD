@@ -4,6 +4,7 @@
 
 #include <pongocad/core/model/Units.hpp>
 #include <pongocad/geodesy/CoordinateSystems.hpp>
+#include <pongocad/io/geo/Gml.hpp>
 #include <pongocad/ui/DocumentFile.hpp>
 
 #include <QCoreApplication>
@@ -29,6 +30,45 @@ const QString kShape = QStringLiteral("shp");
 
 bool isGeoPackage(const QString& file) {
     return QFileInfo{file}.suffix().compare(QLatin1String{"gpkg"}, Qt::CaseInsensitive) == 0;
+}
+
+bool isGml(const QString& file) {
+    const auto suffix = QFileInfo{file}.suffix().toLower();
+    return suffix == QLatin1String{"gml"} || suffix == QLatin1String{"xml"};
+}
+
+/// Kinds of objects in the Polish land register, whose names are those of its database; empty for others.
+QString titleOfKind(std::string_view kind) {
+    constexpr std::string_view kRegister{"EGB_"};
+    if (!kind.starts_with(kRegister)) {
+        return {};
+    }
+    kind.remove_prefix(kRegister.size());
+    if (kind == "DzialkaEwidencyjna") {
+        return tl("Plots");
+    }
+    if (kind == "Budynek") {
+        return tl("Buildings");
+    }
+    if (kind == "BlokBudynku") {
+        return tl("Parts of buildings");
+    }
+    if (kind == "ObiektTrwaleZwiazanyZBudynkiem") {
+        return tl("Stairs, ramps and the like");
+    }
+    if (kind == "ObrebEwidencyjny") {
+        return tl("Cadastral districts");
+    }
+    if (kind == "JednostkaEwidencyjna") {
+        return tl("Cadastral units");
+    }
+    if (kind == "KonturUzytkuGruntowego") {
+        return tl("Land uses");
+    }
+    if (kind == "KonturKlasyfikacyjny") {
+        return tl("Soil classes");
+    }
+    return kind == "PunktGraniczny" ? tl("Boundary points") : QString{};
 }
 
 /// What GeoPackage has beside it while another program writes to it.
@@ -80,7 +120,8 @@ std::string_view viewOf(const QByteArray& bytes) {
     return {bytes.constData(), static_cast<std::size_t>(bytes.size())};
 }
 
-std::expected<io::geo::FeatureSet, QString> readFeatures(const QString& file, const std::string& table, const io::geo::Area& area) {
+/// `told`: the system, when the user knows it better than the file.
+std::expected<io::geo::FeatureSet, QString> readFeatures(const QString& file, const std::string& table, const std::string& told, const io::geo::Area& area) {
     if (isGeoPackage(file)) {
         auto read = io::geo::readGeoPackage(toPath(file), table, area);
         return read ? std::expected<io::geo::FeatureSet, QString>{std::move(*read)} : std::unexpected{tl(read.error().c_str())};
@@ -95,6 +136,11 @@ std::expected<io::geo::FeatureSet, QString> readFeatures(const QString& file, co
         const auto system = besideContents(file, "prj");
         const auto letters = besideContents(file, "cpg");
         read = io::geo::readShapeFile({viewOf(*main), viewOf(table), viewOf(system), viewOf(letters)}, area);
+    } else if (isGml(file)) {
+        const auto northFirst = [&](const std::string& system, bool byStandard, const geo::Vec2& first) {
+            return geodesy::isNorthFirst(told.empty() ? system : told, byStandard, first);
+        };
+        read = io::geo::readGml(viewOf(*main), table, northFirst, area);
     } else {
         read = io::geo::readGeoJson(viewOf(*main), area);
     }
@@ -161,11 +207,11 @@ bool MapSource::operator==(const MapSource& other) const noexcept {
 
 bool isMapFile(const QString& file) {
     const auto suffix = QFileInfo{file}.suffix().toLower();
-    return suffix == kShape || suffix == QLatin1String{"gpkg"} || suffix == QLatin1String{"geojson"} || suffix == QLatin1String{"json"};
+    return suffix == kShape || suffix == QLatin1String{"gpkg"} || isGml(file) || suffix == QLatin1String{"geojson"} || suffix == QLatin1String{"json"};
 }
 
 QString mapFilter() {
-    return tl("Maps") + QStringLiteral(" (*.gpkg *.shp *.geojson *.json *.qgz *.qgs);;GeoPackage (*.gpkg);;Shapefile (*.shp);;GeoJSON (*.geojson *.json);;")
+    return tl("Maps") + QStringLiteral(" (*.gpkg *.shp *.gml *.xml *.geojson *.json *.qgz *.qgs);;GeoPackage (*.gpkg);;Shapefile (*.shp);;GML (*.gml *.xml);;GeoJSON (*.geojson *.json);;")
          + tl("QGIS projects") + QStringLiteral(" (*.qgz *.qgs)");
 }
 
@@ -185,6 +231,21 @@ QStringList mapFileParts(const QString& file) {
 }
 
 std::expected<std::vector<io::geo::MapTable>, QString> tablesOfMap(const QString& file) {
+    if (isGml(file)) {
+        const auto contents = contentsOf(file);
+        if (!contents) {
+            return std::unexpected{contents.error()};
+        }
+        auto kinds = io::geo::tablesOfGml(viewOf(*contents));
+        if (!kinds) {
+            return std::unexpected{tl(kinds.error().c_str())};
+        }
+        for (auto& kind : *kinds) {
+            const auto title = titleOfKind(kind.name);
+            kind.title = title.isEmpty() ? kind.name : title.toStdString();
+        }
+        return std::move(*kinds);
+    }
     if (!isGeoPackage(file)) {
         return std::vector<io::geo::MapTable>(1);
     }
@@ -199,9 +260,14 @@ std::expected<std::string, QString> systemOfMap(const QString& file, const std::
         }
         return besideContents(file, "prj").toStdString();
     }
+    if (isGml(file)) {
+        const auto contents = contentsOf(file);
+        auto told = contents ? io::geo::systemOfGml(viewOf(*contents), table) : std::unexpected{contents.error().toStdString()};
+        return told ? std::expected<std::string, QString>{std::move(*told)} : std::unexpected{tl(told.error().c_str())};
+    }
     // An area that nothing is in: only what the file says about itself is wanted.
     const geo::BoundingBox nowhere{{1e300, 1e300}, {1.1e300, 1.1e300}};
-    auto read = readFeatures(file, table, nowhere);
+    auto read = readFeatures(file, table, {}, nowhere);
     return read ? std::expected<std::string, QString>{std::move(read->system)} : std::unexpected{read.error()};
 }
 
@@ -224,7 +290,7 @@ std::expected<MapPtr, QString> readMap(const MapSource& source) {
     if (!way) {
         return std::unexpected{tl("There is no known way from the coordinate system of the file to that of the drawing.")};
     }
-    auto read = readFeatures(source.file, source.table, areaInFile(source.area, *way));
+    auto read = readFeatures(source.file, source.table, source.system, areaInFile(source.area, *way));
     if (!read) {
         return std::unexpected{read.error()};
     }

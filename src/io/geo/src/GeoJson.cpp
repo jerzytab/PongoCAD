@@ -1,5 +1,6 @@
 #include <pongocad/io/geo/FeatureSet.hpp>
 
+#include "FieldKinds.hpp"
 #include "Letters.hpp"
 #include "SamePoint.hpp"
 
@@ -228,19 +229,11 @@ public:
         if (vertices_ > kMostVertices) {
             return std::unexpected{"There is too much in this file. Set the project area first."};
         }
-        finishFields();
+        finishFields(out_, seen_);
         return std::move(out_);
     }
 
 private:
-    /// What the values of a field have in common.
-    struct Seen {
-        bool number{true};
-        bool flag{true};
-        bool date{true};
-        bool any{false};
-    };
-
     static std::string systemIn(std::string_view crs) {
         const auto name = stringIn(member(membersOf(member(membersOf(crs), "properties")), "name"));
         const auto at = name.rfind("EPSG:");
@@ -346,7 +339,7 @@ private:
         return out;
     }
 
-    static std::string valueOf(std::string_view value, Seen& seen) {
+    static std::string valueOf(std::string_view value, SeenValues& seen) {
         if (value == "null") {
             return {};
         }
@@ -365,37 +358,15 @@ private:
         }
         seen.any = true;
         if (seen.date) {
-            const model::DataField date{{}, model::DataKind::Date, {}};
-            seen.date = text && out.size() == 10 && model::dataValueFrom(date, out).has_value();
+            seen.date = text && isPlainDate(out);
         }
         return out;
-    }
-
-    /// The kinds are known only now, and names of any program may not do here.
-    void finishFields() {
-        std::vector<std::string> taken;
-        for (std::size_t i = 0; i < seen_.size(); ++i) {
-            const auto& seen = seen_[i];
-            auto& field = out_.fields[i];
-            field.kind = !seen.any ? model::DataKind::Text : seen.flag ? model::DataKind::Flag : seen.number ? model::DataKind::Number
-                       : seen.date ? model::DataKind::Date : model::DataKind::Text;
-            for (std::size_t next = i + 1; !model::isValidDataName(field.name) || std::ranges::contains(taken, field.name); ++next) {
-                field.name = "field_" + std::to_string(next);
-            }
-            taken.push_back(field.name);
-        }
-        for (auto& feature : out_.features) {
-            feature.values.resize(out_.fields.size());
-            for (std::size_t i = 0; i < out_.fields.size(); ++i) {
-                feature.values[i] = model::dataValueFrom(out_.fields[i], feature.values[i]).value_or(std::string{});
-            }
-        }
     }
 
     const Area& area_;
     FeatureSet out_{};
     std::map<std::string, std::size_t, std::less<>> places_{};
-    std::vector<Seen> seen_{};
+    std::vector<SeenValues> seen_{};
     std::size_t vertices_{0};
 };
 

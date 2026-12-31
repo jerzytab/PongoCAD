@@ -221,6 +221,7 @@ constexpr auto kMessages = std::to_array<Translation>({
     {"There is no known way from the coordinate system of the file to that of the drawing.", "Nie wiadomo, jak przeliczyć układ pliku na układ rysunku."},
     {"This is not a shapefile.", "To nie jest plik SHP."},
     {"This is not a GeoJSON file.", "To nie jest plik GeoJSON."},
+    {"This is not a GML file.", "To nie jest plik GML."},
     {"This is not a GeoPackage file.", "To nie jest plik GeoPackage."},
     {"This layer is no longer in the file.", "Tej warstwy nie ma już w pliku."},
     {"The map could not be made.", "Nie udało się utworzyć mapy."},

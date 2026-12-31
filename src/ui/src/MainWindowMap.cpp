@@ -638,7 +638,8 @@ void MainWindow::exportMap(const QString& chosen) {
     if (chosen.isEmpty() || !words) {
         return;
     }
-    const auto file = isMapFile(chosen) ? chosen : chosen + QStringLiteral(".gpkg");
+    const auto written = QStringList{QStringLiteral("gpkg"), QStringLiteral("shp"), QStringLiteral("geojson"), QStringLiteral("json")};
+    const auto file = written.contains(QFileInfo{chosen}.suffix().toLower()) ? chosen : chosen + QStringLiteral(".gpkg");
     const auto suffix = QFileInfo{file}.suffix().toLower();
     const bool shape = suffix == QLatin1String{"shp"};
     const bool package = suffix == QLatin1String{"gpkg"};

@@ -312,6 +312,7 @@ if(TARGET PongoCAD::io_native)
 
     add_executable(pongocad_geodesy_tests
         geodesy/test_coordinate_systems.cpp
+        geodesy/test_gml.cpp
         geodesy/test_map_exchange.cpp
         geodesy/test_map_files.cpp
     )

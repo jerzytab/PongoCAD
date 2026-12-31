@@ -1,8 +1,8 @@
 #include "Binary.hpp"
 
+#include "Arcs.hpp"
 #include "Rings.hpp"
 #include "SamePoint.hpp"
-
 
 #include <algorithm>
 #include <bit>
@@ -20,41 +20,6 @@ using Kind = Feature::Kind;
 enum Type : std::uint32_t {
     kPoint = 1, kLine, kArea, kPoints, kLines, kAreas, kCollection, kCircular, kCompound, kCurveArea, kCurves, kSurfaces
 };
-
-/// From the first point through the second one to the third one, without the first.
-void addArc(std::vector<Vec2>& out, const Vec2& from, const Vec2& through, const Vec2& to) {
-    constexpr double kWhole = 2.0 * std::numbers::pi;
-    const auto a = through - from;
-    const auto b = to - from;
-    const double cross = a.cross(b);
-    const bool full = isSame(from, to);
-    if (!full && std::abs(cross) <= 1e-12 * a.length() * b.length()) {
-        out.push_back(to); // they lie on one line
-        return;
-    }
-    const auto center = full ? from + a * 0.5
-                             : from + Vec2{b.y * a.dot(a) - a.y * b.dot(b), a.x * b.dot(b) - b.x * a.dot(a)} * (0.5 / cross);
-    if (!isOnMap(center)) { // too flat to be counted
-        out.push_back(to);
-        return;
-    }
-    const double radius = from.distanceTo(center);
-    const double start = std::atan2(from.y - center.y, from.x - center.x);
-    const double end = std::atan2(to.y - center.y, to.x - center.x);
-    double sweep = full ? kWhole : end - start;
-    if (!full && cross > 0.0 && sweep < 0.0) {
-        sweep += kWhole;
-    } else if (!full && cross < 0.0 && sweep > 0.0) {
-        sweep -= kWhole;
-    }
-    constexpr int kInCircle = 180;
-    const int steps = std::max(2, static_cast<int>(std::ceil(std::abs(sweep) / kWhole * kInCircle)));
-    for (int i = 1; i < steps; ++i) {
-        const double angle = start + sweep * i / steps;
-        out.push_back(center + Vec2{std::cos(angle), std::sin(angle)} * radius);
-    }
-    out.push_back(to);
-}
 
 class Reader {
 public:

@@ -20,7 +20,7 @@ namespace pongocad::ui {
 /// What a file of a map looks like in a drawing depends on all of these.
 struct MapSource {
     QString file{};
-    std::string table{};  ///< of a GeoPackage; empty: the first one
+    std::string table{};  ///< of a file with many layers; empty: the first one
     std::string system{}; ///< told by the user; empty: the one the file says
     std::string to{};     ///< of the drawing; empty: the file lies as it is
     double metresPerUnit{1.0};
@@ -40,7 +40,7 @@ using MapPtr = std::shared_ptr<const io::geo::PlacedMap>;
 /// All that belongs to a file of a map and is there; a shapefile is several files.
 [[nodiscard]] QStringList mapFileParts(const QString& file);
 
-/// The layers of a file with many of them, which is a GeoPackage; one without a name for others.
+/// The layers of a file with many of them, which is a GeoPackage or GML; one without a name for others.
 [[nodiscard]] std::expected<std::vector<io::geo::MapTable>, QString> tablesOfMap(const QString& file);
 /// The coordinate system that the file tells, as geodesy::describeSystem() takes it; empty when it does not.
 [[nodiscard]] std::expected<std::string, QString> systemOfMap(const QString& file, const std::string& table = {});

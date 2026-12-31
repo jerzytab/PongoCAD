@@ -1178,7 +1178,7 @@ constexpr std::array kCommands = std::to_array<CommandHelp>({
      "A tick shows and hides a layer; a double click changes its name. The order of the list is the order in which they lie.|Below you see the data of the object pointed at with {MAPIDENTIFY}.|Layers are saved with the drawing, but only as links to the files.",
      ""},
     {"MAPADD", "File and program",
-     "Puts files of maps (GeoPackage, SHP, GeoJSON) or a whole QGIS project under the drawing.",
+     "Puts files of maps (GeoPackage, SHP, GML, GeoJSON) or a whole QGIS project under the drawing.",
      "Choose one file or more. They are moved to the coordinate system of the drawing ({MAPSYSTEM}); an empty drawing takes the system of the map.|You can snap to maps, and they are printed, but nothing changes in the files. {MAPTAKE} makes objects of the drawing from them.|Of large files read only a part: {MAPAREA}.|From a file with many layers and from a QGIS project choose those you need. A project gives them their order and colors.|When QGIS changes a file, the program asks whether to read it again.",
      ""},
     {"MAPAREA", "File and program",

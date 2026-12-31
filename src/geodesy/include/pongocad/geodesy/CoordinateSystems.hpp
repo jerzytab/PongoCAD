@@ -37,6 +37,11 @@ struct SystemWords {
 /// Whether a point of a drawing lies where the system is used, or not far from there. Also when that is not known.
 [[nodiscard]] bool isUsedAt(std::string_view code, double metresPerUnit, const core::geometry::Vec2& point);
 
+/// Whether coordinates in GML have the north first. Programs often write them in the other order than the file says, so the
+/// first point, as it is written, decides when it lies where the system is used in one order only. `byStandard`: by what
+/// the file says, the order is that of the system itself.
+[[nodiscard]] bool isNorthFirst(std::string_view code, bool byStandard, const core::geometry::Vec2& first);
+
 /// Takes points from one system to another: X to the east, Y to the north.
 class Conversion {
 public:

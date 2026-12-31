@@ -83,7 +83,7 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - The coordinate system of the drawing, chosen from a list with the Polish ones on top, and converting the drawing to another one (PROJ). Done.
   - The panel "Map": SHP and GeoJSON, the project area that limits what is read, zooming, identifying objects, taking over, fields from a file. Done.
   - GeoPackage, which is the main format for exchange with QGIS, projects of QGIS, and exporting from PongoCAD. Done.
-  - GML, Polish data of plots and buildings first. It moves to a later version if it would delay the release.
+  - GML, Polish data of plots and buildings first. Done.
   - Maps from the internet: WMS and WMTS, then WFS and finding a plot by its number (ULDK). The same applies to them. Nothing is
     connected before the user adds a service, and maps of OpenStreetMap are only shown, never downloaded in advance.
   - Left out: GDAL, which reads nearly everything but is large; editing data on a server; services of ArcGIS.
@@ -255,3 +255,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - coordinate systems of maps ([ADR 0149](adr/0149-coordinate-systems-of-maps.md))
   - files of maps under the drawing ([ADR 0150](adr/0150-files-of-maps-under-the-drawing.md))
   - exchange of maps with QGIS ([ADR 0151](adr/0151-exchange-of-maps-with-qgis.md))
+  - maps in GML ([ADR 0152](adr/0152-maps-in-gml.md))

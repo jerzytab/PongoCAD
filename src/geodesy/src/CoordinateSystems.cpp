@@ -211,6 +211,26 @@ bool isUsedAt(std::string_view code, double metresPerUnit, const core::geometry:
     return std::isfinite(degrees.lam) && within && degrees.phi >= south - kNear && degrees.phi <= north + kNear;
 }
 
+bool isNorthFirst(std::string_view code, bool byStandard, const core::geometry::Vec2& first) {
+    const auto context = makeContext();
+    const auto system = systemIn(context.get(), code);
+    if (!system) {
+        return false;
+    }
+    if (!isGeographic(system.get())) {
+        const bool written = isUsedAt(code, 1.0, first);
+        if (written != isUsedAt(code, 1.0, {first.y, first.x})) {
+            return !written;
+        }
+    } else if (std::abs(first.x) > 90.0) {
+        return false; // no latitude
+    }
+    const Object axes{proj_crs_get_coordinate_system(context.get(), system.get())};
+    const char* direction = nullptr;
+    const bool told = axes && proj_cs_get_axis_info(context.get(), axes.get(), 0, nullptr, nullptr, &direction, nullptr, nullptr, nullptr, nullptr);
+    return byStandard && told && text(direction) == "north";
+}
+
 struct Conversion::Parts {
     Context context;
     Object way;

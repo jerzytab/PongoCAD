@@ -1,6 +1,7 @@
 // Files of maps. The first byte tells which one; a shapefile and its table are cut out of the rest.
 #include "../../src/io/geo/src/Binary.hpp"
 
+#include <pongocad/io/geo/Gml.hpp>
 #include <pongocad/io/geo/PlacedMap.hpp>
 
 #include <cstddef>
@@ -25,6 +26,10 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
             static_cast<void>(binaryOf(feature, 2178, true));
         }
         read = std::move(one);
+    } else if (all.front() == '<') {
+        const auto kinds = tablesOfGml(all);
+        static_cast<void>(systemOfGml(all, {}));
+        read = readGml(all, {}, [](const std::string&, bool byStandard, const auto&) { return byStandard; });
     } else {
         read = readGeoJson(all);
     }

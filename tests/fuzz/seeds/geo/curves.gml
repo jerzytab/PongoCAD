@@ -1,0 +1,7 @@
+<a>
+      <gml:member><r:Plot><r:shape><gml:Polygon srsName="EPSG:2178"><gml:exterior><gml:Ring>
+        <gml:curveMember><gml:LineString gml:id="border"><gml:posList>7500010 5788000 7500010 5788010</gml:posList></gml:LineString></gml:curveMember>
+        <gml:curveMember><gml:LineString><gml:posList>7500010 5788010 7500000 5788000 7500010 5788000</gml:posList></gml:LineString></gml:curveMember></gml:Ring></gml:exterior></gml:Polygon></r:shape></r:Plot></gml:member>
+      <gml:member><r:Plot><r:shape><gml:Polygon srsName="EPSG:2178"><gml:exterior><gml:Ring><gml:curveMember xlink:href="#border"/>
+        <gml:curveMember><gml:LineString><gml:posList>7500010 5788000 7500020 5788000 7500010 5788010</gml:posList></gml:LineString></gml:curveMember></gml:Ring></gml:exterior></gml:Polygon></r:shape></r:Plot></gml:member>
+      <gml:member><r:Plot><r:shape><gml:Polygon srsName="EPSG:2178"><gml:exterior><gml:Ring><gml:curveMember xlink:href="#nothing"/></gml:Ring></gml:exterior></gml:Polygon></r:shape></r:Plot></gml:member><member><R><axis><Curve><segments><ArcString><posList>0 0 5 5 10 0</posList></ArcString><Circle><posList>1 0 0 1 -1 0</posList></Circle><CircleByCenterPoint><pointProperty><Point><pos>0 0</pos></Point></pointProperty><radius>1</radius></CircleByCenterPoint></segments></Curve></axis></R></member></a>

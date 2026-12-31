@@ -530,3 +530,27 @@ TEST_CASE("Layers come from a QGIS project", "[ui][map]") {
     CHECK(layers[1].system == "EPSG:2178");
     CHECK(layers[1].file == it.folder.filePath(QString::fromUtf8("działki.geojson")).toStdString());
 }
+
+TEST_CASE("Plots and buildings come from one GML file", "[ui][map]") {
+    MapWindow it;
+    it.map = it.folder.filePath(QStringLiteral("egib.gml"));
+    const auto object = [](const char* kind, const char* points) {
+        return QStringLiteral("<gml:featureMember><egb:%1><egb:numer>24/7</egb:numer><egb:geometria><gml:Polygon srsName=\"urn:ogc:def:crs:EPSG::2178\"><gml:exterior><gml:LinearRing>"
+                              "<gml:posList>%2</gml:posList></gml:LinearRing></gml:exterior></gml:Polygon></egb:geometria></egb:%1></gml:featureMember>").arg(QLatin1String{kind}, QLatin1String{points});
+    };
+    writeFile(it.map, (QStringLiteral("<gml:FeatureCollection>") + object("EGB_Budynek", "5788001 7500001 5788001 7500002 5788002 7500002 5788001 7500001")
+                       + object("EGB_DzialkaEwidencyjna", "5788000 7500000 5788000 7500010 5788010 7500010 5788000 7500000") + QStringLiteral("</gml:FeatureCollection>")).toUtf8());
+    chooseLayers({0, 1});
+    it.add();
+    const auto now = it.saved();
+    CHECK(now.coordinateSystem().code == "EPSG:2178");
+    const auto& layers = now.mapContents().layers;
+    REQUIRE(layers.size() == 2);
+    CHECK(layers[0].name == "Budynki");
+    CHECK(layers[1].name == "Działki");
+    CHECK(layers[1].table == "EGB_DzialkaEwidencyjna");
+    const auto plots = MapStore::instance().map({now, layers[1]}).map;
+    REQUIRE(plots);
+    REQUIRE(plots->features().size() == 1);
+    CHECK(plots->features()[0].parts[0][1].distanceTo({7500010, 5788000}) < 1e-6);
+}
