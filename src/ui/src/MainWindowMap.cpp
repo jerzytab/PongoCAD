@@ -3,18 +3,22 @@
 #include <pongocad/ui/MainWindow.hpp>
 
 #include "MainWindowShared.hpp"
+#include "MapChoiceDialog.hpp"
+#include "QgisProject.hpp"
 #include "Translated.hpp"
 
 #include <pongocad/core/commands/DataCommands.hpp>
 #include <pongocad/core/commands/MapConversion.hpp>
 #include <pongocad/core/commands/Paste.hpp>
 #include <pongocad/geodesy/CoordinateSystems.hpp>
+#include <pongocad/io/geo/MapExport.hpp>
 #include <pongocad/ui/CadIcons.hpp>
 #include <pongocad/ui/CanvasWidget.hpp>
 #include <pongocad/ui/CommandLineDock.hpp>
 #include <pongocad/ui/CoordinateSystemDialog.hpp>
 #include <pongocad/ui/MapPanel.hpp>
 
+#include <QApplication>
 #include <QDir>
 #include <QFileDialog>
 #include <QFileInfo>
@@ -22,13 +26,15 @@
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
+#include <QSaveFile>
+#include <QTimer>
 
 #include <algorithm>
 #include <array>
+#include <expected>
 #include <iterator>
 #include <map>
 #include <memory>
-#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -59,6 +65,101 @@ std::string freeName(const QString& wanted, const std::vector<model::MapLayer>& 
         out = QStringLiteral("%1 (%2)").arg(base).arg(next).toStdString();
     }
     return out;
+}
+
+/// A layer that is to be added.
+struct MapToAdd {
+    QString name;
+    QString file;
+    std::string table{};
+    std::string system{}; ///< when the project tells it
+    std::optional<core::geometry::Rgb> color{};
+    bool visible{true};
+};
+
+/// The user chooses when there are many. `proposed` gets the system of a project, `troubles` what cannot be added.
+std::vector<MapToAdd> mapsIn(const QString& file, QWidget* parent, std::string& proposed, QStringList& troubles) {
+    const auto fileName = QFileInfo{file}.fileName();
+    std::vector<MapToAdd> all;
+    if (isQgisProject(file)) {
+        auto project = readQgisProject(file);
+        if (!project) {
+            troubles << QStringLiteral("%1: %2").arg(fileName, project.error());
+            return {};
+        }
+        for (auto& layer : project->layers) {
+            all.push_back({layer.name, layer.file, std::move(layer.table), std::move(layer.system), layer.color, layer.visible});
+        }
+        if (proposed.empty()) {
+            proposed = project->system;
+        }
+        if (!project->leftOut.isEmpty()) {
+            troubles << tl("Layers of kinds that cannot be read here (images, services, databases): %1").arg(project->leftOut.join(QStringLiteral(", ")));
+        }
+    } else {
+        const auto tables = tablesOfMap(file);
+        if (!tables) {
+            troubles << QStringLiteral("%1: %2").arg(fileName, tables.error());
+            return {};
+        }
+        for (const auto& table : *tables) {
+            all.push_back({tables->size() > 1 ? QString::fromStdString(table.title) : QFileInfo{file}.completeBaseName(), file, table.name});
+        }
+    }
+    if (all.empty()) {
+        troubles << QStringLiteral("%1: %2").arg(fileName, tl("There are no layers with objects in this file."));
+    }
+    if (all.size() < 2) {
+        return all;
+    }
+    QStringList names;
+    std::ranges::transform(all, std::back_inserter(names), &MapToAdd::name);
+    MapChoiceDialog dialog{fileName, names, parent};
+    std::vector<MapToAdd> out;
+    if (dialog.exec() == QDialog::Accepted) {
+        std::ranges::transform(dialog.chosen(), std::back_inserter(out), [&](std::size_t i) { return all[i]; });
+    }
+    return out;
+}
+
+io::geo::ExportNames exportNames() {
+    const auto word = [](const QString& text) { return text.toLower().toStdString(); };
+    return {word(tl("Layer")), word(tl("Text")), word(tl("Height")), word(tl("Rotation")), word(tl("Block")), word(tl("Points")), word(tl("Lines")), word(tl("Areas"))};
+}
+
+struct OutFile {
+    QString path;
+    std::string contents;
+};
+
+std::expected<std::vector<OutFile>, QString> shapeFiles(const QString& file, const std::vector<io::geo::MapSheet>& sheets, const io::geo::SystemText& system) {
+    std::vector<OutFile> out;
+    const QFileInfo info{file};
+    const auto base = info.path() + QLatin1Char{'/'} + info.completeBaseName();
+    std::vector<model::MapLayer> names; // only for telling them apart
+    for (const auto& sheet : sheets) {
+        auto parts = io::geo::shapeFileOf(sheet, system);
+        if (!parts) {
+            return std::unexpected{tl(parts.error().c_str())};
+        }
+        names.push_back({.name = freeName(QString::fromStdString(sheet.name).toLower(), names)});
+        const auto name = sheets.size() == 1 ? base : base + QLatin1Char{'_'} + QString::fromStdString(names.back().name);
+        for (auto& part : *parts) {
+            out.push_back({name + QLatin1Char{'.'} + QString::fromStdString(part.ending), std::move(part.contents)});
+        }
+    }
+    return out;
+}
+
+std::expected<void, QString> save(const std::vector<OutFile>& files) {
+    for (const auto& one : files) {
+        QSaveFile file{one.path};
+        const auto size = static_cast<qint64>(one.contents.size());
+        if (!file.open(QIODevice::WriteOnly) || file.write(one.contents.data(), size) != size || !file.commit()) {
+            return std::unexpected{tl("The file cannot be saved: %1").arg(file.errorString())};
+        }
+    }
+    return {};
 }
 
 /// The same objects as those of the map, with a layer and a data set of its name.
@@ -123,6 +224,7 @@ void MainWindow::registerMapCommands() {
     commandHandlers_.insert_or_assign("MAPZOOM", [this] { zoomToMap(); });
     commandHandlers_.insert_or_assign("MAPIDENTIFY", [this] { identifyOnMap(); });
     commandHandlers_.insert_or_assign("MAPTAKE", [this] { takeFromMap(); });
+    commandHandlers_.insert_or_assign("MAPEXPORT", [this] { askForMapExport(); });
     commandHandlers_.insert_or_assign("MAPFIELDS", [this] { takeFieldsOfMap(); });
 }
 
@@ -135,6 +237,7 @@ void MainWindow::addMapMenu(QMenuBar* bar) {
     menu->addSeparator();
     addMenuItem(menu, tl("&Identify Objects"), QStringLiteral("MAPIDENTIFY"), CadIconId::MapIdentify);
     addMenuItem(menu, tl("&Take into the Drawing"), QStringLiteral("MAPTAKE"), CadIconId::MapTake);
+    addMenuItem(menu, tl("&Export to a Map File..."), QStringLiteral("MAPEXPORT"), CadIconId::MapExport);
     addMenuItem(menu, tl("&Fields as a Data Set"), QStringLiteral("MAPFIELDS"), CadIconId::MapFields);
     menu->addSeparator();
     addMenuItem(menu, tl("&Coordinate System..."), QStringLiteral("MAPSYSTEM"), CadIconId::MapSystem);
@@ -242,6 +345,11 @@ void MainWindow::setupMap() {
     addDockWidget(Qt::RightDockWidgetArea, mapPanel_);
     mapPanel_->hide();
     connect(&MapStore::instance(), &MapStore::loaded, this, &MainWindow::showMapToZoom);
+    connect(qGuiApp, &QGuiApplication::applicationStateChanged, mapPanel_, [this](Qt::ApplicationState state) {
+        if (state == Qt::ApplicationActive) { // the user may have come back from QGIS
+            QTimer::singleShot(0, this, &MainWindow::askForChangedMaps);
+        }
+    });
 }
 
 void MainWindow::toggleMap() {
@@ -281,38 +389,47 @@ std::unique_ptr<commands::Command> MainWindow::systemForMaps(const std::string& 
 void MainWindow::addMaps(const QStringList& files) {
     auto contents = document_.mapContents();
     std::string proposed;
-    QStringList added;
+    QStringList troubles;
+    std::vector<model::MapLayer> added;
     for (const auto& chosen : files) {
-        const auto file = QDir::cleanPath(QFileInfo{chosen}.absoluteFilePath());
-        const auto name = QFileInfo{file}.fileName();
-        QGuiApplication::setOverrideCursor(Qt::WaitCursor);
-        const auto told = systemOfMap(file);
-        QGuiApplication::restoreOverrideCursor();
-        if (!told) {
-            QMessageBox::warning(this, tl("Add Map Files"), QStringLiteral("%1\n\n%2").arg(name, told.error()));
-            continue;
-        }
-        model::MapLayer layer{.name = freeName(QFileInfo{file}.completeBaseName(), contents.layers), .file = file.toStdString()};
-        layer.color = kLayerColors[contents.layers.size() % kLayerColors.size()];
-        auto known = geodesy::describeSystem(*told);
-        if (!known) {
-            CoordinateSystemDialog dialog{CoordinateSystemDialog::Purpose::File, document_.coordinateSystem(), kMetres, std::nullopt, this};
-            dialog.setWindowTitle(QStringLiteral("%1 – %2").arg(dialog.windowTitle(), name));
-            if (dialog.exec() != QDialog::Accepted) {
+        auto place = contents.layers.begin();
+        for (const auto& one : mapsIn(QDir::cleanPath(QFileInfo{chosen}.absoluteFilePath()), this, proposed, troubles)) {
+            QGuiApplication::setOverrideCursor(Qt::WaitCursor);
+            const auto told = one.system.empty() ? systemOfMap(one.file, one.table) : one.system;
+            QGuiApplication::restoreOverrideCursor();
+            if (!told) {
+                troubles << QStringLiteral("%1: %2").arg(one.name, told.error());
                 continue;
             }
-            layer.system = dialog.system().code;
-            known = geodesy::describeSystem(layer.system);
+            model::MapLayer layer{.name = freeName(one.name, contents.layers), .file = one.file.toStdString(), .table = one.table, .system = one.system};
+            layer.color = one.color.value_or(kLayerColors[contents.layers.size() % kLayerColors.size()]);
+            layer.visible = one.visible;
+            auto known = geodesy::describeSystem(*told);
+            if (!known) {
+                CoordinateSystemDialog dialog{CoordinateSystemDialog::Purpose::File, document_.coordinateSystem(), kMetres, std::nullopt, this};
+                dialog.setWindowTitle(QStringLiteral("%1 – %2").arg(dialog.windowTitle(), one.name));
+                if (dialog.exec() != QDialog::Accepted) {
+                    continue;
+                }
+                layer.system = dialog.system().code;
+                known = geodesy::describeSystem(layer.system);
+            }
+            if (proposed.empty() && known) {
+                proposed = known->code;
+            }
+            added.push_back(layer);
+            place = contents.layers.insert(place, std::move(layer)) + 1;
         }
-        if (proposed.empty() && known) {
-            proposed = known->code;
-        }
-        contents.layers.insert(contents.layers.begin(), std::move(layer));
-        added << file;
     }
-    if (added.isEmpty()) {
-        return;
+    if (!added.empty()) {
+        putMaps(std::move(contents), added, proposed);
     }
+    if (!troubles.isEmpty()) {
+        QMessageBox::warning(this, tl("Add Map Files"), tl("Not everything was added:") + QStringLiteral("\n\n") + troubles.join(QLatin1Char{'\n'}));
+    }
+}
+
+void MainWindow::putMaps(model::MapContents contents, const std::vector<model::MapLayer>& added, const std::string& proposed) {
     const bool first = !middleOfModel() && document_.mapContents().layers.empty();
     auto change = std::make_unique<commands::CompositeCommand>("MAPADD");
     if (!document_.coordinateSystem().isSet()) {
@@ -327,8 +444,9 @@ void MainWindow::addMaps(const QStringList& files) {
     undoStack_.executeAndPush(std::move(change), document_);
     appendHistory(tl("MAPADD Maps added under the drawing: %1").arg(added.size()));
     showPanel(*mapPanel_);
-    if (first) {
-        mapToZoom_ = added.front();
+    const auto seen = std::ranges::find(added, true, &model::MapLayer::visible);
+    if (first && seen != added.end()) {
+        mapToZoom_ = {seen->file, seen->table};
         showMapToZoom();
     }
 }
@@ -352,23 +470,23 @@ void MainWindow::zoomToMap() {
     if (!isModelWithMaps()) {
         return;
     }
-    const auto& layers = document_.mapContents().layers;
-    mapToZoom_ = QString::fromStdString(layers[mapPanel_->chosenLayer().value_or(0)].file);
+    const auto& layer = document_.mapContents().layers[mapPanel_->chosenLayer().value_or(0)];
+    mapToZoom_ = {layer.file, layer.table};
     showMapToZoom();
 }
 
 void MainWindow::showMapToZoom() {
     const auto& layers = document_.mapContents().layers;
-    const auto layer = std::ranges::find(layers, mapToZoom_.toStdString(), &model::MapLayer::file);
-    if (mapToZoom_.isEmpty() || layer == layers.end() || !document_.currentSpace().isModel()) {
-        mapToZoom_.clear();
+    const auto layer = std::ranges::find_if(layers, [&](const model::MapLayer& one) { return mapToZoom_ == std::pair{one.file, one.table}; });
+    if (!mapToZoom_ || layer == layers.end() || !document_.currentSpace().isModel()) {
+        mapToZoom_.reset();
         return;
     }
     const auto reading = MapStore::instance().map({document_, *layer});
     if (!reading.isDone()) {
         return; // it comes back here when it is read
     }
-    mapToZoom_.clear();
+    mapToZoom_.reset();
     if (reading.map && reading.map->boundingBox().isValid()) {
         canvasWidget_->rememberView();
         canvasWidget_->zoomTo(reading.map->boundingBox());
@@ -476,6 +594,134 @@ void MainWindow::takeIntoDrawing(const std::vector<FoundFeature>& features) {
     const auto objects = drawnFrom(features, document_.mapContents().layers);
     undoStack_.executeAndPush(std::make_unique<commands::PasteCommand>(objects, core::geometry::Vec2{}, "MAPTAKE"), document_);
     appendHistory(tl("MAPTAKE Objects taken into the drawing with their data: %1").arg(features.size()));
+}
+
+void MainWindow::askForMapExport() {
+    if (!isWholeDrawingShown()) {
+        return;
+    }
+    canvasWidget_->cancelActiveTool();
+    if (!document_.coordinateSystem().isSet()) {
+        appendHistory(tl("MAPEXPORT First choose the coordinate system in which the drawing is."));
+        chooseCoordinateSystem();
+        if (!document_.coordinateSystem().isSet()) {
+            return;
+        }
+    }
+    const auto name = QFileInfo{documentDisplayName()}.completeBaseName() + QStringLiteral(".gpkg");
+    exportMap(QFileDialog::getSaveFileName(this, tl("Export to a Map File"), QDir{startFolder()}.filePath(name),
+                                           QStringLiteral("GeoPackage (*.gpkg);;Shapefile (*.shp);;GeoJSON (*.geojson)")));
+}
+
+std::vector<const model::Entity*> MainWindow::objectsForMap() const {
+    std::vector<const model::Entity*> out;
+    for (const auto id : canvasWidget_->selectedEntityIds()) {
+        if (const auto* entity = document_.findEntity(id); entity != nullptr && entity->space.isModel()) {
+            out.push_back(entity);
+        }
+    }
+    if (!out.empty()) {
+        return out;
+    }
+    for (const auto& entity : document_.entities()) {
+        const auto* layer = document_.findLayer(entity.layerId);
+        if (entity.space.isModel() && (layer == nullptr || (layer->visible && !layer->frozen))) {
+            out.push_back(&entity);
+        }
+    }
+    return out;
+}
+
+void MainWindow::exportMap(const QString& chosen) {
+    const auto& code = document_.coordinateSystem().code;
+    const auto words = geodesy::wordsOf(code);
+    if (chosen.isEmpty() || !words) {
+        return;
+    }
+    const auto file = isMapFile(chosen) ? chosen : chosen + QStringLiteral(".gpkg");
+    const auto suffix = QFileInfo{file}.suffix().toLower();
+    const bool shape = suffix == QLatin1String{"shp"};
+    const bool package = suffix == QLatin1String{"gpkg"};
+    const auto refuse = [&](const QString& why) { QMessageBox::warning(this, tl("Export to a Map File"), why); };
+    if (package && mapFileParts(file).size() > 1) {
+        refuse(tl("This file is open in another program. Close it there first, or choose another name."));
+        return;
+    }
+    const double metres = MapSource{document_, {}}.metresPerUnit;
+    const auto way = geodesy::Conversion::fromFile(shape || package ? code : std::string{"OGC:CRS84"}, code, metres);
+    if (!way) {
+        return;
+    }
+    const auto names = exportNames();
+    constexpr double kExact = 0.001; // a millimetre
+    QGuiApplication::setOverrideCursor(Qt::WaitCursor);
+    const auto map = io::geo::mapExport(document_, objectsForMap(), [&](const core::geometry::Vec2& p) { return way->back(p); }, kExact / metres, names);
+    const io::geo::SystemText system{QString::fromStdString(code).section(QLatin1Char{':'}, 1).toInt(), words->name, words->wkt, words->esri};
+    std::expected<std::vector<OutFile>, QString> files;
+    if (map.sheets.empty()) {
+        files = std::unexpected{tl("There are no objects that a map can have.")};
+    } else if (shape) {
+        files = shapeFiles(file, map.sheets, system);
+    } else if (package) {
+        auto made = io::geo::geoPackageOf(map.sheets, system);
+        if (made) {
+            files->push_back({file, std::move(*made)});
+        } else {
+            files = std::unexpected{tl(made.error().c_str())};
+        }
+    } else {
+        files->push_back({file, io::geo::geoJsonOf(map.sheets, names.layer)});
+    }
+    QGuiApplication::restoreOverrideCursor();
+    if (!files) {
+        refuse(files.error());
+        return;
+    }
+    QStringList there; // the window asked only about the name that was typed
+    for (const auto& one : *files) {
+        if (one.path != file && one.path.endsWith(QLatin1String{".shp"}) && QFileInfo::exists(one.path)) {
+            there << QFileInfo{one.path}.fileName();
+        }
+    }
+    if (!there.isEmpty() && QMessageBox::question(this, tl("Export to a Map File"), tl("These files are there already. Replace them?") + QStringLiteral("\n\n") + there.join(QLatin1Char{'\n'})) != QMessageBox::Yes) {
+        return;
+    }
+    if (const auto saved = save(*files); !saved) {
+        refuse(saved.error());
+        return;
+    }
+    std::ranges::for_each(*files, [](const OutFile& one) { MapStore::instance().forget(one.path); });
+    std::size_t count = 0;
+    std::ranges::for_each(map.sheets, [&](const io::geo::MapSheet& sheet) { count += sheet.set.features.size(); });
+    appendHistory(tl("MAPEXPORT Objects written to the map: %1, layers: %2").arg(count).arg(map.sheets.size()));
+    if (map.leftOut > 0) {
+        appendHistory(tl("Left out, as maps have no such objects (dimensions, tables, images and others): %1").arg(map.leftOut));
+    }
+}
+
+void MainWindow::askForChangedMaps() {
+    if (QApplication::activeModalWidget() != nullptr) {
+        return;
+    }
+    QStringList changed;
+    QStringList names;
+    for (const auto& file : MapStore::instance().changedFiles()) {
+        if (std::ranges::contains(document_.mapContents().layers, file.toStdString(), &model::MapLayer::file)) {
+            changed << file;
+            names << QFileInfo{file}.fileName();
+        }
+    }
+    if (changed.isEmpty()) {
+        return;
+    }
+    const auto answer = QMessageBox::question(this, tl("Maps under the Drawing"), tl("Another program has changed these files. Read them again?") + QStringLiteral("\n\n") + names.join(QLatin1Char{'\n'}));
+    for (const auto& file : changed) {
+        if (answer == QMessageBox::Yes) {
+            MapStore::instance().forget(file);
+        } else {
+            MapStore::instance().keep(file);
+        }
+    }
 }
 
 void MainWindow::takeFieldsOfMap() {

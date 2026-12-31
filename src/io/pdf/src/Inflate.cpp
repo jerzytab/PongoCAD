@@ -1,7 +1,7 @@
 // The method of RFC 1951. Own code, as the ready ones either are one more
 // library to deliver or cannot be told how much memory they may take.
 
-#include "Inflate.hpp"
+#include <pongocad/io/pdf/Inflate.hpp>
 
 #include <algorithm>
 #include <array>

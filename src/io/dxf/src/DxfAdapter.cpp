@@ -2911,6 +2911,7 @@ RawFile prepareFile(const std::filesystem::path& path) {
     for (auto& layer : file.maps.layers) {
         layer.name = codec.toUtf8(layer.name);
         layer.file = codec.toUtf8(layer.file);
+        layer.table = codec.toUtf8(layer.table);
     }
     for (auto& set : file.dataSets) {
         set.name = codec.toUtf8(set.name);

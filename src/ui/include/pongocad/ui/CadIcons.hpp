@@ -119,6 +119,7 @@ enum class CadIconId {
     MapArea,
     MapIdentify,
     MapTake,
+    MapExport,
     MapFields,
     OptionsCheck,
 

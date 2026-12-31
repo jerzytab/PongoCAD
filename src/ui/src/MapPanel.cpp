@@ -57,6 +57,9 @@ QString stateOf(const MapStore::Reading& reading) {
 
 QString detailsOf(const model::MapLayer& layer, const MapStore::Reading& reading) {
     QStringList out{QDir::toNativeSeparators(QString::fromStdString(layer.file))};
+    if (!layer.table.empty()) {
+        out << tl("Layer in the file: %1").arg(QString::fromStdString(layer.table));
+    }
     if (!reading.trouble.isEmpty()) {
         out << reading.trouble;
     } else if (reading.map && reading.map->leftOut() > 0) {
@@ -123,6 +126,7 @@ QWidget* MapPanel::createLayers() {
         command(CadIconId::MapArea, tl("Project Area"), "MAPAREA"),
         command(CadIconId::MapIdentify, tl("Identify Objects"), "MAPIDENTIFY"),
         command(CadIconId::MapTake, tl("Take into the Drawing"), "MAPTAKE"),
+        command(CadIconId::MapExport, tl("Export to a Map File..."), "MAPEXPORT"),
         command(CadIconId::MapSystem, tl("Coordinate System..."), "MAPSYSTEM"),
         command(CadIconId::MapConvert, tl("Convert to Another System..."), "MAPCONVERT"),
     };

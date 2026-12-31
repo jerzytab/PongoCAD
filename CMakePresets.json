@@ -62,6 +62,7 @@
       "generator": "Ninja",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "CMAKE_C_COMPILER": "clang",
         "CMAKE_CXX_COMPILER": "clang++",
         "PONGOCAD_BUILD_FUZZERS": "ON",
         "PONGOCAD_BUILD_TESTS": "OFF",
@@ -92,7 +93,7 @@
     {
       "name": "fuzz",
       "configurePreset": "fuzz",
-      "targets": ["pongocad_fuzz_drawing", "pongocad_fuzz_dxf", "pongocad_fuzz_packages", "pongocad_fuzz_pdf"]
+      "targets": ["pongocad_fuzz_drawing", "pongocad_fuzz_dxf", "pongocad_fuzz_packages", "pongocad_fuzz_pdf", "pongocad_fuzz_geo"]
     },
     {
       "name": "debug",

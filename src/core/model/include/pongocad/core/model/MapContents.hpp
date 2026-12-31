@@ -13,6 +13,7 @@ namespace pongocad::core::model {
 struct MapLayer {
     std::string name{};
     std::string file{};   ///< with forward slashes; absolute, as those of pictures
+    std::string table{};  ///< of a file with many layers (GeoPackage); empty in others
     std::string system{}; ///< the user's word when the file does not say in what system it is: "EPSG:2178"
     geometry::Rgb color{0, 150, 136};
     bool visible{true};

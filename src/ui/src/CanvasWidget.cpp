@@ -93,6 +93,7 @@ CadIconId commandIcon(std::string_view name) noexcept {
         {"MAPIDENTIFY", CadIconId::MapIdentify},
         {"MAPTAKE", CadIconId::MapTake},
         {"MAPFIELDS", CadIconId::MapFields},
+        {"MAPEXPORT", CadIconId::MapExport},
         {"MAPZOOM", CadIconId::ZoomExtents},
         {"MAPCONVERT", CadIconId::MapConvert},
         {"DATAEXTRACTION", CadIconId::DataExtraction},

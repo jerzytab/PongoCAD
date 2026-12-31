@@ -173,6 +173,18 @@ std::optional<SystemInfo> describeSystem(std::string_view description) {
     return SystemInfo{{}, text(proj_get_name(system.get())), {}};
 }
 
+std::optional<SystemWords> wordsOf(std::string_view code) {
+    const auto context = makeContext();
+    const Object system{proj_create(context.get(), std::string{code}.c_str())};
+    if (!system) {
+        return std::nullopt;
+    }
+    constexpr std::array<const char*, 2> kInOneLine{"MULTILINE=NO", nullptr};
+    const auto in = [&](PJ_WKT_TYPE dialect) { return text(proj_as_wkt(context.get(), system.get(), dialect, kInOneLine.data())); };
+    SystemWords out{text(proj_get_name(system.get())), in(PJ_WKT1_GDAL), in(PJ_WKT1_ESRI)};
+    return out.wkt.empty() || out.esri.empty() ? std::nullopt : std::optional{std::move(out)};
+}
+
 bool isUsedAt(std::string_view code, double metresPerUnit, const core::geometry::Vec2& point) {
     const auto context = makeContext();
     const Object system{proj_create(context.get(), std::string{code}.c_str())};

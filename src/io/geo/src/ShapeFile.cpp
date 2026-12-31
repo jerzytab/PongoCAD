@@ -1,5 +1,6 @@
 #include <pongocad/io/geo/FeatureSet.hpp>
 
+#include "FieldNames.hpp"
 #include "Letters.hpp"
 #include "SamePoint.hpp"
 
@@ -7,7 +8,6 @@
 #include <bit>
 #include <cmath>
 #include <cstdint>
-#include <format>
 #include <utility>
 
 namespace pongocad::io::geo {
@@ -94,12 +94,7 @@ private:
         name = name.substr(0, name.find('\0'));
         const Column column{place, bytes_.little(at + 16, 1), static_cast<char>(bytes_.little(at + 11, 1))};
         place += column.size;
-        model::DataField field{toUtf8(name, letters_), kindOf(column), {}};
-        const auto taken = [&] { return std::ranges::contains(fields_, field.name, &model::DataField::name); };
-        for (std::size_t next = fields_.size() + 1; !model::isValidDataName(field.name) || taken(); ++next) {
-            field.name = std::format("field_{}", next);
-        }
-        fields_.push_back(std::move(field));
+        fields_.push_back({freeFieldName(toUtf8(name, letters_), fields_), kindOf(column), {}});
         columns_.push_back(column);
     }
 

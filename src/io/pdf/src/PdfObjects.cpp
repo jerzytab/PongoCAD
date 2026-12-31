@@ -1,6 +1,6 @@
 #include "PdfObjects.hpp"
 
-#include "Inflate.hpp"
+#include <pongocad/io/pdf/Inflate.hpp>
 
 #include <algorithm>
 #include <charconv>

@@ -661,6 +661,7 @@ private:
     void toggleMap();
     void askForMaps();
     Q_INVOKABLE void addMaps(const QStringList& files);
+    void putMaps(core::model::MapContents contents, const std::vector<core::model::MapLayer>& added, const std::string& proposed);
     void zoomToMap();
     void showMapToZoom();
     void askForMapArea();
@@ -668,6 +669,12 @@ private:
     void takeFromMap();
     void takeIntoDrawing(const std::vector<FoundFeature>& features);
     void takeFieldsOfMap();
+    void askForMapExport();
+    [[nodiscard]] std::vector<const core::model::Entity*> objectsForMap() const;
+    /// The selected objects, or all that are seen in the model.
+    Q_INVOKABLE void exportMap(const QString& file);
+    /// When another program has changed the files.
+    Q_INVOKABLE void askForChangedMaps();
     void changeMaps(core::model::MapContents contents, std::string_view name);
     /// Tells it when not.
     [[nodiscard]] bool isModelWithMaps();
@@ -873,7 +880,7 @@ private:
     HistoryPanel* historyPanel_{nullptr};
     CommitPanel* commitPanel_{nullptr};
     MapPanel* mapPanel_{nullptr};
-    QString mapToZoom_{}; ///< the file that is to be seen when it is read
+    std::optional<std::pair<std::string, std::string>> mapToZoom_{}; ///< the file and its layer to be seen when they are read
     std::uint64_t pastChangeRevision_{0}; ///< of the drawing it is shown over
     QAction* commitAction_{nullptr}; ///< in the toolbar; tells that something waits
     int historyHeight_{260}; ///< below the drawing; Qt forgets it when the panel is closed

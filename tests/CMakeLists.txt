@@ -312,6 +312,7 @@ if(TARGET PongoCAD::io_native)
 
     add_executable(pongocad_geodesy_tests
         geodesy/test_coordinate_systems.cpp
+        geodesy/test_map_exchange.cpp
         geodesy/test_map_files.cpp
     )
     target_link_libraries(pongocad_geodesy_tests
@@ -319,6 +320,7 @@ if(TARGET PongoCAD::io_native)
             PongoCAD::geodesy
             PongoCAD::io_geo
             PongoCAD::core_commands
+            pongocad_sqlite
             Catch2::Catch2WithMain
             pongocad_warnings
             pongocad_sanitizers

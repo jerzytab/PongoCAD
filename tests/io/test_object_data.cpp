@@ -184,9 +184,10 @@ TEST_CASE("The coordinate system of the map is kept in both formats", "[io][nati
 
     // Files of maps under the drawing, and the project area.
     model::MapContents maps;
+    const auto folder = (std::filesystem::temp_directory_path().root_path() / "mapy").generic_string(); // a whole path on every system
     maps.layers = {
-        {.name = "Działki", .file = "C:/mapy/działki 1.shp", .system = "EPSG:2180", .color = {1, 2, 255}, .visible = false},
-        {.name = "Drogi", .file = "C:/mapy/drogi.geojson"},
+        {.name = "Działki", .file = folder + "/działki 1.shp", .system = "EPSG:2180", .color = {1, 2, 255}, .visible = false},
+        {.name = "Drogi", .file = folder + "/drogi.gpkg", .table = "Drogi główne"},
     };
     maps.area = geo::BoundingBox{{7500683.25, 5788489.125}, {7500783.5, 5788589.75}};
     document.setMapContents(maps);

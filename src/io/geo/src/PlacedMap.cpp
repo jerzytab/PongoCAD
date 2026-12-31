@@ -1,5 +1,6 @@
 #include <pongocad/io/geo/PlacedMap.hpp>
 
+#include "Rings.hpp"
 #include "SamePoint.hpp"
 
 #include <pongocad/core/geometry/Outline.hpp>
@@ -75,14 +76,6 @@ bool crosses(const BoundingBox& box, const geo::LineSegment& line) {
         }
     }
     return from <= to;
-}
-
-double ringArea(const std::vector<Vec2>& ring) noexcept {
-    double twice = 0.0;
-    for (std::size_t i = 0; i < ring.size(); ++i) { // from the first point: coordinates of maps are large
-        twice += (ring[i] - ring.front()).cross(ring[(i + 1) % ring.size()] - ring.front());
-    }
-    return twice / 2.0;
 }
 
 /// Cells about as large as the features.
@@ -199,33 +192,29 @@ double areaOf(const Feature& feature) noexcept {
 
 std::vector<model::EntityGeometry> objectsOf(const Feature& feature) {
     std::vector<model::EntityGeometry> out;
-    std::vector<geo::Polyline> lines;
-    for (const auto& part : feature.parts) {
-        if (feature.kind == Kind::Points) {
-            out.emplace_back(geo::Point{part.front()});
-            continue;
-        }
+    const auto lineOf = [&](const Ring& part) {
         geo::Polyline line;
         line.closed = feature.kind == Kind::Areas;
         for (const auto& p : part) {
             line.vertices.push_back({p, 0.0});
         }
-        lines.push_back(std::move(line));
-    }
-    if (feature.kind == Kind::Areas && lines.size() > 1) { // one object, as its data are told once
-        for (std::size_t i = 0; i < lines.size(); ++i) { // holes the other way round, as a region has them
-            const auto& ring = feature.parts[i];
-            const auto around = std::ranges::count_if(feature.parts, [&](const auto& other) {
-                return &other != &ring && geo::isInsideOutline(other, ring.front());
-            });
-            if ((ringArea(ring) > 0.0) != (around % 2 == 0)) {
-                std::ranges::reverse(lines[i].vertices);
-            }
+        return line;
+    };
+    if (feature.kind == Kind::Areas && feature.parts.size() > 1) { // one object, as its data are told once
+        geo::Region region;
+        for (const auto& polygon : polygonsOf(feature)) {
+            std::ranges::transform(polygon, std::back_inserter(region.loops), lineOf);
         }
-        out.emplace_back(geo::Region{std::move(lines)});
+        out.emplace_back(std::move(region));
         return out;
     }
-    std::ranges::move(lines, std::back_inserter(out));
+    for (const auto& part : feature.parts) {
+        if (feature.kind == Kind::Points) {
+            out.emplace_back(geo::Point{part.front()});
+        } else {
+            out.emplace_back(lineOf(part));
+        }
+    }
     return out;
 }
 

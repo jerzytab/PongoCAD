@@ -33,6 +33,6 @@ and ask for their data, but must not change them by accident. The files may have
 
 - Heights and measures in the files are left out, and so are surfaces in space (multipatch).
 - Labels, signs and colours by data stay in QGIS; here a layer has one colour and thin lines.
-- A changed file is read again on request, or when the drawing is opened again.
+- A changed file is read again on request, or when the drawing is opened again. ADR 0151 adds a question about it.
 - At most 2 GB and 20 million vertices of a file are read. For more, the project area has to be set.
 - Python scripts and the AI chat do not see the maps yet.

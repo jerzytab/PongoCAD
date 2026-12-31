@@ -266,6 +266,10 @@ add_library(pongocad_ui STATIC
     src/AttributeDialogs.cpp
     src/ImageStore.cpp
     src/MapStore.cpp
+    src/MapChoiceDialog.cpp
+    src/MapChoiceDialog.hpp
+    src/QgisProject.cpp
+    src/QgisProject.hpp
     src/MapPanel.cpp
     src/MainWindowFields.cpp
     src/MainWindowHelp.cpp

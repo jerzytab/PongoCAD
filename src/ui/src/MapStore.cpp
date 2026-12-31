@@ -4,8 +4,10 @@
 
 #include <pongocad/core/model/Units.hpp>
 #include <pongocad/geodesy/CoordinateSystems.hpp>
+#include <pongocad/ui/DocumentFile.hpp>
 
 #include <QCoreApplication>
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -24,6 +26,15 @@ namespace geo = core::geometry;
 namespace model = core::model;
 
 const QString kShape = QStringLiteral("shp");
+
+bool isGeoPackage(const QString& file) {
+    return QFileInfo{file}.suffix().compare(QLatin1String{"gpkg"}, Qt::CaseInsensitive) == 0;
+}
+
+/// What GeoPackage has beside it while another program writes to it.
+QString besideGeoPackage(const QString& file) {
+    return file + QStringLiteral("-wal");
+}
 
 bool isShape(const QString& file) {
     return QFileInfo{file}.suffix().compare(kShape, Qt::CaseInsensitive) == 0;
@@ -69,7 +80,11 @@ std::string_view viewOf(const QByteArray& bytes) {
     return {bytes.constData(), static_cast<std::size_t>(bytes.size())};
 }
 
-std::expected<io::geo::FeatureSet, QString> readFeatures(const QString& file, const io::geo::Area& area) {
+std::expected<io::geo::FeatureSet, QString> readFeatures(const QString& file, const std::string& table, const io::geo::Area& area) {
+    if (isGeoPackage(file)) {
+        auto read = io::geo::readGeoPackage(toPath(file), table, area);
+        return read ? std::expected<io::geo::FeatureSet, QString>{std::move(*read)} : std::unexpected{tl(read.error().c_str())};
+    }
     const auto main = contentsOf(file);
     if (!main) {
         return std::unexpected{main.error()};
@@ -108,10 +123,30 @@ io::geo::Area areaInFile(const io::geo::Area& area, const geodesy::Conversion& w
     return out.isValid() ? io::geo::Area{out} : std::nullopt;
 }
 
+/// Changes when the file does. Empty when it cannot be told, as in the middle of saving.
+QString stampOf(const QString& file) {
+    QStringList out;
+    if (isGeoPackage(file)) { // it is touched even when it is only opened, but it has its own dates of changes
+        const auto tables = io::geo::tablesOfGeoPackage(toPath(file));
+        for (const auto& table : tables ? *tables : std::vector<io::geo::MapTable>{}) {
+            out << QString::fromStdString(table.name + ' ' + table.changed);
+        }
+        return out.join(QLatin1Char{'|'});
+    }
+    if (!QFileInfo::exists(file)) {
+        return {};
+    }
+    for (const auto& part : mapFileParts(file)) {
+        const QFileInfo info{part};
+        out << QStringLiteral("%1 %2 %3").arg(info.fileName()).arg(info.size()).arg(info.lastModified().toMSecsSinceEpoch());
+    }
+    return out.join(QLatin1Char{'|'});
+}
+
 } // namespace
 
 MapSource::MapSource(const model::Document& document, const model::MapLayer& layer)
-    : file{QString::fromStdString(layer.file)}, system{layer.system}, to{document.coordinateSystem().code}, area{document.mapContents().area} {
+    : file{QString::fromStdString(layer.file)}, table{layer.table}, system{layer.system}, to{document.coordinateSystem().code}, area{document.mapContents().area} {
     const double metres = model::insertUnits()[static_cast<std::size_t>(document.units().insertUnit)].millimetres / 1000.0;
     metresPerUnit = metres > 0.0 ? metres : 1.0;
 }
@@ -120,17 +155,18 @@ bool MapSource::operator==(const MapSource& other) const noexcept {
     const auto sameArea = [](const geo::BoundingBox& a, const geo::BoundingBox& b) {
         return a.min.distanceTo(b.min) <= 0.0 && a.max.distanceTo(b.max) <= 0.0;
     };
-    return file == other.file && system == other.system && to == other.to && geo::isClose(metresPerUnit, other.metresPerUnit, 0.0)
+    return file == other.file && table == other.table && system == other.system && to == other.to && geo::isClose(metresPerUnit, other.metresPerUnit, 0.0)
         && area.has_value() == other.area.has_value() && (!area || sameArea(*area, *other.area));
 }
 
 bool isMapFile(const QString& file) {
     const auto suffix = QFileInfo{file}.suffix().toLower();
-    return suffix == kShape || suffix == QLatin1String{"geojson"} || suffix == QLatin1String{"json"};
+    return suffix == kShape || suffix == QLatin1String{"gpkg"} || suffix == QLatin1String{"geojson"} || suffix == QLatin1String{"json"};
 }
 
 QString mapFilter() {
-    return tl("Maps") + QStringLiteral(" (*.shp *.geojson *.json);;Shapefile (*.shp);;GeoJSON (*.geojson *.json)");
+    return tl("Maps") + QStringLiteral(" (*.gpkg *.shp *.geojson *.json *.qgz *.qgs);;GeoPackage (*.gpkg);;Shapefile (*.shp);;GeoJSON (*.geojson *.json);;")
+         + tl("QGIS projects") + QStringLiteral(" (*.qgz *.qgs)");
 }
 
 QStringList mapFileParts(const QString& file) {
@@ -142,10 +178,21 @@ QStringList mapFileParts(const QString& file) {
             }
         }
     }
+    if (const auto newest = besideGeoPackage(file); isGeoPackage(file) && QFileInfo::exists(newest)) {
+        out << newest;
+    }
     return out;
 }
 
-std::expected<std::string, QString> systemOfMap(const QString& file) {
+std::expected<std::vector<io::geo::MapTable>, QString> tablesOfMap(const QString& file) {
+    if (!isGeoPackage(file)) {
+        return std::vector<io::geo::MapTable>(1);
+    }
+    auto read = io::geo::tablesOfGeoPackage(toPath(file));
+    return read ? std::expected<std::vector<io::geo::MapTable>, QString>{std::move(*read)} : std::unexpected{tl(read.error().c_str())};
+}
+
+std::expected<std::string, QString> systemOfMap(const QString& file, const std::string& table) {
     if (isShape(file)) {
         if (!QFileInfo::exists(file)) {
             return std::unexpected{tl("The file is missing.")};
@@ -154,14 +201,14 @@ std::expected<std::string, QString> systemOfMap(const QString& file) {
     }
     // An area that nothing is in: only what the file says about itself is wanted.
     const geo::BoundingBox nowhere{{1e300, 1e300}, {1.1e300, 1.1e300}};
-    auto read = readFeatures(file, nowhere);
+    auto read = readFeatures(file, table, nowhere);
     return read ? std::expected<std::string, QString>{std::move(read->system)} : std::unexpected{read.error()};
 }
 
 std::expected<MapPtr, QString> readMap(const MapSource& source) {
     auto system = source.system;
     if (system.empty()) {
-        auto told = systemOfMap(source.file);
+        auto told = systemOfMap(source.file, source.table);
         if (!told) {
             return std::unexpected{told.error()};
         }
@@ -177,7 +224,7 @@ std::expected<MapPtr, QString> readMap(const MapSource& source) {
     if (!way) {
         return std::unexpected{tl("There is no known way from the coordinate system of the file to that of the drawing.")};
     }
-    auto read = readFeatures(source.file, areaInFile(source.area, *way));
+    auto read = readFeatures(source.file, source.table, areaInFile(source.area, *way));
     if (!read) {
         return std::unexpected{read.error()};
     }
@@ -209,15 +256,17 @@ MapStore::Reading MapStore::map(const MapSource& source) {
         return known->reading;
     }
     dropOld();
-    entries_.push_back({source, {}, ++next_, now});
+    entries_.push_back({source, {}, {}, ++next_, now});
     pool_.start([this, source, number = next_] {
+        auto stamp = stampOf(source.file);
         auto read = readMap(source);
-        QMetaObject::invokeMethod(this, [this, number, read = std::move(read)] {
+        QMetaObject::invokeMethod(this, [this, number, stamp = std::move(stamp), read = std::move(read)] {
             const auto at = std::ranges::find(entries_, number, &Entry::number);
             if (at == entries_.end()) {
                 return;
             }
             at->used = std::chrono::steady_clock::now();
+            at->stamp = stamp;
             if (read) {
                 at->reading.map = *read;
             } else {
@@ -241,6 +290,28 @@ MapStore::Reading MapStore::mapNow(const MapSource& source) {
 void MapStore::forget(const QString& file) {
     if (std::erase_if(entries_, [&](const Entry& entry) { return entry.source.file == file; }) > 0) {
         emit loaded(file);
+    }
+}
+
+QStringList MapStore::changedFiles() const {
+    QStringList out;
+    for (const auto& entry : entries_) {
+        if (!entry.reading.isDone() || out.contains(entry.source.file)) {
+            continue;
+        }
+        if (const auto now = stampOf(entry.source.file); !now.isEmpty() && now != entry.stamp) {
+            out << entry.source.file;
+        }
+    }
+    return out;
+}
+
+void MapStore::keep(const QString& file) {
+    const auto now = stampOf(file);
+    for (auto& entry : entries_) {
+        if (entry.source.file == file) {
+            entry.stamp = now;
+        }
     }
 }
 

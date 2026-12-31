@@ -2,6 +2,8 @@
 
 #include "Translated.hpp"
 
+#include <pongocad/io/pdf/Inflate.hpp>
+
 #include <QDateTime>
 #include <QSaveFile>
 
@@ -52,6 +54,14 @@ void put16(QByteArray& out, quint16 value) {
 void put32(QByteArray& out, quint32 value) {
     put16(out, static_cast<quint16>(value & 0xFFFFU));
     put16(out, static_cast<quint16>(value >> 16U));
+}
+
+quint32 number(const QByteArray& from, qsizetype at, int bytes) {
+    quint32 out = 0;
+    for (int i = bytes; i-- > 0;) {
+        out = (out << 8U) | (at + i < from.size() ? static_cast<unsigned char>(from[at + i]) : 0U);
+    }
+    return out;
 }
 
 /// The part that stands both before the contents and in the list at the end.
@@ -112,6 +122,34 @@ std::expected<void, QString> writeZip(const QString& path, const std::vector<Zip
     QSaveFile out{path};
     if (!out.open(QIODevice::WriteOnly) || out.write(file) != file.size() || !out.commit()) {
         return std::unexpected{tl("The file cannot be saved: %1").arg(out.errorString())};
+    }
+    return {};
+}
+
+QByteArray unzipped(const QByteArray& zip, const QString& ending, qsizetype most) {
+    const auto end = zip.lastIndexOf(QByteArrayLiteral("PK\x05\x06"));
+    auto at = end < 0 ? zip.size() : static_cast<qsizetype>(number(zip, end + 16, 4)); // the list of files
+    constexpr qsizetype kInList = 46;
+    constexpr qsizetype kBefore = 30;
+    while (at + kInList <= zip.size() && zip.sliced(at).startsWith(QByteArrayLiteral("PK\x01\x02"))) {
+        const auto nameSize = static_cast<qsizetype>(number(zip, at + 28, 2));
+        const auto name = QString::fromUtf8(zip.mid(at + kInList, nameSize));
+        if (!name.endsWith(ending, Qt::CaseInsensitive)) {
+            at += kInList + nameSize + static_cast<qsizetype>(number(zip, at + 30, 2) + number(zip, at + 32, 2));
+            continue;
+        }
+        const auto packed = static_cast<qsizetype>(number(zip, at + 20, 4));
+        const auto whole = static_cast<qsizetype>(number(zip, at + 24, 4));
+        const auto place = static_cast<qsizetype>(number(zip, at + 42, 4));
+        const auto contents = zip.mid(place + kBefore + static_cast<qsizetype>(number(zip, place + 26, 2) + number(zip, place + 28, 2)), packed);
+        if (whole > most) {
+            return {};
+        }
+        if (number(zip, at + 10, 2) != kDeflated) {
+            return contents;
+        }
+        const auto stream = QByteArrayLiteral("\x78\x9c") + contents; // the unpacker wants the beginning that zlib puts there
+        return QByteArray::fromStdString(io::pdf::inflated({stream.constData(), static_cast<std::size_t>(stream.size())}, static_cast<std::size_t>(most)));
     }
     return {};
 }

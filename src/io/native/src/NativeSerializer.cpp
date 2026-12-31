@@ -2985,7 +2985,7 @@ void readMapContents(const QJsonObject& root, model::Document& document, const s
     for (const auto& value : map.value(QLatin1String{"layers"}).toArray()) {
         const auto object = value.toObject();
         const auto text = [&](const char* key) { return object.value(QLatin1String{key}).toString().toStdString(); };
-        model::MapLayer layer{.name = text("name"), .file = readFile(object, folder), .system = text("system")};
+        model::MapLayer layer{.name = text("name"), .file = readFile(object, folder), .table = text("table"), .system = text("system")};
         layer.visible = object.value(QLatin1String{"visible"}).toBool(true);
         const auto rgb = object.value(QLatin1String{"color"}).toArray();
         const auto part = [&](int i) { return static_cast<std::uint8_t>(std::clamp(rgb.at(i).toInt(), 0, 255)); };
@@ -3012,6 +3012,9 @@ QJsonObject mapObject(const model::MapContents& contents, const std::filesystem:
     for (const auto& layer : contents.layers) {
         QJsonObject object{{"name", qstr(layer.name)}, {"color", QJsonArray{layer.color.r, layer.color.g, layer.color.b}}};
         insertFile(object, layer.file, folder);
+        if (!layer.table.empty()) {
+            object.insert("table", qstr(layer.table));
+        }
         if (!layer.system.empty()) {
             object.insert("system", qstr(layer.system));
         }

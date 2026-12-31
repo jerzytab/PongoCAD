@@ -125,6 +125,7 @@ const char* svgIconName(CadIconId id) {
         case CadIconId::MapArea: return "map-area";
         case CadIconId::MapIdentify: return "map-identify";
         case CadIconId::MapTake: return "map-take";
+        case CadIconId::MapExport: return "map-export";
         case CadIconId::MapFields: return "map-fields";
         case CadIconId::Chat: return "chat";
         case CadIconId::ChatNew: return "chat-new";

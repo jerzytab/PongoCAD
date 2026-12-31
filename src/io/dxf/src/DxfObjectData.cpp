@@ -94,7 +94,7 @@ std::string groupsOf(const model::MapContents& map) {
     std::string out;
     for (const auto& layer : map.layers) {
         const int color = (layer.color.r << 16) | (layer.color.g << 8) | layer.color.b;
-        out += group(1, layer.name) + group(2, layer.file) + group(3, layer.system) + group(420, std::to_string(color))
+        out += group(1, layer.name) + group(2, layer.file) + group(3, layer.system) + group(4, layer.table) + group(420, std::to_string(color))
             + group(290, layer.visible ? "1" : "0");
     }
     if (const auto& area = map.area) {
@@ -224,6 +224,8 @@ model::MapContents mapContentsIn(const std::string& dxf) {
             out.layers.back().file = g.value;
         } else if (g.code == "3") {
             out.layers.back().system = g.value;
+        } else if (g.code == "4") {
+            out.layers.back().table = g.value;
         } else if (g.code == "290") {
             out.layers.back().visible = g.value != "0";
         } else if (g.code == "420") {

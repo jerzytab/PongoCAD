@@ -10,6 +10,8 @@
 #include <pongocad/ui/Plot.hpp>
 #include <pongocad/ui/Transmit.hpp>
 
+#include "../../src/ui/src/ZipFile.hpp"
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <QApplication>
@@ -18,8 +20,11 @@
 #include <QImage>
 #include <QLabel>
 #include <QLineEdit>
+#include <QPushButton>
+#include <QListWidget>
 #include <QMenu>
 #include <QMenuBar>
+#include <QMessageBox>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QTemporaryDir>
@@ -158,7 +163,7 @@ TEST_CASE("Nothing in the Map menu is greyed out", "[ui][map][menu]") {
         items += action->isSeparator() ? 0 : 1;
         CHECK((action->isSeparator() || action->isEnabled()));
     }
-    CHECK(items == 9);
+    CHECK(items == 10);
 }
 
 namespace {
@@ -367,4 +372,161 @@ TEST_CASE("A map without a coordinate system is asked about", "[ui][map]") {
     CoordinateSystemDialog dialog{Purpose::File, {}, kMetres, std::nullopt};
     search(dialog, "4326");
     CHECK(dialog.system().code == "EPSG:4326");
+}
+
+namespace {
+
+/// Leaves only these layers checked in the next window that opens.
+void chooseLayers(const std::vector<int>& kept) {
+    QTimer::singleShot(0, [kept] {
+        REQUIRE(QApplication::activeModalWidget() != nullptr);
+        auto* list = QApplication::activeModalWidget()->findChild<QListWidget*>(QStringLiteral("mapChoice"));
+        REQUIRE(list != nullptr);
+        for (int i = 0; i < list->count(); ++i) {
+            list->item(i)->setCheckState(std::ranges::contains(kept, i) ? Qt::Checked : Qt::Unchecked);
+        }
+        qobject_cast<QDialog*>(QApplication::activeModalWidget())->accept();
+    });
+}
+
+/// Answers the next question; its words go to `told`.
+void answer(QMessageBox::StandardButton button, QString& told) {
+    QTimer::singleShot(0, [button, &told] {
+        auto* box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
+        REQUIRE(box != nullptr);
+        told = box->text();
+        box->button(button)->click();
+    });
+}
+
+void exportTo(MapWindow& it, const QString& file) {
+    QMetaObject::invokeMethod(&it.window, "exportMap", Qt::DirectConnection, Q_ARG(QString, file));
+}
+
+void addFile(MapWindow& it, const QString& file) {
+    it.map = file;
+    it.add();
+}
+
+void writeFile(const QString& path, const QByteArray& bytes) {
+    QFile file{path};
+    REQUIRE(file.open(QIODevice::WriteOnly));
+    file.write(bytes);
+}
+
+} // namespace
+
+TEST_CASE("Objects are written to a GeoPackage and its layers are put under the drawing", "[ui][map]") {
+    MapWindow it;
+    it.add();
+    it.run("_MAPTAKE");
+    it.click({7500002, 5788002});
+    it.click({7500012, 5788007});
+    it.run("_LINE");
+    it.click({7500000, 5787995});
+    it.click({7500030, 5787995});
+    it.run("");
+    it.canvas->setSelection({}); // only the selected objects would be written
+    const auto file = it.folder.filePath(QStringLiteral("eksport.gpkg"));
+    exportTo(it, file);
+    REQUIRE(QFileInfo::exists(file));
+
+    chooseLayers({1});
+    addFile(it, file);
+    auto layers = it.saved().mapContents().layers;
+    REQUIRE(layers.size() == 2);
+    CHECK(layers[0].table == "działki");
+    CHECK(layers[0].name == "działki (2)"); // there is one from the first file
+    const auto now = it.saved();
+    const auto reading = MapStore::instance().map({now, layers[0]});
+    REQUIRE(reading.map);
+    CHECK(reading.map->features().size() == 2);
+    CHECK(reading.map->fields().size() == 2);
+
+    // Only the chosen object, one file for each layer, and in degrees.
+    exportTo(it, it.folder.filePath(QStringLiteral("mapa.shp")));
+    CHECK(QFileInfo::exists(it.folder.filePath(QString::fromUtf8("mapa_działki.shp"))));
+    CHECK(QFileInfo::exists(it.folder.filePath(QStringLiteral("mapa_0.dbf"))));
+    const auto line = now.entities().back().id;
+    it.canvas->setSelection(std::span{&line, 1});
+    exportTo(it, it.folder.filePath(QStringLiteral("linia.shp")));
+    CHECK(QFileInfo::exists(it.folder.filePath(QStringLiteral("linia.prj"))));
+    exportTo(it, it.folder.filePath(QStringLiteral("linia.geojson")));
+    const auto degrees = readMap({now, {.name = "x", .file = it.folder.filePath(QStringLiteral("linia.geojson")).toStdString()}});
+    REQUIRE(degrees);
+    CHECK((*degrees)->features().size() == 1);
+    CHECK((*degrees)->features()[0].parts[0][0].distanceTo({7500000, 5787995}) < 0.2); // where it was clicked
+}
+
+TEST_CASE("The program asks about a map that another program has changed", "[ui][map]") {
+    MapWindow it;
+    it.add();
+    const auto ask = [&] { QMetaObject::invokeMethod(&it.window, "askForChangedMaps", Qt::DirectConnection); };
+    ask(); // nothing has changed, so no window opens
+    const auto objects = [&] {
+        MapWindow::wait();
+        return it.window.findChild<QTreeWidget*>(QStringLiteral("mapLayers"))->topLevelItem(0)->text(1);
+    };
+    const QByteArray one{R"({"type":"Point","crs":{"properties":{"name":"EPSG:2178"}},"coordinates":[7500000,5788000]})"};
+    writeFile(it.map, one);
+    QString told;
+    answer(QMessageBox::No, told);
+    ask();
+    CHECK(told.contains(QString::fromUtf8("działki.geojson")));
+    CHECK(objects() == QStringLiteral("2"));
+    ask(); // it was answered
+    writeFile(it.map, one + " ");
+    answer(QMessageBox::Yes, told);
+    ask();
+    CHECK(objects() == QStringLiteral("1"));
+}
+
+TEST_CASE("Layers come from a QGIS project", "[ui][map]") {
+    MapWindow it;
+    const QByteArray project = QString::fromUtf8(R"(<!DOCTYPE qgis PUBLIC 'http://mrcc.com/qgis.dtd' 'SYSTEM'>
+<qgis version="3.40.1" projectname="">
+  <projectCrs><spatialrefsys nativeFormat="Wkt"><wkt>x</wkt><authid>EPSG:2180</authid></spatialrefsys></projectCrs>
+  <layer-tree-group>
+    <customproperties/>
+    <layer-tree-group name="hidden" checked="Qt::Unchecked"><layer-tree-layer id="b" name="B" checked="Qt::Checked"/></layer-tree-group>
+    <layer-tree-layer id="photo" name="Photo" checked="Qt::Checked"/>
+    <layer-tree-layer id="a" name="A" checked="Qt::Checked"/>
+  </layer-tree-group>
+  <projectlayers>
+    <maplayer type="vector"><id>a</id><datasource>./działki.geojson|geometrytype=Polygon</datasource><layername>Plots</layername>
+      <srs><spatialrefsys><authid>EPSG:2178</authid></spatialrefsys></srs><provider encoding="UTF-8">ogr</provider>
+      <renderer-v2 type="singleSymbol"><symbols><symbol type="fill"><layer class="SimpleFill"><Option type="Map">
+        <Option name="border_width_map_unit_scale" value="3x:0,0"/><Option name="color" value="10,20,30,255,rgb:0.1,0.2,0.3,1"/></Option></layer></symbol></symbols></renderer-v2>
+    </maplayer>
+    <maplayer type="vector"><id>b</id><datasource>./działki.geojson</datasource><layername>Borders</layername><provider>ogr</provider>
+      <renderer-v2><symbols><symbol><layer><prop k="line_color" v="200,100,50,255"/></layer></symbol></symbols></renderer-v2></maplayer>
+    <maplayer type="raster"><id>photo</id><datasource>type=xyz</datasource><layername>Photo</layername><provider>wms</provider></maplayer>
+  </projectlayers>
+</qgis>)").toUtf8();
+    SECTION("written as text") {
+        it.map = it.folder.filePath(QStringLiteral("mapa.qgs"));
+        writeFile(it.map, project);
+    }
+    SECTION("packed") {
+        it.map = it.folder.filePath(QStringLiteral("mapa.qgz"));
+        REQUIRE(writeZip(it.map, {{QStringLiteral("mapa.qgd"), "SQLite"}, {QStringLiteral("mapa.qgs"), project}}));
+    }
+    chooseLayers({0, 1});
+    QString told;
+    // The second window opens when the first one is closed.
+    QTimer::singleShot(200, [&] { answer(QMessageBox::Ok, told); });
+    it.add();
+    CHECK(told.contains(QStringLiteral("Photo")));
+    const auto now = it.saved();
+    CHECK(now.coordinateSystem().code == "EPSG:2180"); // that of the project
+    const auto& layers = now.mapContents().layers;
+    REQUIRE(layers.size() == 2);
+    CHECK(layers[0].name == "Borders");
+    CHECK_FALSE(layers[0].visible);
+    CHECK(layers[0].color == geo::Rgb{200, 100, 50});
+    CHECK(layers[1].name == "Plots");
+    CHECK(layers[1].visible);
+    CHECK(layers[1].color == geo::Rgb{10, 20, 30});
+    CHECK(layers[1].system == "EPSG:2178");
+    CHECK(layers[1].file == it.folder.filePath(QString::fromUtf8("działki.geojson")).toStdString());
 }

@@ -26,6 +26,14 @@ struct SystemInfo {
 /// the system is on none of the lists, and also of systems in degrees; nullopt when it cannot be understood.
 [[nodiscard]] std::optional<SystemInfo> describeSystem(std::string_view description);
 
+/// A description for files that other programs read.
+struct SystemWords {
+    std::string name{};
+    std::string wkt{};  ///< as QGIS and most of the others write it
+    std::string esri{}; ///< as ArcGIS does; it goes beside a shapefile
+};
+[[nodiscard]] std::optional<SystemWords> wordsOf(std::string_view code);
+
 /// Whether a point of a drawing lies where the system is used, or not far from there. Also when that is not known.
 [[nodiscard]] bool isUsedAt(std::string_view code, double metresPerUnit, const core::geometry::Vec2& point);
 
