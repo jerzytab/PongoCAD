@@ -1,5 +1,6 @@
 #pragma once
 
+#include "LispDrawing.hpp"
 #include "LispVariables.hpp"
 #include "SpokenCommands.hpp"
 
@@ -42,8 +43,8 @@ public:
     [[nodiscard]] bool isRunning() const noexcept { return run_.isRunning(); }
     /// Whether the command that starts now is given by the program, not by the user.
     [[nodiscard]] bool isGiving() const noexcept { return giving_; }
-    /// The user does something else, or goes to another drawing.
-    void leave();
+    /// The user does something else, or goes to another drawing (`drawing`).
+    void leave(bool drawing = false);
     void setFile(const QString& path, const QString& name) { variables_.setFile(path, name); }
 
 private:
@@ -70,6 +71,7 @@ private:
     Window window_;
     LispVariables variables_;
     SpokenCommands spoken_;
+    LispDrawing drawing_;
     automation::LispRun run_;
 
     QString what_{};
@@ -90,6 +92,7 @@ private:
     std::optional<bool> crossing_{};               ///< that kind of a window was asked for by its word
     bool waiting_{false}; ///< for whatever the user gives to the command
     bool asking_{false};  ///< for an answer that goes in place of a pause
+    bool oneObject_{false}; ///< the question ends with the first objects selected
     bool giving_{false};
     std::optional<bool> trimAsked_{}; ///< the setting of the user
 };

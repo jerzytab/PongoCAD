@@ -52,6 +52,7 @@ LispDesk::LispDesk(Window window, const QString& folder, QObject* parent)
     , window_{std::move(window)}
     , variables_{window_.canvas, window_.document, window_.undo}
     , spoken_{SpokenCommands::Desk{window_.canvas, window_.document, window_.undo, variables_}}
+    , drawing_{window_.canvas, window_.document, window_.undo, spoken_}
     , run_{
           automation::LispRun::Desk{
               .variable = [this](const std::string& name) { return variables_.get(name); },
@@ -64,6 +65,7 @@ LispDesk::LispDesk(Window window, const QString& folder, QObject* parent)
                   flush();
                   window_.alert(text);
               },
+              .drawing = &drawing_,
           },
           folder
       } {
@@ -80,8 +82,18 @@ LispDesk::LispDesk(Window window, const QString& folder, QObject* parent)
     // Not from within what the user has just done.
     connect(&window_.canvas, &CanvasWidget::toolStepped, this, &LispDesk::goOn);
     connect(&window_.canvas, &CanvasWidget::selectionChanged, this, [this] {
-        if (window_.canvas.isSelectingForTool()) {
-            goOn();
+        if (!window_.canvas.isSelectingForTool()) {
+            return;
+        }
+        goOn();
+        if (oneObject_ && !window_.canvas.selectedEntityIds().empty()) {
+            oneObject_ = false;
+            // Not at once: the canvas may be painting now.
+            QMetaObject::invokeMethod(&window_.canvas, [&canvas = window_.canvas] {
+                if (canvas.isSelectingForTool() && canvas.activeDrawTool() == ActiveDrawTool::LispQuestion) {
+                    canvas.finishActiveTool();
+                }
+            }, Qt::QueuedConnection);
         }
     });
 }
@@ -122,7 +134,10 @@ bool LispDesk::begin(const QString& what) {
     return true;
 }
 
-void LispDesk::leave() {
+void LispDesk::leave(bool drawing) {
+    if (drawing) {
+        drawing_.forget();
+    }
     if (!isRunning()) {
         return;
     }
@@ -135,6 +150,7 @@ void LispDesk::leave() {
 void LispDesk::end(const QString& value, const lisp::Failure* failure) {
     flush();
     window_.undo.closeGroup(what_.toStdString());
+    drawing_.dropUnfinished();
     if (trimAsked_) {
         window_.canvas.toolSettings().trimAsksForEdges = *std::exchange(trimAsked_, std::nullopt);
     }
@@ -169,6 +185,7 @@ void LispDesk::flush() {
 
 void LispDesk::ask(const lisp::Question& question) {
     flush();
+    oneObject_ = question.oneObject;
     const QScopedValueRollback giving{giving_, true};
     window_.canvas.askAside(std::make_unique<automation::LispTool>(
         question,
@@ -359,6 +376,12 @@ void LispDesk::giveToSelection(const CommandInput& input) {
         select({object->object.id});
         return;
     }
+    if (const auto* objects = std::get_if<std::vector<lisp::ObjectName>>(&input)) {
+        std::vector<std::uint64_t> values;
+        std::ranges::transform(*objects, std::back_inserter(values), &lisp::ObjectName::id);
+        select(values);
+        return;
+    }
     auto point = std::optional<geo::Vec2>{};
     if (const auto* given = std::get_if<lisp::Point>(&input)) {
         point = window_.document.ucs().toWorld({(*given)[0], (*given)[1]});
@@ -416,6 +439,9 @@ void LispDesk::giveToTool(const CommandInput& input) {
     if (const auto* object = std::get_if<lisp::Pointed>(&input)) {
         canvas.givePicked(model::EntityId{object->object.id}, object->at ? std::optional{toWorld(*object->at)} : std::nullopt);
         return;
+    }
+    if (std::holds_alternative<std::vector<lisp::ObjectName>>(input)) {
+        throw lisp::Refused{tl("the command does not take “%1” now.").arg(QStringLiteral("<Selection set>")).toStdString()};
     }
     const auto* text = std::get_if<std::string>(&input);
     if (last_ == "STRETCH" && text != nullptr) {

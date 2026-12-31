@@ -21,6 +21,8 @@ public:
     [[nodiscard]] tools::ToolKind kind() const noexcept override { return tools::ToolKind::LispQuestion; }
     [[nodiscard]] bool wantsText() const noexcept override { return question_.kind == lisp::Question::Kind::Text; }
     [[nodiscard]] bool showsTypedText() const noexcept override { return false; }
+    [[nodiscard]] bool requiresSelection() const noexcept override { return question_.kind == lisp::Question::Kind::Objects; }
+    [[nodiscard]] bool acceptsNoObjects() const noexcept override { return true; }
     [[nodiscard]] bool acquiresPoints() const noexcept override;
     [[nodiscard]] tools::NumberKind numberKind() const noexcept override;
     [[nodiscard]] std::optional<core::geometry::Vec2> trackingBase() const noexcept override;

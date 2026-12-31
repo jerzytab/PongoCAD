@@ -362,7 +362,7 @@ void MainWindow::parkDrawing() {
     }
     // Whatever is under way belongs to this drawing.
     if (lisp_ != nullptr) {
-        lisp_->leave(); // also when it is the program that opens another one
+        lisp_->leave(true); // also when it is the program that opens another one
     }
     unitsDraft_.reset();
     blockDraft_.reset();

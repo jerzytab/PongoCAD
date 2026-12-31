@@ -1,9 +1,11 @@
 #pragma once
 
+#include <pongocad/lisp/Drawing.hpp>
 #include <pongocad/lisp/Value.hpp>
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -12,11 +14,9 @@
 
 namespace pongocad::lisp {
 
-using Point = std::array<double, 3>; ///< in the coordinate system of the user
-
-/// A question of (getpoint) and its companions.
+/// A question of (getpoint) and its companions. Points are in the coordinate system of the user.
 struct Question {
-    enum class Kind { Point, Corner, Distance, Angle, Real, Integer, Text, Keyword };
+    enum class Kind { Point, Corner, Distance, Angle, Real, Integer, Text, Keyword, Object, Objects };
     Kind kind{Kind::Point};
     std::string prompt{};
     std::optional<Point> base{};
@@ -25,19 +25,21 @@ struct Question {
     bool notZero{false};
     bool notNegative{false};
     bool anyText{false}; ///< what is not understood is an answer too
+    bool oneObject{false}; ///< of Objects: the first ones selected are all
 };
 
-/// Nothing for Enter; a text is a keyword, or the answer to a question for one.
-using Answer = std::variant<std::monostate, Point, double, std::string>;
-
-struct Pause {};
 /// An object, perhaps with the place where it was pointed at.
 struct Pointed {
     ObjectName object{};
     std::optional<Point> at{};
 };
+/// Nothing for Enter; a text is a keyword, or the answer to a question for one. A point where no object is answers a
+/// question for one.
+using Answer = std::variant<std::monostate, Point, double, std::string, Pointed, std::vector<ObjectName>>;
+
+struct Pause {};
 /// What (command) gives to a command, as if it was typed or pointed at.
-using CommandInput = std::variant<std::string, double, Point, Pointed, Pause>;
+using CommandInput = std::variant<std::string, double, Point, Pointed, Pause, std::vector<ObjectName>>;
 
 using Variable = std::variant<std::monostate, std::int32_t, double, std::string, Point>;
 
@@ -64,6 +66,8 @@ public:
     /// False when there is no such variable or it cannot be set so.
     [[nodiscard]] virtual bool setVariable(const std::string& name, const Variable& value) = 0;
     [[nodiscard]] virtual std::optional<ObjectName> lastObject() = 0;
+    /// Works on the drawing, at once.
+    virtual void withDrawing(const std::function<void(Drawing&)>& work) = 0;
     virtual void alert(std::string_view text) = 0;
     /// The full path of a file, sought beside the file that is running too.
     [[nodiscard]] virtual std::optional<std::string> findFile(const std::string& name) = 0;

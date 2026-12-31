@@ -261,6 +261,7 @@ Value type(Machine& m, Arguments a) {
         const char* operator()(const Builtin*) const { return "SUBR"; }
         const char* operator()(const ObjectName&) const { return "ENAME"; }
         const char* operator()(const std::shared_ptr<File>&) const { return "FILE"; }
+        const char* operator()(const std::shared_ptr<Selection>&) const { return "PICKSET"; }
         const char* operator()(const std::shared_ptr<const Caught>&) const { return "VL-CATCH-ALL-APPLY-ERROR"; }
     };
     const char* name = std::visit(Names{}, a[0]);

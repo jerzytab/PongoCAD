@@ -1251,7 +1251,7 @@ constexpr std::array kCommands = std::to_array<CommandHelp>({
      ""},
     {"SCRIPT", "File and program",
      "Runs a script in Python or AutoLISP, which can draw and change the drawing.",
-     "Choose the file (.py or .lsp) or drop it on the window.|Run only scripts you trust. {UNDO} takes back what a script changed.|An expression in AutoLISP can be typed at once, for example (+ 2 3): begin with a bracket.|Files made for AutoCAD work when they keep to the language, questions and (command ...). Visual LISP (vla-...), DCL windows and reading of objects (entget, ssget) are not there.",
+     "Choose the file (.py or .lsp) or drop it on the window.|Run only scripts you trust. {UNDO} takes back what a script changed.|An expression in AutoLISP can be typed at once, for example (+ 2 3): begin with a bracket.|Files made for AutoCAD work when they use the language, questions, (command ...) and objects (entget, entmod, ssget). Visual LISP (vla-...), DCL windows and extended data are not there.",
      ""},
     {"AICHAT", "File and program",
      "Opens or closes the chat with AI, which can draw for you.",

@@ -35,6 +35,7 @@ public:
         return true;
     }
     std::optional<ObjectName> lastObject() override { return ObjectName{42}; }
+    void withDrawing(const std::function<void(Drawing&)>&) override {}
     void alert(std::string_view text) override { alerts.emplace_back(text); }
     std::optional<std::string> findFile(const std::string& name) override { return name == "other.lsp" ? std::optional<std::string>{"C:/other.lsp"} : std::nullopt; }
     std::optional<std::string> sourceOf(const std::string& name) override {
@@ -267,4 +268,48 @@ TEST_CASE("The commands of a file are found without running it", "[lisp]") {
     CHECK(found->at(1).name == "DOOR");
     CHECK(found->at(1).title.empty());
     CHECK_FALSE(commandsIn("(defun c:x ("));
+}
+
+TEST_CASE("The filter of (ssget) joins and compares", "[lisp]") {
+    const Record circle{{0, std::string{"CIRCLE"}}, {8, std::string{"Walls-1"}}, {10, Point{5.0, 7.0, 0.0}}, {40, 2.5}};
+    const auto test = [](const char* word) { return Group{-4, std::string{word}}; };
+    const auto is = [&](std::vector<Group> filter) { return passes(circle, filter); };
+    CHECK(is({}));
+    CHECK(is({{0, std::string{"LINE,CIRCLE"}}, {8, std::string{"walls*"}}}));
+    CHECK_FALSE(is({{0, std::string{"LINE"}}}));
+    CHECK(is({test("<OR"), {0, std::string{"LINE"}}, {40, 2.5}, test("OR>")}));
+    CHECK_FALSE(is({test("<NOT"), {0, std::string{"CIRCLE"}}, test("NOT>")}));
+    CHECK(is({test("<XOR"), {0, std::string{"LINE"}}, {40, 2.5}, test("XOR>")}));
+    CHECK(is({test("<or"), test("<and"), {0, std::string{"CIRCLE"}}, test(">"), {40, 9.0}, test("and>"), {8, std::string{"Walls-1"}}, test("or>")}));
+    CHECK(is({test(">="), {40, 2.5}, test("<"), {40, std::int32_t{3}}}));
+    CHECK(is({test(">,<,*"), {10, Point{4.0, 8.0, 99.0}}}));
+    CHECK_FALSE(is({test(">,>,*"), {10, Point{4.0, 8.0, 0.0}}}));
+    CHECK(is({{62, std::int32_t{256}}, {6, std::string{"ByLayer"}}})); // left out of the object
+    CHECK_FALSE(is({{62, std::int32_t{1}}}));
+    CHECK_FALSE(is({{-3, std::string{"APP"}}}));
+    CHECK_FALSE(is({test("<AND")  , {0, std::string{"LINE"}}})); // not closed
+    CHECK(is({test(">=")})  == false);
+}
+
+TEST_CASE("Selection sets are kept by name and changed in place", "[lisp]") {
+    CHECK(result("(setq s (ssadd)) (ssadd (entlast) s) (ssadd (entlast) s) (sslength s)") == "1");
+    CHECK(result("(setq s (ssadd (entlast))) (list (type s) (eq (ssname s 0) (entlast)) (ssname s 1) (ssname s -1))") == "(PICKSET T nil nil)");
+    CHECK(result("(setq s (ssadd (entlast))) (ssmemb (entlast) s)") == "<Entity name: 2a>");
+    CHECK(result("(setq s (ssadd (entlast))) (ssdel (entlast) s) s") == "<Selection set: 0>");
+    CHECK(result("(ssname nil 0)") == "; bad argument type: lselsetp nil");
+    CHECK(result("(ssget \"Q\")") == "; bad SSGET mode string");
+    CHECK(result("(ssget \"W\" '(0 0))") == "; too few arguments");
+    CHECK(result("(tblsearch \"WALLS\" \"0\")") == "; bad table name: WALLS");
+    CHECK(result("(entget 5)") == "; bad argument type: lentityp 5");
+}
+
+TEST_CASE("(entsel) and (ssget) ask the user", "[lisp]") {
+    Prepared host;
+    host.answers = {Pointed{ObjectName{7}, Point{1.0, 2.0, 0.0}}, Answer{}, std::vector{ObjectName{7}, ObjectName{9}}};
+    CHECK(result("(entsel \"Wall: \")", host) == "(<Entity name: 7> (1.0 2.0 0.0))");
+    CHECK(host.asked.back().prompt == "Wall: ");
+    CHECK(result("(entsel)", host) == "nil");
+    (void)result("(ssget \":S\" '((0 . \"LINE\")))", host);
+    CHECK(host.asked.back().kind == Question::Kind::Objects);
+    CHECK(host.asked.back().oneObject);
 }

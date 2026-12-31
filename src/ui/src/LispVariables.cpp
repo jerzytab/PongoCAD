@@ -1,5 +1,7 @@
 #include "LispVariables.hpp"
 
+#include "LispRecords.hpp"
+
 #include "SpokenCommands.hpp"
 
 #include <pongocad/core/commands/Command.hpp>
@@ -154,6 +156,14 @@ Variable LispVariables::get(const std::string& name) const {
         }},
         {"WORLDUCS", [&] { return flag(document_.ucs() == model::Ucs{}); }},
         {"UCSORG", [&] { return place(document_.ucs().toWorld({})); }},
+        {"UCSXDIR", [&] {
+            const auto along = document_.ucs().toWorld({1.0, 0.0}) - document_.ucs().toWorld({});
+            return place(along);
+        }},
+        {"UCSYDIR", [&] {
+            const auto along = document_.ucs().toWorld({0.0, 1.0}) - document_.ucs().toWorld({});
+            return place(along);
+        }},
         {"DWGNAME", [&] { return name_.toStdString(); }},
         {"DWGPREFIX", [&] { return path_.isEmpty() ? std::string{} : (QDir::toNativeSeparators(QFileInfo{path_}.absolutePath()) + QDir::separator()).toStdString(); }},
         {"DWGTITLED", [&] { return flag(!path_.isEmpty()); }},
@@ -196,7 +206,7 @@ bool LispVariables::set(const std::string& name, const Variable& value) {
     };
     if (const auto* text = std::get_if<std::string>(&value)) {
         if (name == "CLAYER") {
-            const auto* layer = document_.findLayerByName(*text);
+            const auto* layer = layerNamed(document_, *text);
             return layer != nullptr && !layer->frozen && (layer->id == document_.activeLayerId() || run(std::make_unique<commands::SetActiveLayerCommand>(layer->id)));
         }
         if (name == "CECOLOR") {

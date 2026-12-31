@@ -6,6 +6,7 @@
 
 #include <atomic>
 #include <initializer_list>
+#include <map>
 #include <memory>
 #include <optional>
 #include <span>
@@ -99,6 +100,9 @@ public:
     Conditions conditions{};
     int loading{0}; ///< files loaded by files
     int errorNumber{0};
+    std::map<Table, std::size_t> placeInTable{}; ///< of (tblnext)
+    /// With the conditions of (initget), which it uses up.
+    [[nodiscard]] Answer ask(Question question);
 
 private:
     class Level;
@@ -131,5 +135,6 @@ private:
 [[nodiscard]] std::span<const Builtin> conversions();
 [[nodiscard]] std::span<const Builtin> fileFunctions();
 [[nodiscard]] std::span<const Builtin> drawingFunctions();
+[[nodiscard]] std::span<const Builtin> objectFunctions();
 
 } // namespace pongocad::lisp

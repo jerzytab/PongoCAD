@@ -1,4 +1,5 @@
 add_library(pongocad_lisp STATIC
+    include/pongocad/lisp/Drawing.hpp
     include/pongocad/lisp/Host.hpp
     include/pongocad/lisp/Interpreter.hpp
     include/pongocad/lisp/Patterns.hpp
@@ -11,6 +12,8 @@ add_library(pongocad_lisp STATIC
     src/Machine.cpp
     src/Machine.hpp
     src/NumberFunctions.cpp
+    src/ObjectFilter.cpp
+    src/ObjectFunctions.cpp
     src/Printer.cpp
     src/Reader.cpp
     src/Reader.hpp

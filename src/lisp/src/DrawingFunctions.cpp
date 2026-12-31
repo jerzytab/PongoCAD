@@ -63,27 +63,6 @@ Keywords keywordsOf(std::vector<std::string> words) {
     return out;
 }
 
-Answer ask(Machine& m, Question question) {
-    const auto conditions = std::exchange(m.conditions, {});
-    const auto keywords = keywordsOf(conditions.keywords);
-    question.keywords = keywords.shown;
-    question.needsAnswer = (conditions.bits & kNotEmpty) != 0;
-    question.notZero = (conditions.bits & kNotZero) != 0;
-    question.notNegative = (conditions.bits & kNotNegative) != 0;
-    question.anyText = (conditions.bits & kAnyText) != 0;
-    if (question.kind == Question::Kind::Keyword && question.keywords.empty()) {
-        Machine::fail("no keywords for GETKWORD");
-    }
-    auto out = m.host().ask(question);
-    if (auto* text = std::get_if<std::string>(&out); text != nullptr && question.kind != Question::Kind::Text) {
-        if (const auto at = std::ranges::find(keywords.shown, *text); at != keywords.shown.end()) {
-            *text = keywords.meant[static_cast<std::size_t>(at - keywords.shown.begin())];
-        }
-        *text = text->substr(0, text->find(','));
-    }
-    return out;
-}
-
 Value valueOf(Machine& m, const Answer& answer) {
     if (const auto* point = std::get_if<Point>(&answer)) {
         return m.fromPoint(*point);
@@ -99,12 +78,12 @@ template <Question::Kind kind>
 Value get(Machine& m, Arguments a) {
     Question question{.kind = kind};
     readArguments(m, a, question);
-    return valueOf(m, ask(m, std::move(question)));
+    return valueOf(m, m.ask(std::move(question)));
 }
 Value getInteger(Machine& m, Arguments a) {
     Question question{.kind = Question::Kind::Integer};
     readArguments(m, a, question);
-    const auto answer = ask(m, std::move(question));
+    const auto answer = m.ask(std::move(question));
     const auto* number = std::get_if<double>(&answer);
     return number != nullptr ? Value{static_cast<std::int32_t>(std::clamp(std::round(*number), -2147483648.0, 2147483647.0))} : valueOf(m, answer);
 }
@@ -125,6 +104,9 @@ CommandInput inputOf(Machine& m, const Value& value) {
     }
     if (const auto* name = std::get_if<ObjectName>(&value)) {
         return Pointed{*name};
+    }
+    if (const auto* set = std::get_if<std::shared_ptr<Selection>>(&value)) {
+        return (*set)->objects;
     }
     if (const auto* list = listOf(value)) {
         // (list object point), as (entsel) gives it, points at the object there.
@@ -199,10 +181,6 @@ Value setvar(Machine& m, Arguments a) {
     return a[1];
 }
 
-Value entlast(Machine& m, Arguments) {
-    const auto last = m.host().lastObject();
-    return last ? Value{*last} : Value{};
-}
 Value alert(Machine& m, Arguments a) {
     m.host().alert(m.string(a[0]));
     return {};
@@ -227,7 +205,6 @@ constexpr std::array kFunctions{
     Builtin{"VL-CMDF", 0, kAny, commandDone},
     Builtin{"GETVAR", 1, 1, getvar},
     Builtin{"SETVAR", 2, 2, setvar},
-    Builtin{"ENTLAST", 0, 0, entlast},
     Builtin{"ALERT", 1, 1, alert},
     Builtin{"EXIT", 0, 0, quit},
     Builtin{"QUIT", 0, 0, quit},
@@ -235,10 +212,33 @@ constexpr std::array kFunctions{
     Builtin{"GRAPHSCR", 0, 0, nothing},
     Builtin{"TEXTPAGE", 0, 0, nothing},
     Builtin{"REDRAW", 0, 2, nothing},
+    Builtin{"GRDRAW", 3, 4, nothing},
+    Builtin{"GRTEXT", 0, 3, nothing},
     Builtin{"VL-LOAD-COM", 0, 0, nothing},
 };
 
 } // namespace
+
+Answer Machine::ask(Question question) {
+    const auto now = std::exchange(conditions, {});
+    const auto keywords = keywordsOf(now.keywords);
+    question.keywords = keywords.shown;
+    question.needsAnswer = (now.bits & kNotEmpty) != 0;
+    question.notZero = (now.bits & kNotZero) != 0;
+    question.notNegative = (now.bits & kNotNegative) != 0;
+    question.anyText = (now.bits & kAnyText) != 0;
+    if (question.kind == Question::Kind::Keyword && question.keywords.empty()) {
+        fail("no keywords for GETKWORD");
+    }
+    auto out = host_.ask(question);
+    if (auto* text = std::get_if<std::string>(&out); text != nullptr && question.kind != Question::Kind::Text) {
+        if (const auto at = std::ranges::find(keywords.shown, *text); at != keywords.shown.end()) {
+            *text = keywords.meant[static_cast<std::size_t>(at - keywords.shown.begin())];
+        }
+        *text = text->substr(0, text->find(','));
+    }
+    return out;
+}
 
 std::span<const Builtin> drawingFunctions() { return kFunctions; }
 

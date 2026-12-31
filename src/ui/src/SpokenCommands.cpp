@@ -1,5 +1,7 @@
 #include "SpokenCommands.hpp"
 
+#include "LispRecords.hpp"
+
 #include "LispVariables.hpp"
 #include "Translated.hpp"
 
@@ -616,6 +618,10 @@ std::vector<model::EntityId> objects(Desk& desk, Given& given, const SpokenComma
             add(model::EntityId{object->object.id});
             continue;
         }
+        if (const auto* set = std::get_if<std::vector<lisp::ObjectName>>(&input)) {
+            std::ranges::for_each(*set, [&](const auto& one) { add(model::EntityId{one.id}); });
+            continue;
+        }
         if (const auto* point = std::get_if<lisp::Point>(&input)) {
             if (const auto found = desk.canvas.objectAt(desk.document.ucs().toWorld({(*point)[0], (*point)[1]}))) {
                 add(*found);
@@ -818,7 +824,7 @@ void properties(Desk& desk, Given& given, const SpokenCommands& spoken, bool ask
     for (auto option = given.word(); !option.empty(); option = given.word()) {
         const auto value = given.text();
         if (option == "LA" || option == "LAYER") {
-            const auto* layer = desk.document.findLayerByName(value);
+            const auto* layer = layerNamed(desk.document, value);
             if (layer == nullptr) {
                 refuse(tl("There is no layer “%1”.").arg(shown(value)));
             }

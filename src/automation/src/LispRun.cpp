@@ -101,6 +101,16 @@ public:
         atOnce([&] { out = desk_.lastObject(); });
         return out;
     }
+    void withDrawing(const std::function<void(lisp::Drawing&)>& work) override {
+        if (left_) {
+            throw lisp::Stopped{}; // the drawing is another one now
+        }
+        atOnce([&] {
+            if (desk_.drawing != nullptr && !left_) {
+                work(*desk_.drawing);
+            }
+        });
+    }
     void alert(std::string_view text) override {
         const auto line = QString::fromUtf8(text.data(), static_cast<qsizetype>(text.size()));
         atOnce([&] { desk_.alert(line); });

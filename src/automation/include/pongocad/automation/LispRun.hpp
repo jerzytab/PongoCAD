@@ -36,6 +36,7 @@ public:
         std::function<bool(const std::string& name, const lisp::Variable& value)> setVariable;
         std::function<std::optional<lisp::ObjectName>()> lastObject;
         std::function<void(const QString& text)> alert;
+        lisp::Drawing* drawing{nullptr}; ///< outlives the runs
     };
 
     /// Files are also sought in `folder`.

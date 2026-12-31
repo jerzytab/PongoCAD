@@ -61,7 +61,7 @@ Machine::Machine(Host& host, Limits limits) : host_{host}, limits_{limits} {
     lambda_ = symbol("LAMBDA");
     symbol("PI")->value = std::numbers::pi;
     symbol("PAUSE")->value = text("\\");
-    for (const auto functions : {specialForms(), numberFunctions(), listFunctions(), textFunctions(), conversions(), fileFunctions(), drawingFunctions()}) {
+    for (const auto functions : {specialForms(), numberFunctions(), listFunctions(), textFunctions(), conversions(), fileFunctions(), drawingFunctions(), objectFunctions()}) {
         define(functions);
     }
 }

@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <utility>
 
 namespace pongocad::automation {
@@ -63,7 +64,7 @@ std::string LispTool::prompt() const {
         text.chop(1);
     }
     if (text.isEmpty()) {
-        text = acquiresPoints() ? said("Specify a point") : said("Enter a value");
+        text = question_.kind == Kind::Object ? said("Select an object") : acquiresPoints() ? said("Specify a point") : said("Enter a value");
     }
     if (!question_.keywords.empty() && !text.contains(QLatin1Char{'['})) {
         QStringList names;
@@ -76,6 +77,13 @@ std::string LispTool::prompt() const {
 }
 
 void LispTool::start(tools::ToolHost& host) {
+    if (question_.kind == Kind::Objects) {
+        std::vector<lisp::ObjectName> chosen;
+        std::ranges::transform(host.selection(), std::back_inserter(chosen), [](auto id) { return lisp::ObjectName{.id = id.value}; });
+        host.clearSelection();
+        reply(chosen.empty() ? lisp::Answer{} : lisp::Answer{std::move(chosen)});
+        return;
+    }
     if (question_.base) {
         points_.push_back(host.document().ucs().toWorld({(*question_.base)[0], (*question_.base)[1]}));
     }
@@ -98,6 +106,13 @@ bool LispTool::takeNumber(double value) {
 
 void LispTool::onPoint(tools::ToolHost& host, const geo::Vec2& point) {
     const auto ucs = host.document().ucs();
+    if (question_.kind == Kind::Object) {
+        const auto own = ucs.fromWorld(point);
+        const lisp::Point at{own.x, own.y, 0.0};
+        const auto id = host.pickEntity(point);
+        reply(id ? lisp::Answer{lisp::Pointed{lisp::ObjectName{.id = id->value}, at}} : lisp::Answer{at});
+        return;
+    }
     if (question_.kind == Kind::Point || question_.kind == Kind::Corner) {
         const auto own = ucs.fromWorld(point);
         reply(lisp::Point{own.x, own.y, 0.0});
@@ -135,7 +150,9 @@ bool LispTool::onNumber(tools::ToolHost& host, double value, const geo::Vec2& cu
         case Kind::Distance:
         case Kind::Real: return takeNumber(value);
         case Kind::Keyword: return onKeyword(host, QString::number(value, 'g', 15).toStdString());
-        case Kind::Text: return false;
+        case Kind::Text:
+        case Kind::Object:
+        case Kind::Objects: return false;
     }
     return false;
 }

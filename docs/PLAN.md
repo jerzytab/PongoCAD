@@ -266,3 +266,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - objects of maps from the internet ([ADR 0154](adr/0154-objects-of-maps-from-the-internet.md))
   - saving an opened DWG in its own file ([ADR 0155](adr/0155-saving-an-opened-dwg.md))
   - AutoLISP ([ADR 0156](adr/0156-autolisp.md))
+  - objects of the drawing in AutoLISP ([ADR 0157](adr/0157-objects-in-autolisp.md))

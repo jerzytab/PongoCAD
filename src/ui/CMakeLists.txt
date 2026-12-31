@@ -294,6 +294,10 @@ add_library(pongocad_ui STATIC
     src/LinetypeDialog.cpp
     src/LispDesk.cpp
     src/LispDesk.hpp
+    src/LispDrawing.cpp
+    src/LispDrawing.hpp
+    src/LispRecords.cpp
+    src/LispRecords.hpp
     src/LispVariables.cpp
     src/LispVariables.hpp
     src/SpokenCommands.cpp

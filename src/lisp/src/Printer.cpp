@@ -73,7 +73,10 @@ void print(std::string& out, const Value& value, bool quoted, int depth) {
         std::string operator()(const ConsPtr&) const { return {}; }
         std::string operator()(const std::shared_ptr<const Function>& v) const { return "#<USUBR " + (v->name.empty() ? "-lambda-" : v->name) + ">"; }
         std::string operator()(const Builtin* v) const { return "#<SUBR " + std::string{v->name} + ">"; }
-        std::string operator()(const ObjectName& v) const { return std::format("<Entity name: {:x}>", v.id); }
+        std::string operator()(const ObjectName& v) const {
+            return v.part == 0 && v.where == 0 ? std::format("<Entity name: {:x}>", v.id) : std::format("<Entity name: {:x}-{:x}-{:x}>", v.where, v.id, v.part);
+        }
+        std::string operator()(const std::shared_ptr<Selection>& v) const { return std::format("<Selection set: {}>", v->objects.size()); }
         std::string operator()(const std::shared_ptr<File>&) const { return "#<file>"; }
         std::string operator()(const std::shared_ptr<const Caught>&) const { return "#<%catch-all-apply-error%>"; }
     };
