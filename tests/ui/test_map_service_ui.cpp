@@ -16,6 +16,10 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <string_view>
+
+#include <random>
+
 #include <QAction>
 #include <QApplication>
 #include <QBuffer>
@@ -59,6 +63,14 @@ bool eventually(Condition condition) {
     return condition();
 }
 
+QByteArray png(const QImage& image) {
+    QByteArray out;
+    QBuffer buffer{&out};
+    buffer.open(QIODevice::WriteOnly);
+    image.save(&buffer, "PNG");
+    return out;
+}
+
 struct MapServer {
     QTcpServer server;
     QStringList asked;
@@ -91,6 +103,8 @@ struct MapServer {
                   <EX_GeographicBoundingBox><westBoundLongitude>20.9</westBoundLongitude><eastBoundLongitude>21.1</eastBoundLongitude><southBoundLatitude>52.1</southBoundLatitude><northBoundLatitude>52.3</northBoundLatitude></EX_GeographicBoundingBox>
                   <Layer opaque="1"><Name>orto</Name><Title>Ortofotomapa</Title><CRS>EPSG:2178</CRS><CRS>EPSG:2180</CRS></Layer>
                   <Layer opaque="1"><Name>stara</Name><Title>Stara mapa</Title><CRS>EPSG:2180</CRS></Layer>
+                  <Layer><Name>foto</Name><Title>Zdjęcie</Title><CRS>EPSG:2178</CRS></Layer>
+                  <Layer><Name>plan</Name><Title>Plan</Title><CRS>EPSG:2178</CRS></Layer>
                 </Layer></Capability></WMS_Capabilities>)").arg(address().toHtmlEscaped()).toUtf8();
         }
         if (broken) {
@@ -99,16 +113,23 @@ struct MapServer {
         const auto box = query.queryItemValue(QStringLiteral("BBOX")).split(QLatin1Char{','}); // the north first
         const bool old = query.queryItemValue(QStringLiteral("CRS")) == QLatin1String{"EPSG:2180"};
         QImage image{query.queryItemValue(QStringLiteral("WIDTH")).toInt(), query.queryItemValue(QStringLiteral("HEIGHT")).toInt(), QImage::Format_RGB32};
+        const auto layer = query.queryItemValue(QStringLiteral("LAYERS"));
+        if (layer == QLatin1String{"foto"} || layer == QLatin1String{"plan"}) { // dark, and only the first with the noise of a photo
+            std::mt19937 random{7};
+            for (int y = 0; y < image.height(); ++y) {
+                for (int x = 0; x < image.width(); ++x) {
+                    const auto part = [&] { return layer == QLatin1String{"foto"} ? static_cast<int>(random() % 60) : 30; };
+                    image.setPixelColor(x, y, QColor{part(), part(), part()});
+                }
+            }
+            return png(image);
+        }
         image.fill(Qt::blue);
         const double west = box.value(1).toDouble();
         const double east = box.value(3).toDouble();
         const double border = ((old ? kBorder1992 : kBorder) - west) / (east - west) * image.width();
         QPainter{&image}.fillRect(QRectF{0.0, 0.0, std::clamp(border, 0.0, static_cast<double>(image.width())), static_cast<double>(image.height())}, Qt::red);
-        QByteArray out;
-        QBuffer buffer{&out};
-        buffer.open(QIODevice::WriteOnly);
-        image.save(&buffer, "PNG");
-        return out;
+        return png(image);
     }
 };
 
@@ -168,7 +189,7 @@ TEST_CASE("A map from the internet is added and drawn in its place", "[ui][map][
         REQUIRE(eventually([&] { return layers->topLevelItemCount() == 1; }));
         CHECK(dialog->findChild<QLabel*>(QStringLiteral("serviceAbout"))->text().contains(QStringLiteral("Za darmo")));
         CHECK(dialog->chosen().empty());
-        REQUIRE(layers->topLevelItem(0)->childCount() == 2);
+        REQUIRE(layers->topLevelItem(0)->childCount() == 4);
         layers->topLevelItem(0)->child(0)->setCheckState(0, Qt::Checked);
         dialog->accept();
     });
@@ -357,6 +378,31 @@ TEST_CASE("A scanned page of a PDF lets the photo under it be seen", "[ui][map][
     CHECK(paper.red() > 180);
     CHECK(paper.blue() > 90); // lighter than the photo alone, as under tracing paper
     CHECK(paper.blue() < 180);
+}
+
+TEST_CASE("A photo keeps its colours on a dark background, also when the service does not say that it is one", "[ui][map][service]") {
+    forbidAll();
+    MapServer server;
+    MapServiceStore::instance().allow(server.address());
+    const QTemporaryDir folder;
+    for (const auto* layer : {"foto", "plan"}) {
+        const auto path = folder.filePath(QStringLiteral("%1.pongo").arg(QLatin1String{layer}));
+        auto doc = drawing(server, layer);
+        doc.addEntity(geo::LineSegment{{kBorder - 100.0, 5788000.0}, {kBorder + 100.0, 5788100.0}});
+        REQUIRE(io::native::saveFile(doc, toPath(path)));
+        MainWindow window;
+        window.resize(1200, 800);
+        window.show();
+        REQUIRE(window.openDrawingFile(path));
+        auto* canvas = window.findChild<CanvasWidget*>();
+        const ServiceSource source{doc, doc.mapContents().layers.front()};
+        const geo::Vec2 place{kBorder - 60.0, 5788080.0}; // away from the line
+        const auto background = colorAt(*canvas, place);
+        REQUIRE(eventually([&] { return colorAt(*canvas, place) != background; }));
+        const bool photo = std::string_view{layer} == "foto";
+        CHECK(MapServiceStore::instance().isPhoto(source) == photo);
+        CHECK((colorAt(*canvas, place).lightness() < 80) == photo); // else dark lines would be lost
+    }
 }
 
 TEST_CASE("Addresses that cannot be used are told", "[ui][map][service]") {

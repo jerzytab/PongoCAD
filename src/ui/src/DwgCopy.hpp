@@ -1,17 +1,20 @@
 #pragma once
 
 #include <pongocad/core/model/Document.hpp>
+#include <pongocad/ui/DocumentFile.hpp>
 
 #include <QString>
-#include <QStringList>
 
 #include <expected>
 #include <filesystem>
 
 namespace pongocad::ui {
 
-/// Saves a copy as a DWG of AutoCAD 2004 with LibreDWG and reads it back. Gives what the copy lacks or has too much
-/// of, for the user: empty when all is there. A copy that cannot be read back is not saved, and `path` stays as it was.
-[[nodiscard]] std::expected<QStringList, QString> saveDwgCopy(const core::model::Document& document, const std::filesystem::path& path);
+/// Saves the drawing as a DWG of AutoCAD 2004 with LibreDWG and reads it back. One that cannot be read back is not saved,
+/// and `path` stays as it was. A DWG that PongoCAD has not written is first copied beside itself: it may hold more.
+[[nodiscard]] std::expected<SavedDwg, QString> saveDwg(const core::model::Document& document, const std::filesystem::path& path);
+
+/// Whether the file is as PongoCAD has written it on this computer.
+[[nodiscard]] bool isOwnDwg(const std::filesystem::path& path);
 
 } // namespace pongocad::ui

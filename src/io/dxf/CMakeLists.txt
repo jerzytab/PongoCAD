@@ -66,6 +66,7 @@ add_library(pongocad_io_dxf STATIC
     src/DxfReferences.cpp
     src/DxfRegions.cpp
     src/DxfTables.cpp
+    src/DxfUnknown.cpp
     src/DxfText.cpp
     src/DxfForDwg.cpp
     src/DxfForDwg.hpp

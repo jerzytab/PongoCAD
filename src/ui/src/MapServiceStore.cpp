@@ -1,5 +1,6 @@
 #include <pongocad/ui/MapServiceStore.hpp>
 
+#include "PictureLook.hpp"
 #include "NetworkTrouble.hpp"
 #include "Translated.hpp"
 
@@ -384,6 +385,12 @@ MapServiceStore::State MapServiceStore::state(const ServiceSource& source) {
     return {trouble.isEmpty() ? State::Kind::Ready : State::Kind::Trouble, trouble, service.service};
 }
 
+bool MapServiceStore::isPhoto(const ServiceSource& source) {
+    const auto service = state(source).service;
+    const auto* layer = service ? service->find(source.layer) : nullptr;
+    return layer != nullptr && (layer->opaque || std::ranges::contains(photos_, source));
+}
+
 bool MapServiceStore::isEnough(const Wish& has, const Wish& wish) noexcept {
     constexpr double kNear = 1.1;
     const double zoom = has.pixelsPerUnit / wish.pixelsPerUnit;
@@ -492,7 +499,7 @@ void MapServiceStore::start(const Wish& wish, bool forPrinting) {
             return std::unexpected{trouble};
         }
         auto out = std::make_shared<ServicePicture>();
-        out->opaque = opaque;
+        out->photo = opaque || isLikePhoto(whole);
         const auto conversion = geodesy::Conversion::fromFile(way.system, source.to, source.metresPerUnit);
         const auto low = conversion && way.straight ? (*conversion)(way.plan.box.min) : std::nullopt;
         const auto high = conversion && way.straight ? (*conversion)(way.plan.box.max) : std::nullopt;
@@ -548,6 +555,9 @@ void MapServiceStore::pieceCame(std::uint64_t number, std::size_t piece, Body bo
 
 void MapServiceStore::answered(const Wish& wish, std::expected<PicturePtr, QString> made) {
     std::erase_if(answers_, [&](const Answer& answer) { return isEnough(answer.wish, wish) || (!answer.picture && answer.wish.source == wish.source); });
+    if (made && *made && (*made)->photo && !std::ranges::contains(photos_, wish.source)) {
+        photos_.push_back(wish.source);
+    }
     answers_.push_back({wish, made ? *made : nullptr, made ? QString{} : made.error(), ++clock_});
     dropOld();
     emit loaded(QString::fromStdString(wish.source.address));

@@ -47,7 +47,7 @@ None of the `core_*` modules nor `tools` depends on Qt, which keeps unit tests f
    - `pongocad_ui_benchmarks "[!benchmark]"` (a Release build with the GUI) measures the time of a frame with 50 thousand objects, and `"[window]"` the everyday work: opening, saving, drawing, selecting, moving, undo.
 8. **Files** (ADR 0006):
    - `.pongo` (compressed JSON, [ADR 0089](adr/0089-compressed-drawings.md)) saves a drawing without losses. DXF is for exchange with AutoCAD.
-   - The interface chooses the format by the extension with `ui::loadDrawing` / `ui::saveDrawing` (`DocumentFile.hpp`). The main window knows neither libdxfrw nor JSON. A DWG file is first turned into DXF by the program `pongocad-dwg`, run apart (ADR 0147). It also makes DWG copies, which `DwgCopy.hpp` reads back and checks (ADR 0148).
+   - The interface chooses the format by the extension with `ui::loadDrawing` / `ui::saveDrawing` (`DocumentFile.hpp`). The main window knows neither libdxfrw nor JSON. A DWG file is first turned into DXF by the program `pongocad-dwg`, run apart (ADR 0147). It also makes DWG files, which `DwgCopy.hpp` reads back and checks (ADR 0148) and before which it keeps the original (ADR 0155).
    - A loaded document replaces the current one in `MainWindow::replaceDocument`: this clears the undo history, and the canvas forgets the selection and the active tool.
    - "Modified" means that the revision of the document differs from the one of the last save.
 9. **Honest interface** (ADR 0007):

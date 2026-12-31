@@ -68,7 +68,7 @@ TEST_CASE("Drawings are saved and opened in both formats", "[ui][file]") {
     }
 }
 
-TEST_CASE("DWG files are opened through LibreDWG and never written", "[ui][file][dwg]") {
+TEST_CASE("DWG files are opened through LibreDWG and written only by the window", "[ui][file][dwg]") {
     namespace model = pongocad::core::model;
     const QTemporaryDir folder;
     // Made in AutoCAD in the format of 2000, with Polish letters in the encoding of Windows.

@@ -3,6 +3,7 @@
 ## Status
 
 Accepted. Partly replaced by [ADR 0148](0148-saving-copies-as-dwg.md): copies can be saved as DWG, and the program is now `pongocad-dwg`.
+Partly replaced by [ADR 0155](0155-saving-an-opened-dwg.md): an opened DWG is saved in its own file.
 
 ## Context
 

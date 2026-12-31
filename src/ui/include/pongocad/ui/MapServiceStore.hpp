@@ -48,7 +48,7 @@ struct ServiceSource {
 struct ServicePicture {
     QImage image{};
     core::geometry::BoundingBox box{};
-    bool opaque{false};
+    bool photo{false}; ///< by what the service says, or by its look
 };
 
 /// Pictures of maps from the internet (ADR 0153). Nothing is connected to but the servers that the user has allowed. Sends no
@@ -82,6 +82,8 @@ public:
     void describe(const QString& address, QObject* context, Described done);
 
     [[nodiscard]] State state(const ServiceSource& source);
+    /// Whether the map keeps its colours on a dark background: many services do not say that theirs is a photo.
+    [[nodiscard]] bool isPhoto(const ServiceSource& source);
     /// The best there is for this part of the drawing, or null. A better one is asked for once the view rests, and loaded()
     /// says when it is here.
     [[nodiscard]] PicturePtr picture(const ServiceSource& source, const core::geometry::BoundingBox& seen, double pixelsPerUnit);
@@ -155,6 +157,7 @@ private:
     bool collecting_{false};
     std::vector<Job> jobs_{};
     std::vector<Answer> answers_{};
+    std::vector<ServiceSource> photos_{}; ///< found by the look of a picture: another one may show only water
     QStringList printTroubles_{};
     std::uint64_t clock_{0};
 };

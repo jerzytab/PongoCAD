@@ -22,7 +22,7 @@ enum class FileFormat {
 
 /// By extension, case-insensitive. std::nullopt for anything else.
 [[nodiscard]] std::optional<FileFormat> formatForPath(const std::filesystem::path& path);
-/// The same for a file a drawing is kept in: nothing for DWG, which is only imported and exported.
+/// The same for what saveDrawing() writes: nothing for DWG.
 [[nodiscard]] std::optional<FileFormat> formatToSave(const std::filesystem::path& path);
 
 struct LoadedDrawing {
@@ -31,6 +31,12 @@ struct LoadedDrawing {
     std::optional<io::dxf::ImportReport> importReport{};
     /// References that could not be read, each with the reason, for the user.
     QStringList missingReferences{};
+};
+
+/// Of saving a DWG, which only the window of a drawing does.
+struct SavedDwg {
+    QStringList lacks{}; ///< or has too much of, for the user: empty when all is there
+    QString original{};  ///< where the DWG of another program that was there is now
 };
 
 /// Opens a PongoCAD, DXF or DWG drawing with its references. Errors are messages for

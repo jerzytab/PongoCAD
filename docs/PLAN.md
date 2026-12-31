@@ -77,7 +77,7 @@ Specification, architecture and roadmap (version 1.0 of the plan).
 - PDF as an underlay.
   - A page under the drawing: fitting, clipping, fading, printing, saving in both formats. Done.
   - Snapping to the lines of the page. Done.
-- DWG files: opening, attaching, inserting and saving copies. Done.
+- DWG files: opening, attaching, inserting and saving. Done.
 - GIS, working together with QGIS through open formats. A layer of a map lies under the drawing, as an underlay: it can be seen, snapped to and
   asked for its data, but not changed by accident. Taking over makes plain objects with own data of the chosen ones.
   - The coordinate system of the drawing, chosen from a list with the Polish ones on top, and converting the drawing to another one (PROJ). Done.
@@ -259,3 +259,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - maps in GML ([ADR 0152](adr/0152-maps-in-gml.md))
   - maps from the internet ([ADR 0153](adr/0153-maps-from-the-internet.md))
   - objects of maps from the internet ([ADR 0154](adr/0154-objects-of-maps-from-the-internet.md))
+  - saving an opened DWG in its own file ([ADR 0155](adr/0155-saving-an-opened-dwg.md))

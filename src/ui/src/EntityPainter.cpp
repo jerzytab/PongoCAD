@@ -554,9 +554,7 @@ EntityPainter::Ground EntityPainter::groundOfModel() const {
             continue;
         }
         out = Ground::Map;
-        const auto service = MapServiceStore::instance().state({document_, layer}).service;
-        const auto* known = service ? service->find(layer.table) : nullptr;
-        if (known != nullptr && known->opaque) {
+        if (!layer.isFile() && MapServiceStore::instance().isPhoto({document_, layer})) {
             return Ground::Photo;
         }
     }
@@ -1006,7 +1004,7 @@ void EntityPainter::drawService(QPainter& painter, const core::model::MapLayer& 
     painter.setOpacity(painter.opacity() * (1.0 - layer.fade / 100.0));
     painter.setTransform(QTransform{right.x(), right.y(), down.x(), down.y(), corner.x(), corner.y()}, true);
     // Lines of a transparent map are made for white paper.
-    if (!picture->opaque && !style_.onPaper && !isLight(style_.background)) {
+    if (!picture->photo && !store.isPhoto(source) && !style_.onPaper && !isLight(style_.background)) {
         painter.drawImage(QPointF{}, forDark(picture->image.copy(part)));
     } else {
         painter.drawImage(QRectF{QPointF{}, QSizeF{part.size()}}, picture->image, QRectF{part});

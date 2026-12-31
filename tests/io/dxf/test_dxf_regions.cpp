@@ -149,6 +149,26 @@ TEST_CASE("DXF: an ellipse with impossible proportions does not hang the program
     CHECK(std::chrono::steady_clock::now() - begun < std::chrono::seconds{10});
     REQUIRE(result);
     CHECK(result->document.entities().size() == 2); // without that one
+    CHECK(result->report.skippedEntities == 1);
+    CHECK(result->report.skippedByType.contains("REGION"));
+}
+
+TEST_CASE("DXF: objects of a kind that is not known are told", "[io][dxf][region]") {
+    pongocad::core::model::Document doc;
+    doc.addEntity(geo::Circle{{1, 2}, 3});
+    const Written file{"solid.dxf", {}};
+    REQUIRE(dxf::makeDxfWriter()->writeFile(doc, file.path));
+    auto text = contentOf(file.path);
+    const auto type = text.find("\nCIRCLE");
+    REQUIRE(type != std::string::npos);
+    const auto at = text.rfind('\n', type - 1) + 1;
+    text.insert(at, "  0\n3DSOLID\n  5\nFFF1\n330\n1F\n100\nAcDbEntity\n  8\n0\n100\nAcDbModelerGeometry\n 70\n1\n  1\nabc\n");
+    const Written with{"with_solid.dxf", text};
+    const auto result = dxf::makeDxfReader()->readFile(with.path);
+    REQUIRE(result);
+    CHECK(result->document.entityCount() == 1);
+    CHECK(result->report.skippedEntities == 1);
+    CHECK(result->report.skippedByType.contains("3DSOLID"));
 }
 
 TEST_CASE("DXF: saving over an older file", "[io][dxf]") {

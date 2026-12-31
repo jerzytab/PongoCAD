@@ -62,7 +62,7 @@ The name comes from *Pongo*, the Latin name of the orangutan you can see in the 
 - Sheets with views of the drawing, each in its own scale
 - Printing and PDF, also all sheets in one file
 - Drawings kept in small `.pongo` files
-- Opening and saving **DXF**, to exchange drawings with AutoCAD and other programs, opening **DWG** and saving copies as DWG
+- Opening and saving **DXF**, to exchange drawings with AutoCAD and other programs, opening and saving **DWG**
 - The **coordinate system** of a map, e.g. PL-2000 or PL-1992, and converting a drawing to another one
 - **Maps under the drawing** from GeoPackage, SHP, GML and GeoJSON files and whole QGIS projects: snap to them, ask for the data of a plot, and take
   chosen objects into the drawing. Objects of the drawing can be saved as a map for QGIS
@@ -144,7 +144,7 @@ the shape instead of `C`.
 PongoCAD is at version 0.1.0: it is ready to be tried, but still young, and you may find errors.
 
 - Keep copies of important drawings.
-- **DWG** is only for exchange: files can be opened, and copies saved in the format of AutoCAD 2004, without dynamic blocks and constraints. Keep your drawing as `.pongo`.
+- **DWG** is saved in the format of AutoCAD 2004, without dynamic blocks and constraints. The original of a DWG from another program is kept beside it. Keep your own drawings as `.pongo`.
 - PongoCAD is made for 2D; 3D is not planned.
 
 ## Help and ideas

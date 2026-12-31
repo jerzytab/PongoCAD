@@ -3,6 +3,7 @@
 ## Status
 
 Accepted. Replaces the point of [ADR 0147](0147-opening-dwg-files.md) that DWG files are not written.
+Partly replaced by [ADR 0155](0155-saving-an-opened-dwg.md): an opened DWG is saved in its own file.
 
 ## Context
 

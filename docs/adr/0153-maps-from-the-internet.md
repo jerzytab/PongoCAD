@@ -24,7 +24,8 @@ internet only for the Marketplace, the AI chat and links. A drawing that connect
 - Printing waits for the maps, at 200 dots per inch, so that signs of the map keep a size that can be read. A map that does not come is told about.
 - The name of the owner is drawn in the corner when the service gives it, as OpenStreetMap requires.
 - In WMTS the order of the axes is that of the standard, not guessed as in GML: the corner of a set of tiles often lies far from where the system is used.
-- Dark lines of transparent maps are turned to light ones on a dark background, as on pages of PDF.
+- Dark lines of maps are turned to light ones on a dark background, as on pages of PDF. Photos keep their colours: those that the
+  service marks as opaque, and those in which no colour comes back often, as many services do not mark theirs.
 
 ## Consequences
 

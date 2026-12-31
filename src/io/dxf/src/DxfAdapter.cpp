@@ -25,6 +25,7 @@
 #include "DxfRegions.hpp"
 #include "DxfTables.hpp"
 #include "DxfUcs.hpp"
+#include "DxfUnknown.hpp"
 #include "WholeNumber.hpp"
 
 #include <pongocad/io/dxf/AciColors.hpp>
@@ -665,6 +666,10 @@ public:
             if (insertCopies_ == 1 && !target.empty()) {
                 target.back().table = std::move(table);
             }
+            return;
+        }
+        if (const auto type = unknownType(data.text)) {
+            skip(*type);
             return;
         }
         if (const auto index = regionIndex(data.text)) {
@@ -2905,7 +2910,7 @@ RawFile prepareFile(const std::filesystem::path& path) {
         return plainFromText(codec.toUtf8(std::string{name}));
     });
     RoundDimensions rounds;
-    cleaned = roundDimensionsAsUsual(cleaned, rounds);
+    cleaned = unknownAsTexts(roundDimensionsAsUsual(cleaned, rounds));
     if (changed || cleaned != content) {
         std::ofstream out{path, std::ios::binary | std::ios::trunc};
         out.write(cleaned.data(), static_cast<std::streamsize>(cleaned.size()));

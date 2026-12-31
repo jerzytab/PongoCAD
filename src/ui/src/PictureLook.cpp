@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <array>
+#include <unordered_map>
 
 namespace pongocad::ui {
 
@@ -55,6 +56,25 @@ QImage forDark(const QImage& picture) {
         });
     }
     return out;
+}
+
+bool isLikePhoto(const QImage& picture) {
+    constexpr int kAcross = 96;
+    std::unordered_map<QRgb, int> times;
+    int seen = 0;
+    int most = 0;
+    for (int row = 0; row < kAcross; ++row) {
+        for (int column = 0; column < kAcross; ++column) {
+            const auto color = picture.isNull() ? qRgba(0, 0, 0, 0) : picture.pixel(column * picture.width() / kAcross, row * picture.height() / kAcross);
+            if (qAlpha(color) == 255 && color != qRgb(255, 255, 255)) {
+                ++seen;
+                most = std::max(most, ++times[color]);
+            }
+        }
+    }
+    constexpr int kLeastPart = 4;    // a quarter of the picture
+    constexpr int kRarestFlat = 20;  // a colour of a map covers more than a twentieth
+    return seen * kLeastPart >= kAcross * kAcross && most * kRarestFlat < seen;
 }
 
 QImage onWhite(const QImage& picture) {

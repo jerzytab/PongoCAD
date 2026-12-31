@@ -56,6 +56,7 @@ void MainWindow::showApplicationMenu() {
             .options = {
                 {CadIconId::FileDrawing, tl("PongoCAD Drawing"), tl("Saves everything the drawing has in a .pongo file."), saveAs(FileFormat::Native)},
                 {CadIconId::FileDxf, tl("DXF Drawing"), tl("Saves the drawing in a DXF file and goes on working in that file."), saveAs(FileFormat::Dxf)},
+                {CadIconId::FileDrawing, tl("DWG Drawing"), tl("Saves the drawing in a DWG file of AutoCAD 2004 and goes on working in that file."), saveAs(FileFormat::Dwg)},
                 {CadIconId::FileVersion, tl("Version"), tl("Keeps the drawing as it is now, with a description, to compare or restore it later."), command("SAVEVERSION")},
             },
         }},
@@ -73,7 +74,7 @@ void MainWindow::showApplicationMenu() {
             .options = {
                 {CadIconId::FilePdf, QStringLiteral("PDF"), tl("Saves the model or the current layout as a PDF file, with a preview."), command("EXPORTPDF")},
                 {CadIconId::FileDxf, QStringLiteral("DXF"), tl("Saves a copy for AutoCAD and other programs. The current drawing stays in its own file."), command("EXPORTDXF")},
-                {CadIconId::FileDrawing, QStringLiteral("DWG"), tl("Saves a copy as DWG of AutoCAD 2004 and checks what it holds. An opened DWG is never changed."), command("EXPORTDWG")},
+                {CadIconId::FileDrawing, QStringLiteral("DWG"), tl("Saves a copy as DWG of AutoCAD 2004 and checks what it holds. The current drawing stays in its own file."), command("EXPORTDWG")},
             },
         }},
         {CadIconId::Publish, tl("Publish"), {}, {

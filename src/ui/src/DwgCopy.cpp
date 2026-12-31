@@ -6,10 +6,17 @@
 #include <pongocad/io/dxf/DxfFactory.hpp>
 #include <pongocad/ui/DocumentFile.hpp>
 
+#include <QCryptographicHash>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QSettings>
 #include <QTemporaryDir>
 
+#include <algorithm>
 #include <array>
 #include <system_error>
+#include <utility>
 #include <variant>
 
 namespace pongocad::ui {
@@ -75,9 +82,53 @@ bool putInPlace(const std::filesystem::path& from, const std::filesystem::path& 
     return !ec;
 }
 
+const QString kWrittenKey = QStringLiteral("files/writtenDwg"); ///< fingerprints of the files, the last one first
+
+/// Empty for a file that is not there.
+QString fingerprint(const QString& path) {
+    QFile file{path};
+    QCryptographicHash hash{QCryptographicHash::Sha256};
+    return file.open(QIODevice::ReadOnly) && hash.addData(&file) ? QString::fromLatin1(hash.result().toHex()) : QString{};
+}
+
+void rememberAsOwn(const QString& path) {
+    constexpr qsizetype kMost = 200;
+    auto written = QSettings{}.value(kWrittenKey).toStringList();
+    written.prepend(fingerprint(path));
+    written.removeDuplicates();
+    QSettings{}.setValue(kWrittenKey, written.first(std::min(written.size(), kMost)));
+}
+
+/// Where the file is kept: empty when there is nothing to keep.
+std::expected<QString, QString> keepOriginal(const std::filesystem::path& path) {
+    const QFileInfo file{toQString(path)};
+    if (!file.exists() || isOwnDwg(path)) {
+        return QString{};
+    }
+    const auto print = fingerprint(file.filePath());
+    for (int i = 1;; ++i) {
+        const auto number = i > 1 ? QStringLiteral(" %1").arg(i) : QString{};
+        const auto kept = file.dir().filePath(file.completeBaseName() + tl(" - original") + number + QStringLiteral(".dwg"));
+        if (QFileInfo::exists(kept)) {
+            if (!print.isEmpty() && fingerprint(kept) == print) {
+                return kept;
+            }
+        } else if (QFile::copy(file.filePath(), kept)) {
+            return kept;
+        } else {
+            return std::unexpected{tl("The original file cannot be kept as %1, so nothing was saved.").arg(QDir::toNativeSeparators(kept))};
+        }
+    }
+}
+
 } // namespace
 
-std::expected<QStringList, QString> saveDwgCopy(const model::Document& document, const std::filesystem::path& path) {
+bool isOwnDwg(const std::filesystem::path& path) {
+    const auto print = fingerprint(toQString(path));
+    return !print.isEmpty() && QSettings{}.value(kWrittenKey).toStringList().contains(print);
+}
+
+std::expected<SavedDwg, QString> saveDwg(const model::Document& document, const std::filesystem::path& path) {
     const QTemporaryDir folder;
     const auto dxf = toPath(folder.filePath(QStringLiteral("copy.dxf")));
     if (auto written = io::dxf::makeDxfWriter()->writeFileForDwg(document, dxf); !written) {
@@ -95,10 +146,15 @@ std::expected<QStringList, QString> saveDwgCopy(const model::Document& document,
     if (!wanted || !saved) {
         return std::unexpected{tl("The DWG file came out wrong and was not saved. Save the drawing as .dxf, which AutoCAD opens too.")};
     }
+    auto original = keepOriginal(path);
+    if (!original) {
+        return std::unexpected{original.error()};
+    }
     if (!putInPlace(toPath(*dwg), path)) {
         return std::unexpected{tl("The file cannot be written. It may be open in another program.")};
     }
-    return differences(wanted->document, saved->document);
+    rememberAsOwn(toQString(path));
+    return SavedDwg{differences(wanted->document, saved->document), std::move(*original)};
 }
 
 } // namespace pongocad::ui

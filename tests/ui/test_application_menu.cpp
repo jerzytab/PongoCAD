@@ -34,6 +34,11 @@ namespace native = pongocad::io::native;
 
 namespace {
 
+QByteArray bytesOf(const QString& path) {
+    QFile file{path};
+    return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray{};
+}
+
 struct Office {
     QTemporaryDir folder;
     pongocad::ui::MainWindow window;
@@ -221,7 +226,7 @@ TEST_CASE("Options of the application menu work", "[ui][menu]") {
     office.open();
     office.point("Zapisz jako");
     office.wait(250);
-    CHECK(office.options() == list({"(Rysunek PongoCAD)", "(Rysunek DXF)", "(Wersja)"})); // there is no drawing
+    CHECK(office.options() == list({"(Rysunek PongoCAD)", "(Rysunek DXF)", "(Rysunek DWG)", "(Wersja)"})); // there is no drawing
     office.point("Nowy");
     office.wait(250);
     office.button(office.page(), "Rysunek")->click();
@@ -418,7 +423,7 @@ TEST_CASE("Opening a DWG warns until it is switched off", "[ui][file][dwg]") {
     QSettings{}.remove(key);
 }
 
-TEST_CASE("A copy is saved as DWG, never over an opened one", "[ui][menu][dwg]") {
+TEST_CASE("A copy is saved as DWG, never over an open one", "[ui][menu][dwg]") {
     const QString key = QStringLiteral("files/dwgWarningOff");
     QSettings{}.setValue(key, true); // it would wait for an answer
     Office office;
@@ -438,11 +443,9 @@ TEST_CASE("A copy is saved as DWG, never over an opened one", "[ui][menu][dwg]")
     REQUIRE(again->document.findBlock("NOWY") != nullptr);
     CHECK(again->document.findBlock("NOWY")->entities.size() == 1);
     CHECK(office.window.exportDwg(copy)); // a copy may be made anew
+    CHECK_FALSE(QFile::exists(office.path("kopia ż - oryginał.dwg")));
 
-    QFile before{original};
-    REQUIRE(before.open(QIODevice::ReadOnly));
-    const auto contents = before.readAll();
-    before.close();
+    const auto contents = bytesOf(original);
     QTimer look;
     QString said;
     QObject::connect(&look, &QTimer::timeout, &office.window, [&] {
@@ -454,7 +457,62 @@ TEST_CASE("A copy is saved as DWG, never over an opened one", "[ui][menu][dwg]")
     look.start(20);
     CHECK_FALSE(office.window.exportDwg(original));
     CHECK(said.contains(QStringLiteral("inną nazwę")));
-    REQUIRE(before.open(QIODevice::ReadOnly));
-    CHECK(before.readAll() == contents);
+    CHECK(bytesOf(original) == contents);
+    QSettings{}.remove(key);
+}
+
+TEST_CASE("An opened DWG is saved in its file, and the one of another program is kept", "[ui][menu][dwg]") {
+    const QString key = QStringLiteral("files/dwgWarningOff");
+    QSettings{}.setValue(key, true);
+    QSettings{}.remove(QStringLiteral("files/writtenDwg"));
+    const QString sample = QStringLiteral(PONGOCAD_TEST_DRAWINGS "/plan_2000.dwg");
+    QTemporaryDir folder;
+    const QString file = folder.filePath(QString::fromUtf8("żółty.dwg"));
+    const QString kept = folder.filePath(QString::fromUtf8("żółty - oryginał.dwg"));
+    const QString second = folder.filePath(QString::fromUtf8("żółty - oryginał 2.dwg"));
+    REQUIRE(QFile::copy(sample, file));
+    const auto count = [&] {
+        const auto loaded = pongocad::ui::loadDrawing(pongocad::ui::toPath(file));
+        return loaded ? loaded->document.entityCount() : 0;
+    };
+    const auto objects = count();
+    {
+        Office office;
+        REQUIRE(office.window.openDrawingFile(file));
+        office.run("_LINE");
+        for (const char* typed : {"0,0", "10,0"}) {
+            REQUIRE(office.canvas->submitToolInput(QString::fromLatin1(typed)));
+        }
+        office.canvas->cancelActiveTool();
+        CHECK(office.window.isWindowModified());
+        office.run("_QSAVE"); // a window asking for a name would stop here
+        CHECK_FALSE(office.window.isWindowModified());
+        CHECK(office.window.windowTitle().contains(QString::fromUtf8("żółty.dwg")));
+        CHECK(bytesOf(kept) == bytesOf(sample));
+        CHECK(bytesOf(file) != bytesOf(sample));
+        office.run("_QSAVE");
+        CHECK_FALSE(QFile::exists(second));
+    }
+    {
+        Office office;
+        REQUIRE(office.window.openDrawingFile(file)); // what PongoCAD has written is not kept again
+        CHECK(count() == objects + 1);
+        office.run("_QSAVE");
+        CHECK_FALSE(QFile::exists(second));
+    }
+    // Changed meanwhile by another program.
+    QFile::remove(file);
+    REQUIRE(QFile::copy(sample, file));
+    {
+        QFile changed{file};
+        REQUIRE(changed.open(QIODevice::Append));
+        changed.write("\0\0\0\0", 4);
+    }
+    const auto contents = bytesOf(file);
+    Office office;
+    REQUIRE(office.window.openDrawingFile(file));
+    office.run("_QSAVE");
+    CHECK(bytesOf(second) == contents);
+    CHECK(bytesOf(kept) == bytesOf(sample));
     QSettings{}.remove(key);
 }

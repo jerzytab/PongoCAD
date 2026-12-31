@@ -10,6 +10,10 @@ namespace pongocad::ui {
 /// Dark is light and light is dark, with the same hues: a page of a PDF for a dark background.
 [[nodiscard]] QImage forDark(const QImage& picture);
 
+/// Whether it is a photo and not a drawn map: no colour comes back often in it. White and see-through places do not count,
+/// as a photo can end within the picture.
+[[nodiscard]] bool isLikePhoto(const QImage& picture);
+
 /// What shows through it is white.
 [[nodiscard]] QImage onWhite(const QImage& picture);
 

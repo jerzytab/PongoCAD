@@ -127,7 +127,7 @@ public:
     void openHyperlink(const core::model::Hyperlink& link);
     /// Saves a copy; the drawing stays with its own file.
     bool exportDxf(const QString& path);
-    /// The same as DWG. Tells what the copy lacks. Never writes over a DWG that was opened here.
+    /// The same as DWG. Tells what the copy lacks.
     bool exportDwg(const QString& path);
     /// Every layout as a page of one PDF.
     bool publishLayouts(const QString& path);
@@ -750,6 +750,9 @@ private:
     /// Says in the console what a file of AutoCAD, "DXF" or "DWG", does not keep of this drawing.
     void tellWhatIsLost(const QString& format);
     bool saveDrawingTo(const std::filesystem::path& path);
+    /// Tells of everything but success.
+    [[nodiscard]] std::optional<SavedDwg> writeDwg(const std::filesystem::path& path, const QString& title);
+    void tellAboutDwg(const SavedDwg& saved, const QString& title);
     /// false when the user cancels; true after saving or discarding.
     [[nodiscard]] bool confirmDiscardChanges();
     /// Puts a new document in place: clears undo, selection and view.
@@ -844,7 +847,7 @@ private:
     QComboBox* blockLook_{nullptr};
     /// Where the drawing is saved; empty for a new, never saved drawing.
     std::optional<std::filesystem::path> filePath_{};
-    QStringList openedDwg_{}; ///< in this window; exporting leaves them alone
+    QString toldOfDwg_{}; ///< how the last DWG differed from its drawing: not told again with every saving
     std::uint64_t savedRevision_{0};
     std::uint64_t autosavedRevision_{0};
     std::filesystem::path autosaveFile_{}; ///< empty until the first copy

@@ -15,7 +15,7 @@
 namespace pongocad::io::dxf {
 
 /// The file with a TEXT in place of every region it understands, whose number
-/// in `found` regionIndex() tells. Others stay for libdxfrw to skip: those not
+/// in `found` regionIndex() tells. Others stay as they are, to be reported as unknown: those not
 /// parallel to the XY plane, or with curves we do not know.
 [[nodiscard]] std::string regionsAsTexts(const std::string& dxf, std::vector<core::geometry::Region>& found);
 
