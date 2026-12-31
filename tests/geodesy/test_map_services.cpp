@@ -100,6 +100,13 @@ TEST_CASE("Pictures of a WMS are asked for in pieces, with the north first where
     CHECK(east.pieces[0].address.contains("BBOX=7500000,5788000,7502000,5789000&"));
     CHECK(east.pieces[0].address.contains("STYLES=a%20b&"));
 
+    auto tiny = service; // so small pictures that there would be half a million of them
+    tiny.mostPixels = 1;
+    const auto coarse = planOfPicture(tiny, *tiny.find("dzialki"), {}, "EPSG:2178", true, box, 1000, 500);
+    CHECK(coarse.width == 16);
+    CHECK(coarse.height == 8);
+    CHECK(coarse.pieces.size() == 128);
+
     auto old = service;
     old.version = "1.1.1";
     const auto before = planOfPicture(old, *old.find("dzialki"), "s", "EPSG:2178", true, box, 100, 50);

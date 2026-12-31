@@ -413,6 +413,8 @@ struct RawFile {
     std::unordered_map<std::uint64_t, model::InsertClip> clips;  ///< by insert
     std::unordered_map<std::uint64_t, model::InsertClip> imageClips; ///< by image
     std::unordered_set<std::uint64_t> opaqueImages;
+    std::unordered_set<std::uint64_t> wideImages; ///< with a width given; libdxfrw does not tell when there is none
+    std::unordered_set<std::uint64_t> highImages;
     model::ImageSettings imageSettings{};
     std::vector<std::uint64_t> firstHandles; ///< of the first object of every block, which libdxfrw loses
     std::filesystem::path folder;                                ///< of the file
@@ -1164,6 +1166,11 @@ public:
 
     /// The file is known later, from linkImage().
     void addImage(const DRW_Image* data) override {
+        const auto handle = handleOf(*data);
+        if (!raw_.wideImages.contains(handle) || !raw_.highImages.contains(handle) || !std::isfinite(data->sizeu) || !std::isfinite(data->sizev)) {
+            skip("IMAGE");
+            return;
+        }
         model::RasterImage image;
         image.file = std::to_string(data->ref);
         image.pixelsWide = static_cast<int>(std::clamp(data->sizeu, 0.0, 1e9));
@@ -1175,10 +1182,10 @@ public:
         image.brightness = share(data->brightness);
         image.contrast = share(data->contrast);
         image.fade = share(data->fade);
-        if (const auto clip = raw_.imageClips.find(handleOf(*data)); clip != raw_.imageClips.end()) {
+        if (const auto clip = raw_.imageClips.find(handle); clip != raw_.imageClips.end()) {
             image.clip = clip->second;
         }
-        image.transparent = !raw_.opaqueImages.contains(handleOf(*data));
+        image.transparent = !raw_.opaqueImages.contains(handle);
         if (image.isValid()) {
             add(*data, std::move(image));
         } else {
@@ -2726,6 +2733,8 @@ RawFile rawFileOf(const std::string& dxf) {
                 file.blockRecords.emplace_back();
             } else if (value == "LTYPE") {
                 file.linetypes.emplace_back();
+            } else if (value == "IMAGE") {
+                image = {};
             }
         } else if (code == "100") {
             subclass = value;
@@ -2760,6 +2769,10 @@ RawFile rawFileOf(const std::string& dxf) {
             constexpr int kTransparent = 8;
             if (code == "5") {
                 image = handleOf(value);
+            } else if (code == "13") {
+                file.wideImages.insert(image);
+            } else if (code == "23") {
+                file.highImages.insert(image);
             } else if (code == "70" && subclass == "AcDbRasterImage" && (wholeOf<int>(numberOf(value)) & kTransparent) == 0) {
                 file.opaqueImages.insert(image);
             }

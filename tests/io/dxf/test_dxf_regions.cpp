@@ -11,6 +11,7 @@
 #include <catch2/generators/catch_generators.hpp>
 
 #include <array>
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -134,6 +135,20 @@ TEST_CASE("DXF: damaged regions are skipped", "[io][dxf][region]") {
             }
         }
     }
+}
+
+TEST_CASE("DXF: an ellipse with impossible proportions does not hang the program", "[io][dxf][region]") {
+    auto text = contentOf(sample("2018"));
+    const std::string ratio{"06000000000000F03F0B0B110D06636F656467650C"}; // 1.0 at the end of an ellipse
+    const auto at = text.find(ratio);
+    REQUIRE(at != std::string::npos);
+    text.replace(at, 18, "06000000000000F06F"); // 1e231
+    const Written file{"proportions.dxf", text};
+    const auto begun = std::chrono::steady_clock::now();
+    const auto result = dxf::makeDxfReader()->readFile(file.path);
+    CHECK(std::chrono::steady_clock::now() - begun < std::chrono::seconds{10});
+    REQUIRE(result);
+    CHECK(result->document.entities().size() == 2); // without that one
 }
 
 TEST_CASE("DXF: saving over an older file", "[io][dxf]") {

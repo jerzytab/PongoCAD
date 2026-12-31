@@ -11,6 +11,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <regex>
 #include <string>
 #include <vector>
 
@@ -167,6 +168,16 @@ TEST_CASE("DXF keeps pictures with their clips", "[io][dxf][images]") {
     REQUIRE(loaded);
     CHECK(loaded->report.skippedEntities == 0);
     checkSame(original, loaded->document, 1e-8);
+
+    // One without its width is left out, not drawn with an accidental one.
+    const std::regex width{R"((\n *100\r?\nAcDbRasterImage\r?\n(?: *(?!13)\d+\r?\n[^\n]*\n)*) *13\r?\n[^\n]*\n)"};
+    const auto narrower = std::regex_replace(text, width, "$1", std::regex_constants::format_first_only);
+    REQUIRE(narrower.size() < text.size());
+    const auto other = folder.path / "damaged.dxf";
+    std::ofstream{other, std::ios::binary} << narrower;
+    const auto rest = io::dxf::makeDxfReader()->readFile(other);
+    REQUIRE(rest);
+    CHECK(rest->report.skippedEntities == 1);
 
     // Sent alone with its pictures it finds them beside itself.
     fs::create_directories(folder.path / "c");

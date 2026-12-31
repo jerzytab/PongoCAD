@@ -1,6 +1,7 @@
 #include "DxfObjectData.hpp"
 
 #include "DxfObjects.hpp"
+#include "WholeNumber.hpp"
 
 #include <algorithm>
 #include <charconv>
@@ -232,10 +233,10 @@ model::MapContents mapContentsIn(const std::string& dxf) {
         } else if (g.code == "6") {
             out.layers.back().style = g.value;
         } else if (g.code == "70") {
-            const int source = static_cast<int>(std::clamp(numberOf(g.value), 0.0, 4.0));
+            const int source = std::clamp(wholeOf<int>(numberOf(g.value)), 0, 4);
             out.layers.back().source = static_cast<model::MapLayer::Source>(source);
         } else if (g.code == "71") {
-            out.layers.back().fade = static_cast<int>(std::clamp(numberOf(g.value), 0.0, static_cast<double>(model::MapLayer::kMostFade)));
+            out.layers.back().fade = std::clamp(wholeOf<int>(numberOf(g.value)), 0, static_cast<int>(model::MapLayer::kMostFade));
         } else if (g.code == "290") {
             out.layers.back().visible = g.value != "0";
         } else if (g.code == "420") {

@@ -573,6 +573,14 @@ PicturePlan planOfPicture(const MapService& service, const ServiceLayer& layer, 
     }
     constexpr int kLargest = 2048; // many servers are slow or refuse beyond that, also when they do not say so
     const int side = service.mostPixels > 0 ? std::min(kLargest, service.mostPixels) : kLargest;
+    constexpr int kMostInRow = 16; // a server that gives only tiny pictures is not asked thousands of times: the map is coarser
+    if (const int longer = std::max(width, height); longer > side * kMostInRow) {
+        const double shrink = static_cast<double>(side * kMostInRow) / longer;
+        width = std::max(1, static_cast<int>(width * shrink));
+        height = std::max(1, static_cast<int>(height * shrink));
+        out.width = width;
+        out.height = height;
+    }
     const bool isNew = service.version.starts_with("1.3");
     for (int y = 0; y < height; y += side) {
         for (int x = 0; x < width; x += side) {

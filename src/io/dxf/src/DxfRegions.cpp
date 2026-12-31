@@ -272,10 +272,12 @@ public:
             return std::nullopt;
         }
         std::vector<geo::Polyline> loops;
+        constexpr std::size_t kMostSides = 50000; // each is compared with the others
+        std::size_t sides = 0;
         for (const auto& record : records_) {
             if (typeOf(record) == "loop") {
                 auto loop = outline(record);
-                if (!loop) {
+                if (!loop || (sides += loop->vertices.size()) > kMostSides) {
                     return std::nullopt;
                 }
                 loops.push_back(std::move(*loop));
@@ -469,6 +471,9 @@ private:
         } else if (backwards) {
             sweep = -sweep;
         }
+        if (!std::isfinite(a) || !std::isfinite(b) || !std::isfinite(sweep)) {
+            return std::nullopt;
+        }
         const bool round = geo::isClose(a, b, 1e-9 * (1.0 + a));
         const int pieces = std::max(1, static_cast<int>(std::ceil(std::abs(sweep) / (round ? 0.75 * geo::kPi : 0.2))));
         std::vector<double> params;
@@ -476,7 +481,11 @@ private:
             params.push_back(from + sweep * i / pieces);
         }
         if (!round) {
-            params = geo::refinedForArcs(params, 1e-7 * a, at);
+            params = geo::refinedForArcs(params, 1e-7 * std::max(a, b), at);
+            constexpr std::size_t kMostPieces = 1000; // a real ellipse needs fewer than a hundred
+            if (params.size() > kMostPieces) {
+                return std::nullopt;
+            }
         }
         return chain(params, !end, at);
     }
