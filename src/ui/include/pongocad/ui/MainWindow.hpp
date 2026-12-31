@@ -86,6 +86,7 @@ struct FoundFeature;
 struct RepositoryState;
 class HistoryPanel;
 class LibraryPanel;
+class LispDesk;
 class PropertiesPanel;
 class QuickPropertiesPanel;
 struct SearchItem;
@@ -157,6 +158,8 @@ public:
     /// Chooses paths in place of the file dialogs a script opens; none: given up.
     using AskScriptPaths = std::function<QStringList(const QString& kind)>;
     void setScriptPaths(AskScriptPaths ask) { askScriptPaths_ = std::move(ask); }
+    /// In place of the window of (alert).
+    void setLispAlert(std::function<void(const QString&)> tell) { tellFromLisp_ = std::move(tell); }
 
     /// Tooltip for features that are not there yet.
     [[nodiscard]] static QString comingSoonToolTip(const QString& title);
@@ -523,6 +526,10 @@ private:
     [[nodiscard]] ScriptConsent scriptConsent(const automation::ScriptFile& file, const QString& reason);
     /// False when no script has such a command.
     bool runScriptCommand(const QString& name);
+    /// What begins with a bracket is AutoLISP; false when it does not.
+    bool runLisp(const QString& typed);
+    /// Ends its program, unless that is what gives the command.
+    void leaveLisp();
     /// `command` is empty for a file run as a whole.
     void runScript(const automation::ScriptSource& source, const QString& command);
     void finishScript(automation::ScriptRun& run, std::uint64_t revision);
@@ -913,6 +920,8 @@ private:
     bool libraryLoaded_{false}; ///< read when first needed
     bool libraryWaits_{false};  ///< to be shown with the next drawing
     automation::ScriptLibrary* scripts_{nullptr};
+    LispDesk* lisp_{nullptr};
+    std::function<void(const QString&)> tellFromLisp_{};
     AskScriptConsent askScriptConsent_{};
     AskScriptPaths askScriptPaths_{};
     bool propertiesRefreshQueued_{false};

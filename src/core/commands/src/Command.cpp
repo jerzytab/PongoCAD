@@ -1020,6 +1020,9 @@ void UndoStack::undo(model::Document& document) {
         return;
     }
     --currentIndex_;
+    if (groupFrom_) {
+        groupFrom_ = std::min(*groupFrom_, currentIndex_);
+    }
     history_[currentIndex_]->undo(document);
     notifyChanged();
 }
@@ -1036,6 +1039,23 @@ void UndoStack::redo(model::Document& document) {
 void UndoStack::clear() noexcept {
     history_.clear();
     currentIndex_ = 0;
+    groupFrom_.reset();
+}
+
+void UndoStack::closeGroup(std::string description) {
+    const auto from = std::exchange(groupFrom_, std::nullopt);
+    if (!from || currentIndex_ != history_.size() || currentIndex_ < *from + 2) {
+        return; // what can still be done again stays as it is
+    }
+    auto all = std::make_unique<CompositeCommand>(std::move(description));
+    const auto first = history_.begin() + static_cast<std::ptrdiff_t>(*from);
+    for (auto one = first; one != history_.end(); ++one) {
+        all->add(std::move(*one));
+    }
+    history_.erase(first, history_.end());
+    history_.push_back(std::move(all));
+    currentIndex_ = history_.size();
+    notifyChanged();
 }
 
 } // namespace pongocad::core::commands

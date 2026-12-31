@@ -2,6 +2,8 @@
 
 #include <pongocad/automation/PythonFinder.hpp>
 
+#include <pongocad/automation/LispRun.hpp>
+
 #include "Said.hpp"
 
 #include <QDir>
@@ -14,6 +16,7 @@
 #include <QSaveFile>
 
 #include <algorithm>
+#include <memory>
 #include <utility>
 
 namespace pongocad::automation {
@@ -30,9 +33,10 @@ bool samePath(const QString& a, const QString& b) {
 }
 
 /// One word that the command line can take.
-bool isCommandName(const QString& name) {
+bool isCommandName(const QString& name, bool ofLisp) {
     static const QRegularExpression word{QStringLiteral("^\\p{L}[\\p{L}\\p{N}_]+$"), QRegularExpression::UseUnicodePropertiesOption};
-    return word.match(name).hasMatch();
+    static const QRegularExpression looser{QStringLiteral("^[\\p{L}\\p{N}][\\p{L}\\p{N}_-]*$"), QRegularExpression::UseUnicodePropertiesOption};
+    return (ofLisp ? looser : word).match(name).hasMatch();
 }
 
 } // namespace
@@ -72,7 +76,7 @@ void ScriptLibrary::loadFolder() {
     }
     watcher_->addPath(folder_);
     std::vector<ScriptSource> sources;
-    for (const auto& entry : folder.entryInfoList({QStringLiteral("*.py")}, QDir::Files, QDir::Name)) {
+    for (const auto& entry : folder.entryInfoList({QStringLiteral("*.py"), QStringLiteral("*.lsp")}, QDir::Files, QDir::Name)) {
         watcher_->addPath(entry.absoluteFilePath());
         if (auto source = readSource(entry.absoluteFilePath())) {
             sources.push_back(std::move(*source));
@@ -106,6 +110,31 @@ void ScriptLibrary::loadFolder() {
 }
 
 void ScriptLibrary::inspect(std::vector<ScriptSource> sources, std::function<void(std::vector<ScriptFile>)> then) {
+    if (std::ranges::any_of(sources, [](const auto& source) { return isLispFile(source.path); })) {
+        // These need no Python; the others go on without them.
+        auto all = std::make_shared<std::vector<ScriptFile>>(sources.size());
+        std::vector<ScriptSource> others;
+        std::vector<std::size_t> places;
+        for (std::size_t i = 0; i < sources.size(); ++i) {
+            if (isLispFile(sources[i].path)) {
+                all->at(i) = inspectLisp(std::move(sources[i]));
+            } else {
+                others.push_back(std::move(sources[i]));
+                places.push_back(i);
+            }
+        }
+        if (others.empty()) {
+            then(std::move(*all));
+            return;
+        }
+        inspect(std::move(others), [all, places, then = std::move(then)](std::vector<ScriptFile> read) {
+            for (std::size_t i = 0; i < places.size(); ++i) {
+                all->at(places[i]) = std::move(read[i]);
+            }
+            then(std::move(*all));
+        });
+        return;
+    }
     std::vector<ScriptFile> files;
     QJsonArray sent;
     for (auto& source : sources) {
@@ -163,7 +192,7 @@ void ScriptLibrary::inspect(std::vector<ScriptSource> sources, std::function<voi
 }
 
 QString ScriptLibrary::trouble(const ScriptFile& file, const QString& name) const {
-    if (!isCommandName(name)) {
+    if (!isCommandName(name, isLispFile(file.source.path))) {
         return said("“%1” cannot be the name of a command: a single word of letters and digits is needed.").arg(name);
     }
     if (builtIn_(name)) {

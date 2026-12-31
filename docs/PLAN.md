@@ -58,7 +58,7 @@ Specification, architecture and roadmap (version 1.0 of the plan).
 | 0.1 | Prototypus | The first public version, released on 2026-12-29 |
 | 0.2 | Aquaeductus | Connects PongoCAD with other programs and data, as an aqueduct does, and makes everyday drawing quicker |
 | 0.3 | Lingua | Speaks other languages |
-| 0.4 | Inserere | Grows by modules that users make and add |
+| 0.4 | Inserere | Is made of modules, and grows by those that users make and add |
 | 1.0 | Universalis | The official version |
 
 **0.2 Aquaeductus**, in this order
@@ -88,19 +88,24 @@ Specification, architecture and roadmap (version 1.0 of the plan).
     is downloaded in advance. Done.
   - Objects from the internet: WFS, and finding a plot by its number (ULDK). The same applies to them. Done.
   - Left out: GDAL, which reads nearly everything but is large; editing data on a server; services of ArcGIS.
+- Own automation, beside the scripts in Python that there already are:
+  - AutoLISP: running `.lsp` files made for AutoCAD, as far as they use what a 2D drawing has.
+  - Macros: a series of commands under one name.
+  - An editor of scripts in the program.
 
 **0.3 Lingua**
 - More languages of the program, its commands and its help.
 - Languages as packages in the Marketplace, so that anybody can make one.
 
 **0.4 Inserere**
-- An architecture of modules. It is designed at the beginning of 0.4, as much of the program may have to change for it. Open questions:
+- An architecture of modules. It is designed at the beginning of 0.4, as much of the program may have to change for it. It concerns the
+  whole program, not only additions of users. Open questions:
+  - Which parts of PongoCAD itself become modules that can be left out or added later, so that the program takes less room?
   - Python only, or C++ too?
   - What may a module add: panels, buttons, commands, kinds of objects?
   - How is the user protected from a harmful one?
   - How does it keep working when the program changes?
 - Own tools with their own panels and toolbars.
-- LISP, macros and a built-in editor of scripts.
 - Work without a window: converting files, printing to PDF and running scripts from a terminal.
 - The first modules, which show that the architecture works:
   - repeated shapes turned into blocks,
@@ -260,3 +265,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - maps from the internet ([ADR 0153](adr/0153-maps-from-the-internet.md))
   - objects of maps from the internet ([ADR 0154](adr/0154-objects-of-maps-from-the-internet.md))
   - saving an opened DWG in its own file ([ADR 0155](adr/0155-saving-an-opened-dwg.md))
+  - AutoLISP ([ADR 0156](adr/0156-autolisp.md))

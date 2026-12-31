@@ -39,6 +39,8 @@
 #include <system_error>
 #include <utility>
 
+#include "LispDesk.hpp"
+
 namespace pongocad::ui {
 
 namespace {
@@ -359,6 +361,9 @@ void MainWindow::parkDrawing() {
         return;
     }
     // Whatever is under way belongs to this drawing.
+    if (lisp_ != nullptr) {
+        lisp_->leave(); // also when it is the program that opens another one
+    }
     unitsDraft_.reset();
     blockDraft_.reset();
     arrayDraft_.reset();

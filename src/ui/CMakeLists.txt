@@ -91,6 +91,7 @@ add_library(pongocad_ui STATIC
     src/CanvasWidgetOther.cpp
     src/CanvasWidgetOverlays.cpp
     src/CanvasWidgetPaint.cpp
+    src/CanvasWidgetPrograms.cpp
     src/CanvasWidgetTies.cpp
     src/Clipboard.cpp
     src/CommandLineDock.cpp
@@ -291,6 +292,12 @@ add_library(pongocad_ui STATIC
     src/LayoutTabButton.hpp
     src/LayoutTabButton.cpp
     src/LinetypeDialog.cpp
+    src/LispDesk.cpp
+    src/LispDesk.hpp
+    src/LispVariables.cpp
+    src/LispVariables.hpp
+    src/SpokenCommands.cpp
+    src/SpokenCommands.hpp
     src/MeasurePainter.hpp
     src/MeasurePainter.cpp
     src/UnitsDialog.cpp

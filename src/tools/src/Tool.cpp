@@ -128,6 +128,7 @@ std::unique_ptr<Tool> makeTool(ToolKind kind) {
     switch (kind) {
         case ToolKind::None:
         case ToolKind::Script: // needs the script
+        case ToolKind::LispQuestion:
             return nullptr;
         case ToolKind::ConstructionLine:
         case ToolKind::Ray:

@@ -35,6 +35,8 @@
 #include <pongocad/ui/Theme.hpp>
 #include <pongocad/tools/CommandCatalog.hpp>
 
+#include "LispDesk.hpp"
+
 #include <QColorDialog>
 #include <QFileDialog>
 #include <QPlainTextEdit>
@@ -214,6 +216,7 @@ QString popupMenuStyleSheet() {
 MainWindow::~MainWindow() {
     // An answer that is stopped now still looks at the drawing, which goes before the widgets.
     const std::unique_ptr<ChatPanel> first{std::exchange(chatPanel_, nullptr)};
+    const std::unique_ptr<LispDesk> second{std::exchange(lisp_, nullptr)}; // so does a program that still runs
 }
 
 MainWindow::MainWindow(QWidget* parent)
@@ -1240,6 +1243,9 @@ void MainWindow::onCommandSubmitted(const QString& commandText) {
     if (canvasWidget_) {
         canvasWidget_->finishTextEditing();
     }
+    if (runLisp(commandText)) {
+        return;
+    }
     QString upper = commandText.trimmed().toUpper();
     if (upper.isEmpty()) {
         if (canvasWidget_ && canvasWidget_->activeDrawTool() != ActiveDrawTool::None) {
@@ -1275,6 +1281,7 @@ void MainWindow::onCommandSubmitted(const QString& commandText) {
 }
 
 void MainWindow::runCommand(const QString& upper) {
+    leaveLisp();
     const auto* info = tools::findCommand(tools::standardCommands(), upper.toStdString());
     if (info != nullptr) {
         const auto handler = commandHandlers_.find(std::string{info->name});
@@ -1409,7 +1416,7 @@ void MainWindow::registerCommandHandlers() {
     };
 
     on("SCRIPT", [this] {
-        loadScripts(QFileDialog::getOpenFileNames(this, tl("Load Script"), {}, tl("Python scripts (*.py)")));
+        loadScripts(QFileDialog::getOpenFileNames(this, tl("Load Script"), {}, tl("Scripts (*.py *.lsp)")));
     });
     on("LINE", tool(ActiveDrawTool::Line, tl("LINE Specify the first point:")));
     on("CIRCLE", tool(ActiveDrawTool::Circle));

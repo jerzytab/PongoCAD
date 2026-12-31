@@ -74,6 +74,9 @@ add_subdirectory(src/core/snap)
 # Tools module (pure C++23 state machines)
 add_subdirectory(src/tools)
 
+# AutoLISP (pure C++23)
+add_subdirectory(src/lisp)
+
 # IO & UI & App (Qt 6 dependent)
 if(PONGOCAD_BUILD_APP)
     find_package(Qt6 COMPONENTS Core Gui Network Widgets PrintSupport Svg REQUIRED)

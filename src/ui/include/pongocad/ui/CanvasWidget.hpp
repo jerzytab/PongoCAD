@@ -262,6 +262,22 @@ public:
     /// PASTECLIP: asks for a point, except InPlace, which keeps the coordinates.
     void pasteFromClipboard(PasteMode mode);
 
+    // For programs that work with commands as the user does.
+
+    /// Puts a question while the running tool, if any, waits; it goes on afterwards.
+    void askAside(std::unique_ptr<tools::Tool> question);
+    /// The running tool waits for the user to select objects.
+    [[nodiscard]] bool isSelectingForTool() const noexcept { return tool_ != nullptr && awaitingToolSelection_; }
+    /// The running tool takes whole lines.
+    [[nodiscard]] bool takesText() const noexcept { return tool_ != nullptr && !awaitingToolSelection_ && tool_->wantsText(); }
+    /// Exactly this point, whatever snapping and the cursor say.
+    void givePoint(const core::geometry::Vec2& point);
+    /// The object, as if it was pointed at there; without a place, somewhere on it.
+    void givePicked(core::model::EntityId id, std::optional<core::geometry::Vec2> at);
+    [[nodiscard]] std::optional<core::model::EntityId> objectAt(const core::geometry::Vec2& point) const;
+    [[nodiscard]] std::vector<core::model::EntityId> objectsIn(const core::geometry::BoundingBox& window, bool crossing) const;
+    void selectAlso(std::span<const core::model::EntityId> ids);
+
     // Selection & Modify operations (Stage 4)
     [[nodiscard]] std::span<const core::model::EntityId> selectedEntityIds() const noexcept;
     /// Values the tools offer next time: hatch pattern, text height, radius...
@@ -426,6 +442,10 @@ signals:
     void hyperlinkRequested(core::model::EntityId id);
     /// The running tool is done or was given up.
     void toolEnded(tools::ToolKind kind);
+    /// The running tool has got something: a point, a number, a word or Enter.
+    void toolStepped();
+    /// Esc, or something else that gives up what is under way.
+    void givenUp();
     /// The set of selected objects changed (emitted before the next repaint).
     void selectionChanged();
 
@@ -627,6 +647,14 @@ private:
     std::unique_ptr<tools::Tool> tool_{};
     tools::ToolSettings toolSettings_{};
     bool awaitingToolSelection_{false};
+    /// The tool that waits for the answer to a question asked aside.
+    struct Waiting {
+        std::unique_ptr<tools::Tool> tool{};
+        bool selecting{false};
+        tools::PromptChoices choices{};
+    };
+    std::optional<Waiting> waiting_{};
+    std::optional<core::model::EntityId> givenObject_{}; ///< found in place of whatever is under the point
     std::uint64_t reportedSelectionRevision_{0};
 
     core::model::SelectionSet selection_{};

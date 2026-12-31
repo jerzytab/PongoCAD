@@ -1,4 +1,4 @@
-// Scripts in Python: loading, consent, and their commands.
+// Scripts in Python and AutoLISP: loading, consent, and their commands.
 
 #include <pongocad/automation/PythonFinder.hpp>
 #include <pongocad/automation/ScriptRun.hpp>
@@ -10,6 +10,7 @@
 #include <pongocad/ui/MainWindow.hpp>
 #include <pongocad/ui/Plot.hpp>
 
+#include "LispDesk.hpp"
 #include "MainWindowShared.hpp"
 #include "Translated.hpp"
 
@@ -49,7 +50,9 @@ QStringList filesIn(const QMimeData* data, const QString& extension) {
     return out;
 }
 
-const QString kScript = QStringLiteral(".py");
+/// Python and AutoLISP.
+QStringList scriptsIn(const QMimeData* data) { return filesIn(data, QStringLiteral(".py")) + filesIn(data, QStringLiteral(".lsp")); }
+
 const QString kPackage = QStringLiteral(".pongopack");
 
 } // namespace
@@ -69,17 +72,62 @@ void MainWindow::setupScripts() {
         canvasWidget_->setOwnCommands(std::move(own));
     });
     scripts_->loadFolder();
+    lisp_ = new LispDesk{
+        LispDesk::Window{
+            .canvas = *canvasWidget_,
+            .document = document_,
+            .undo = undoStack_,
+            .startCommand = [this](const QString& name) {
+                if (!isCommandAvailable(name)) {
+                    return false;
+                }
+                runCommand(name);
+                return true;
+            },
+            .say = [this](const QString& line) {
+                // Not as a message: "Give:" printed by a program is no question.
+                if (commandDock_) {
+                    commandDock_->appendHistory(line);
+                }
+            },
+            .alert = [this](const QString& text) {
+                if (tellFromLisp_) {
+                    tellFromLisp_(text);
+                } else {
+                    QMessageBox::information(this, QStringLiteral("AutoLISP"), text);
+                }
+            },
+        },
+        scripts_->folder(), this
+    };
+}
+
+bool MainWindow::runLisp(const QString& typed) {
+    if (!typed.trimmed().startsWith(QLatin1Char{'('})) {
+        return false;
+    }
+    if (activeDocTabIndex_ >= 0) {
+        lisp_->setFile(filePath_ ? toQString(*filePath_) : QString{}, documentDisplayName());
+        lisp_->evaluate(typed.trimmed());
+    }
+    return true;
+}
+
+void MainWindow::leaveLisp() {
+    if (lisp_ != nullptr && !lisp_->isGiving()) {
+        lisp_->leave();
+    }
 }
 
 void MainWindow::dragEnterEvent(QDragEnterEvent* event) {
-    if (!filesIn(event->mimeData(), kScript).isEmpty() || !filesIn(event->mimeData(), kPackage).isEmpty()) {
+    if (!scriptsIn(event->mimeData()).isEmpty() || !filesIn(event->mimeData(), kPackage).isEmpty()) {
         event->setDropAction(Qt::CopyAction);
         event->accept();
     }
 }
 
 void MainWindow::dropEvent(QDropEvent* event) {
-    const QStringList scripts = filesIn(event->mimeData(), kScript);
+    const QStringList scripts = scriptsIn(event->mimeData());
     const QStringList packages = filesIn(event->mimeData(), kPackage);
     event->setDropAction(Qt::CopyAction);
     event->accept();
@@ -104,7 +152,9 @@ MainWindow::ScriptConsent MainWindow::scriptConsent(const ScriptFile& file, cons
     QString details = reason.isEmpty() ? QString{} : reason + QStringLiteral("\n\n");
     details += plain ? tl("It adds no command. It runs once, on the open drawing.")
                      : tl("Adds: %1.").arg(brings.join(QStringLiteral(", ")));
-    details += tl(
+    details += automation::isLispFile(file.source.path) ? tl(
+        "\n\nA program in AutoLISP can change the drawing, run commands, and read and write files. Load only programs you trust."
+    ) : tl(
         "\n\nA script can do the same things on the computer as any program, for example read and delete "
         "files. Load only scripts you trust."
     );
@@ -183,7 +233,11 @@ void MainWindow::loadScripts(const QStringList& paths, const QString& reason) {
 bool MainWindow::runScriptCommand(const QString& name) {
     const auto found = scripts_->find(name);
     if (!found) {
-        return false;
+        const bool defined = activeDocTabIndex_ >= 0 && lisp_->defines(name); // by a file loaded with (load)
+        if (defined) {
+            lisp_->call(name);
+        }
+        return defined;
     }
     if (activeDocTabIndex_ < 0) {
         return true;
@@ -268,6 +322,14 @@ QStringList MainWindow::scriptPaths(const QJsonObject& question) {
 }
 
 void MainWindow::runScript(const automation::ScriptSource& source, const QString& command) {
+    if (automation::isLispFile(source.path)) {
+        lisp_->setFile(filePath_ ? toQString(*filePath_) : QString{}, documentDisplayName());
+        if (commandDock_) {
+            commandDock_->setCommand(command.isEmpty() ? QFileInfo{source.path}.fileName() : command);
+        }
+        lisp_->run(source, command);
+        return;
+    }
     const auto python = automation::findPython();
     if (!python) {
         appendHistory(tl("Scripts need Python 3.%1 or newer (python.org).").arg(automation::kOldestPythonMinor));

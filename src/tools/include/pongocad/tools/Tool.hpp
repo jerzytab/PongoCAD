@@ -196,7 +196,8 @@ enum class ToolKind {
     CutClip,
     CopyBase, ///< to the clipboard, with a chosen base point
     Paste,    ///< ToolSettings::pasted
-    Script    ///< a running script; made by the automation module
+    Script,   ///< a running script; made by the automation module
+    LispQuestion ///< of a program in AutoLISP, perhaps while another tool waits for the answer
 };
 
 /// Values remembered between tool runs (like AutoCAD's OFFSETDIST).

@@ -628,6 +628,10 @@ public:
 
     void clear() noexcept;
 
+    /// What is done from now to closeGroup() becomes one step. Undoing in between works step by step.
+    void openGroup() noexcept { groupFrom_ = currentIndex_; }
+    void closeGroup(std::string description);
+
     /// How many constraints the last command broke and so removed; 0 once told.
     [[nodiscard]] std::size_t takeLetGo() noexcept { return std::exchange(letGo_, 0); }
 
@@ -637,6 +641,7 @@ private:
     std::vector<std::unique_ptr<Command>> history_;
     std::size_t currentIndex_{0};
     std::size_t letGo_{0};
+    std::optional<std::size_t> groupFrom_{};
     ChangeListener changeListener_{};
 };
 

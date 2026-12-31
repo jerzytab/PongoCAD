@@ -75,6 +75,36 @@ TEST_CASE("UndoStack boundaries, descriptions and clear", "[core][commands][undo
     CHECK(doc.entityCount() == 1); // clearing history does not touch the document
 }
 
+TEST_CASE("A group of steps is undone at once, whatever was undone within it", "[core][commands][undo]") {
+    Document doc;
+    UndoStack stack;
+    const auto add = [&](double y) { stack.executeAndPush(std::make_unique<AddEntityCommand>(lineAtY(y)), doc); };
+    add(0.0);
+    stack.openGroup();
+    add(1.0);
+    add(2.0);
+    add(3.0);
+    stack.undo(doc);
+    add(4.0);
+    stack.closeGroup("LISP");
+    CHECK(doc.entityCount() == 4);
+    stack.undo(doc);
+    CHECK(doc.entityCount() == 1);
+    stack.redo(doc);
+    CHECK(doc.entityCount() == 4);
+
+    stack.openGroup(); // undoes also what was before it
+    stack.undo(doc);
+    stack.undo(doc);
+    add(5.0);
+    add(6.0);
+    stack.closeGroup("LISP");
+    CHECK(doc.entityCount() == 2);
+    stack.undo(doc);
+    CHECK(doc.entityCount() == 0);
+    CHECK_FALSE(stack.canUndo());
+}
+
 TEST_CASE("UndoStack drops the redo branch after a new command", "[core][commands][undo]") {
     Document doc;
     UndoStack stack;

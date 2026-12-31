@@ -1,10 +1,14 @@
 add_library(pongocad_automation STATIC
+    include/pongocad/automation/LispRun.hpp
+    include/pongocad/automation/LispTool.hpp
     include/pongocad/automation/PythonFinder.hpp
     include/pongocad/automation/ScriptDocument.hpp
     include/pongocad/automation/ScriptFiles.hpp
     include/pongocad/automation/ScriptLibrary.hpp
     include/pongocad/automation/ScriptRun.hpp
     include/pongocad/automation/ScriptTool.hpp
+    src/LispRun.cpp
+    src/LispTool.cpp
     src/PythonFinder.cpp
     src/ScriptDocument.cpp
     src/ScriptLibrary.cpp
@@ -27,6 +31,7 @@ target_link_libraries(pongocad_automation
     PUBLIC
         PongoCAD::core_commands
         PongoCAD::core_model
+        PongoCAD::lisp
         PongoCAD::tools
         Qt6::Core
     PRIVATE

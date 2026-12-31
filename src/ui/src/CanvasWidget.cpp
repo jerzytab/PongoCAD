@@ -500,6 +500,7 @@ void CanvasWidget::setDocumentAndUndoStack(
     otherViews_.clear();
     activeView_.reset();
     // Selection, grips and tools refer to entity ids of the previous document.
+    waiting_.reset();
     tool_.reset();
     awaitingToolSelection_ = false;
     selection_.clear();
@@ -1061,13 +1062,13 @@ public:
     [[nodiscard]] std::optional<core::model::EntityId> pickEntity(
         const core::geometry::Vec2& world
     ) const override {
-        return canvas_.hitTestEntityAtScreen(canvas_.worldToScreen(world));
+        return canvas_.givenObject_ ? canvas_.givenObject_ : canvas_.hitTestEntityAtScreen(canvas_.worldToScreen(world));
     }
 
     [[nodiscard]] std::optional<core::model::EntityId> pickEntityOnAnyLayer(
         const core::geometry::Vec2& world
     ) const override {
-        return canvas_.hitTestEntityAtScreen(canvas_.worldToScreen(world), true);
+        return canvas_.givenObject_ ? canvas_.givenObject_ : canvas_.hitTestEntityAtScreen(canvas_.worldToScreen(world), true);
     }
 
     [[nodiscard]] std::optional<tools::ViewPick> pickThroughView(const core::geometry::Vec2& sheetPoint) const override {
@@ -1145,11 +1146,17 @@ void CanvasWidget::withActiveTool(const std::function<void(tools::Tool&, tools::
     if (tool_ && tool_->isFinished()) {
         const auto kind = tool_->kind();
         tool_.reset();
+        if (auto before = std::exchange(waiting_, std::nullopt)) {
+            tool_ = std::move(before->tool);
+            awaitingToolSelection_ = before->selecting;
+            toolSettings_.choices = std::move(before->choices);
+        }
         emit toolEnded(kind);
     } else if (tool_ && tool_->wantsMoreObjects()) {
         awaitingToolSelection_ = true;
     }
     update();
+    emit toolStepped();
 }
 
 void CanvasWidget::startDrawTool(ActiveDrawTool tool) {
@@ -1171,6 +1178,7 @@ void CanvasWidget::startTool(std::unique_ptr<tools::Tool> tool) {
     trackingPoints_.clear();
     heldCurves_.clear();
     trackingHit_.reset();
+    waiting_.reset();
     tool_.reset();
     stroke_.clear();
     awaitingToolSelection_ = false;
@@ -1357,6 +1365,7 @@ void CanvasWidget::finishActiveTool() {
             tool_.reset();
             emit consoleMessageRequested(tl("Command: <No objects selected>"));
             update();
+            emit toolStepped();
             return;
         }
         withActiveTool([](tools::Tool& t, tools::ToolHost& host) { t.start(host); });
@@ -1366,6 +1375,7 @@ void CanvasWidget::finishActiveTool() {
 }
 
 void CanvasWidget::cancelActiveTool() {
+    emit givenUp();
     if (!stroke_.empty()) {
         stroke_.clear();
         update();
@@ -2996,9 +3006,14 @@ bool CanvasWidget::handleDynamicKeyPress(QKeyEvent* event) {
     if (handleFieldKey(*event)) {
         return true;
     }
+    const QString text = event->text();
     if (dynamicInputActive_) {
         if (key == Qt::Key_Escape) {
             setTypedInput({});
+            return true;
+        }
+        if (dynamicInputText_.startsWith(QLatin1Char{'('}) && !text.isEmpty() && text.at(0).isPrint()) {
+            setTypedInput(dynamicInputText_ + text); // AutoLISP: with spaces, and letters as they are
             return true;
         }
         if (key == Qt::Key_Return || key == Qt::Key_Enter || key == Qt::Key_Space) {
@@ -3057,12 +3072,11 @@ bool CanvasWidget::handleDynamicKeyPress(QKeyEvent* event) {
     }
 
     // Check if the pressed key is a printable command or coordinate character
-    const QString text = event->text();
     if (!text.isEmpty()) {
         const QChar ch = text.at(0);
         const bool isAllowedChar =
             ch.isLetterOrNumber() ||
-            ch == QLatin1Char('_') ||
+            ch == QLatin1Char('_') || ch == QLatin1Char('(') ||
             ch == QLatin1Char('-') ||
             ch == QLatin1Char('+') ||
             ch == QLatin1Char('.') ||
@@ -3107,7 +3121,7 @@ void CanvasWidget::updateDynamicSuggestions() {
         && tool_->numberKind() != tools::NumberKind::Length) {
         return;
     }
-    if (query.at(0).isDigit() || query.startsWith(QLatin1Char('@')) || query.startsWith(QLatin1Char('-')) ||
+    if (query.at(0).isDigit() || query.startsWith(QLatin1Char('(')) || query.startsWith(QLatin1Char('@')) || query.startsWith(QLatin1Char('-')) ||
         query.startsWith(QLatin1Char('+')) || query.startsWith(QLatin1Char('*'))) {
         return;
     }

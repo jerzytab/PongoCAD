@@ -72,6 +72,7 @@ The name comes from *Pongo*, the Latin name of the orangutan you can see in the 
 
 ### Let the computer do the boring part
 - Your own commands in Python (needs Python 3.11 or newer)
+- Programs in AutoLISP (`.lsp`) that calculate, ask and draw with `(command ...)`
 - An optional AI chat that can draw for you, with Claude, Gemini, OpenAI or Ollama. It is off until you
   turn it on. Parts of the drawing and the pictures you attach are then sent to the provider you chose.
 

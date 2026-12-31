@@ -185,6 +185,7 @@ if(TARGET PongoCAD::ui)
         ui/test_multilines_ui.cpp
         ui/test_insert.cpp
         ui/test_scripts_ui.cpp
+        ui/test_lisp_ui.cpp
         ui/test_text_editor.cpp
         ui/test_layer_commands_ui.cpp
         ui/test_ucs_ui.cpp
@@ -289,11 +290,27 @@ if(TARGET PongoCAD::ui)
     endif()
 endif()
 
+add_executable(pongocad_lisp_tests
+    lisp/test_interpreter.cpp
+)
+target_link_libraries(pongocad_lisp_tests
+    PRIVATE
+        PongoCAD::lisp
+        Catch2::Catch2WithMain
+        pongocad_warnings
+        pongocad_sanitizers
+)
+set_target_properties(pongocad_lisp_tests PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
+)
+catch_discover_tests(pongocad_lisp_tests DISCOVERY_MODE PRE_TEST)
+
 # File format tests (native JSON and DXF). Built with the GUI because the io
 # modules use Qt Core.
 if(TARGET PongoCAD::io_native)
     add_executable(pongocad_automation_tests
         automation/main.cpp
+        automation/test_lisp_run.cpp
         automation/test_scripts.cpp
     )
     target_link_libraries(pongocad_automation_tests
