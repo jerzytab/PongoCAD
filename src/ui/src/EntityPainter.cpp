@@ -547,6 +547,22 @@ void EntityPainter::drawPictures(QPainter& painter, const core::model::Entity& e
     }
 }
 
+EntityPainter::Ground EntityPainter::groundOfModel() const {
+    auto out = Ground::Plain;
+    for (const auto& layer : document_.mapContents().layers) {
+        if (!layer.visible || layer.hasObjects()) {
+            continue;
+        }
+        out = Ground::Map;
+        const auto service = MapServiceStore::instance().state({document_, layer}).service;
+        const auto* known = service ? service->find(layer.table) : nullptr;
+        if (known != nullptr && known->opaque) {
+            return Ground::Photo;
+        }
+    }
+    return out;
+}
+
 void EntityPainter::drawPicture(QPainter& painter, const core::model::RasterImage& image) const {
     namespace geo = core::geometry;
     const PictureSource file{image};
@@ -595,14 +611,20 @@ void EntityPainter::drawPicture(QPainter& painter, const core::model::RasterImag
         pieces = store.pieces(file, part, 1.0 / std::max(across, up));
     }
 
-    // Lines of a page are made for white paper.
-    const bool turned = image.page > 0 && image.transparent && !style_.onPaper && !isLight(style_.background);
+    // Lines of a page are made for white paper. Those turned light would be lost on a photo.
+    const bool seeThrough = image.page > 0 && image.transparent;
+    const auto ground = seeThrough ? groundOfModel() : Ground::Plain;
+    const bool turned = seeThrough && ground != Ground::Photo && !style_.onPaper && !isLight(style_.background);
     painter.save();
     painter.setRenderHint(QPainter::SmoothPixmapTransform, style_.printing || !document_.imageSettings().draft);
     if (image.isClipped()) {
         painter.setClipPath(pathOf(image.clipOutline()), Qt::IntersectClip);
     }
     painter.setOpacity(painter.opacity() * (1.0 - image.fade / 100.0));
+    if (ground == Ground::Photo) { // as tracing paper: dark lines are not seen on dark trees
+        constexpr int kVeil = 130;
+        painter.fillPath(pathOf(image.outline()), QColor{255, 255, 255, kVeil});
+    }
     // Measured from a corner of what is seen: far from it numbers lose their ends.
     const auto screen = [&](double x, double y) {
         return worldToScreen(image.toDrawing({x / size.width(), 1.0 - y / size.height()}));
@@ -626,7 +648,7 @@ void EntityPainter::drawPicture(QPainter& painter, const core::model::RasterImag
         QRectF from{(here.x() - piece.part.x()) * sx, (here.y() - piece.part.y()) * sy, here.width() * sx, here.height() * sy};
         const QRectF to = here.translated(-part.x(), -part.y());
         const bool filled = !image.transparent && piece.image.hasAlphaChannel();
-        if (!filled && !turned && image.brightness == core::model::RasterImage::kNormal && image.contrast == core::model::RasterImage::kNormal) {
+        if (!filled && !turned && ground == Ground::Plain && image.brightness == core::model::RasterImage::kNormal && image.contrast == core::model::RasterImage::kNormal) {
             painter.drawImage(to, piece.image, from);
             continue;
         }
@@ -636,6 +658,9 @@ void EntityPainter::drawPicture(QPainter& painter, const core::model::RasterImag
             changed = onWhite(changed);
         } else if (turned) {
             changed = forDark(changed);
+        }
+        if (ground != Ground::Plain) { // the paper of a scan would hide the map
+            changed = turned ? withoutBlack(changed) : withoutWhite(changed);
         }
         painter.drawImage(to, changed, from.translated(-whole.x(), -whole.y()));
     }

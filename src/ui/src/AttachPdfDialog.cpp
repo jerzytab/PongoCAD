@@ -5,6 +5,7 @@
 #include "Translated.hpp"
 
 #include <pongocad/ui/ImageStore.hpp>
+#include <pongocad/ui/ReadPdf.hpp>
 
 #include <QCheckBox>
 #include <QDialogButtonBox>
@@ -15,10 +16,12 @@
 #include <QLocale>
 #include <QPixmap>
 #include <QPushButton>
+#include <QSignalBlocker>
 #include <QSpinBox>
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 namespace pongocad::ui {
@@ -49,8 +52,8 @@ double millimetresOf(const model::DrawingUnits& units) {
 
 } // namespace
 
-AttachPdfDialog::AttachPdfDialog(const QString& file, std::vector<QSizeF> pages, const model::DrawingUnits& units, QWidget* parent)
-    : QDialog{parent}, file_{file}, pages_{std::move(pages)}, units_{units} {
+AttachPdfDialog::AttachPdfDialog(const QString& file, std::vector<QSizeF> pages, const model::DrawingUnits& units, double seenWidth, QWidget* parent)
+    : QDialog{parent}, file_{file}, pages_{std::move(pages)}, units_{units}, seenWidth_{seenWidth} {
     setWindowTitle(tl("Attach PDF"));
     auto* layout = new QVBoxLayout{this};
     preview_ = new QLabel{this};
@@ -84,6 +87,11 @@ AttachPdfDialog::AttachPdfDialog(const QString& file, std::vector<QSizeF> pages,
     size_ = new QLabel{this};
     size_->setObjectName(QStringLiteral("pdfSize"));
     form->addRow(tl("Size in the drawing:"), size_);
+    about_ = new QLabel{this};
+    about_->setObjectName(QStringLiteral("pdfAbout"));
+    about_->setWordWrap(true);
+    about_->hide();
+    form->addRow(about_);
     rotation_ = new AngleSpinBox{units, AngleSpinBox::Kind::Turn, this};
     rotation_->setObjectName(QStringLiteral("pdfRotation"));
     form->addRow(tl("Rotation:"), rotation_);
@@ -114,17 +122,51 @@ AttachPdfDialog::AttachPdfDialog(const QString& file, std::vector<QSizeF> pages,
     layout->addWidget(buttons);
 
     connect(page_, &QSpinBox::valueChanged, this, [this] {
+        proposeScale();
         refresh();
         showPreview();
     });
-    connect(scale_, &QDoubleSpinBox::valueChanged, this, [this] { refresh(); });
+    connect(scale_, &QDoubleSpinBox::valueChanged, this, [this] {
+        ownScale_ = true;
+        about_->hide();
+        refresh();
+    });
     connect(&ImageStore::instance(), &ImageStore::loaded, this, [this](const QString& loaded) {
         if (loaded == file_) {
             showPreview();
         }
     });
+    proposeScale();
     refresh();
     showPreview();
+}
+
+void AttachPdfDialog::proposeScale() {
+    if (ownScale_ || seenWidth_ <= 0.0) {
+        return;
+    }
+    constexpr double kTooSmall = 0.02; // of the view
+    constexpr double kGoodPart = 0.5;
+    const double real = paper().width() * kMillimetresPerInch / millimetresOf(units_);
+    double scale = 1.0;
+    QString about;
+    if (const auto written = scaleOnPdfPage(file_, page_->value())) {
+        scale = *written;
+        about = tl("The scale was read from the page. Check it.");
+    } else if (real < seenWidth_ * kTooSmall) {
+        const double wanted = std::min(seenWidth_ * kGoodPart / real, scale_->maximum());
+        const double power = std::pow(10.0, std::floor(std::log10(wanted)));
+        scale = power * (wanted >= 5.0 * power ? 5.0 : wanted >= 2.0 * power ? 2.0 : 1.0);
+        about = tl("There is no scale on the page. This one only lets the page be seen: type the right one, or fit the page later with two points (FITIMAGE).");
+    }
+    const QSignalBlocker quiet{scale_};
+    scale_->setValue(scale);
+    about_->setText(about);
+    about_->setVisible(!about.isEmpty());
+}
+
+void AttachPdfDialog::proposeFade(int percent) {
+    fade_->setValue(percent);
 }
 
 QSizeF AttachPdfDialog::paper() const {

@@ -25,6 +25,8 @@ constexpr auto kWindows = std::to_array<Translation>({
     {"The scale that the page is drawn in, e.g. 1 : 500 for a map. Then its objects have their real size in the drawing.", "Skala, w jakiej narysowano stronę, np. 1 : 500 dla mapy. Obiekty mają wtedy na rysunku swój prawdziwy rozmiar."},
     {"Size in the drawing:", "Rozmiar na rysunku:"},
     {"The more, the fainter the page and the clearer what you draw on it. You can change it later in Properties.", "Im więcej, tym słabiej widać stronę, a lepiej to, co na niej rysujesz. Zmienisz to później we Właściwościach."},
+    {"The scale was read from the page. Check it.", "Skala została odczytana ze strony. Sprawdź ją."},
+    {"There is no scale on the page. This one only lets the page be seen: type the right one, or fit the page later with two points (FITIMAGE).", "Na stronie nie ma skali. Ta tylko sprawia, że stronę widać: wpisz właściwą albo dopasuj stronę później dwoma punktami (DOPASUJOBRAZ)."},
     {"Without the white of the paper", "Bez białego tła kartki"},
     {"On a dark background dark lines are shown light. Turn it off for scans and photos.", "Na ciemnym tle ciemne linie są pokazane jako jasne. Wyłącz to przy skanach i zdjęciach."},
     {"Lock the page so that it is not moved by accident", "Zablokuj stronę, żeby jej przypadkiem nie przesunąć"},

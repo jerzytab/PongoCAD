@@ -312,6 +312,7 @@ struct ToolSettings {
     std::optional<double> pickedDirection; ///< by PickDirection; radians
     Message pickPrompt;                    ///< what PickPoint asks
     std::optional<core::geometry::Vec2> pickFrom;    ///< what PickPoint measures from; it ends with it
+    std::optional<core::model::RasterImage> pickImage; ///< its frame goes with the cursor of PickPoint; it ends with it
     std::optional<core::geometry::Vec2> pickedPoint; ///< by PickPoint
     bool objectsPicked{false};             ///< PickObjects was not given up
     std::string listing;       ///< what LIST found last

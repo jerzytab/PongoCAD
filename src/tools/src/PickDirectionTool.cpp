@@ -52,6 +52,7 @@ public:
 
     void start(ToolHost& host) override {
         host.settings().pickedPoint.reset();
+        image_ = std::exchange(host.settings().pickImage, std::nullopt);
         if (const auto from = std::exchange(host.settings().pickFrom, std::nullopt)) {
             points_.push_back(*from);
         }
@@ -74,8 +75,16 @@ public:
         if (!points_.empty()) {
             out.shapes.push_back({geo::LineSegment{points_.front(), target}, PreviewStyle::Guide});
         }
+        if (image_) {
+            auto image = *image_;
+            image.position = target;
+            out.shapes.push_back({std::move(image), PreviewStyle::Ghost});
+        }
         return out;
     }
+
+private:
+    std::optional<core::model::RasterImage> image_{};
 };
 
 /// The selecting itself is done by the canvas, before the tool starts.

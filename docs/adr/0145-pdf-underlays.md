@@ -19,6 +19,10 @@ blurred when enlarged.
   have their real size at once.
 - By default the white of the paper is left out. On a dark background the page is turned light, with the same hues, because
   its lines are made for white paper. `TRANSPARENCY` brings the paper back, which suits scans and photos.
+- In the model the scale is proposed: the one written on the page, or, when the page at 1:1 would be too small to see, one that
+  lets it be seen. A page of A3 is 42 cm wide, and a map in metres shows hundreds of them. The frame of the page goes with the cursor.
+- Over a map from the internet the white of the paper is left out also in scans, and pale colours become partly see-through. Over a photo the page
+  keeps its dark lines and lies as if on tracing paper, because light lines are lost there.
 - Files are read by Qt PDF, which uses PDFium. All that the program knows of it is in `ReadPdf.cpp`, so that another library
   can take its place. The program can also be built without it, as MSYS2 has no package with it. Then drawings with pages open and are
   saved without loss, and the pages are shown as missing.

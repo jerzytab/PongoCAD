@@ -118,6 +118,19 @@ TEST_CASE("Two known points put the picture in its place", "[images][tools]") {
     CHECK(geo::areClose(shown(host).u, {20.0, 0.0}));
 }
 
+TEST_CASE("The frame of a picture goes with the cursor until its place is given", "[images][tools]") {
+    FakeHost host;
+    model::RasterImage image;
+    image.u = {20.0, 0.0};
+    image.v = {0.0, 10.0};
+    host.settings().pickImage = image;
+    auto tool = started(ToolKind::PickPoint, host);
+    const auto preview = tool->preview(host.doc, {}, {500.0, 600.0});
+    REQUIRE(preview.shapes.size() == 1);
+    CHECK(geo::areClose(std::get<model::RasterImage>(preview.shapes.front().geometry).position, {500.0, 600.0}));
+    CHECK(started(ToolKind::PickPoint, host)->preview(host.doc, {}, {}).shapes.empty()); // not for the next question
+}
+
 TEST_CASE("Fitting needs a picture", "[images][tools]") {
     FakeHost host;
     CHECK(started(ToolKind::AlignImage, host)->isFinished());

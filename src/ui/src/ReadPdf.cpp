@@ -3,16 +3,42 @@
 #include "Translated.hpp"
 
 #include <QFileInfo>
+#include <QRegularExpression>
+#include <QSet>
 
 #ifdef PONGOCAD_READS_PDF
 #include <QPdfDocument>
 #include <QPdfDocumentRenderOptions>
+#include <QPdfSelection>
 #endif
 
 namespace pongocad::ui {
 
 QString pdfFilter() {
     return tl("PDF files (*.pdf)");
+}
+
+std::optional<double> scaleInText(const QString& text) {
+    static const QRegularExpression kScale{
+        QStringLiteral("(skal\\w*|scale|ma(?:ß|ss)stab)?[\\s:.=-]*(?<![\\d:.,])1\\s?:\\s?(\\d{1,3}(?:[ .\\x{a0}]000)+|\\d{2,7})(?![\\d:]|[.,]\\d)"),
+        QRegularExpression::CaseInsensitiveOption | QRegularExpression::UseUnicodePropertiesOption
+    };
+    QSet<double> named; // with the word before them: these count more
+    QSet<double> all;
+    for (const auto& found : kScale.globalMatch(text)) {
+        auto digits = found.captured(2);
+        digits.removeIf([](QChar c) { return !c.isDigit(); });
+        const double scale = digits.toDouble();
+        if (scale < 10.0) {
+            continue;
+        }
+        all.insert(scale);
+        if (!found.captured(1).isEmpty()) {
+            named.insert(scale);
+        }
+    }
+    const auto& best = named.isEmpty() ? all : named;
+    return best.size() == 1 ? std::optional{*best.begin()} : std::nullopt;
 }
 
 #ifdef PONGOCAD_READS_PDF
@@ -58,6 +84,14 @@ std::expected<std::vector<QSizeF>, QString> pdfPages(const QString& file) {
     return out;
 }
 
+std::optional<double> scaleOnPdfPage(const QString& file, int page) {
+    QPdfDocument document;
+    if (!open(document, file) || page < 1 || page > document.pageCount()) {
+        return std::nullopt;
+    }
+    return scaleInText(document.getAllText(page - 1).text());
+}
+
 std::expected<QImage, QString> readPdfPage(const QString& file, int page, const QSize& whole, const QRect& part) {
     QPdfDocument document;
     if (const auto opened = open(document, file); !opened) {
@@ -92,6 +126,10 @@ bool canReadPdf() noexcept {
 
 std::expected<std::vector<QSizeF>, QString> pdfPages(const QString& /*file*/) {
     return notHere();
+}
+
+std::optional<double> scaleOnPdfPage(const QString& /*file*/, int /*page*/) {
+    return std::nullopt;
 }
 
 std::expected<QImage, QString> readPdfPage(const QString& /*file*/, int /*page*/, const QSize& /*whole*/, const QRect& /*part*/) {

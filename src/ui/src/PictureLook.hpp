@@ -13,4 +13,10 @@ namespace pongocad::ui {
 /// What shows through it is white.
 [[nodiscard]] QImage onWhite(const QImage& picture);
 
+/// White is see-through and pale colours partly, also in scans, whose paper is in the picture. On white it looks as before.
+[[nodiscard]] QImage withoutWhite(const QImage& picture);
+
+/// The same with black, for what was made for a dark background.
+[[nodiscard]] QImage withoutBlack(const QImage& picture);
+
 } // namespace pongocad::ui

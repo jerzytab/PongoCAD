@@ -88,7 +88,10 @@ void MainWindow::askForPdf() {
     }
     // Sheets are in millimetres, whatever the unit of the model.
     const bool onSheet = document_.currentSpace() != core::model::SpaceId{};
-    AttachPdfDialog dialog{file, *pages, onSheet ? core::model::DrawingUnits{} : document_.units(), this};
+    AttachPdfDialog dialog{file, *pages, onSheet ? core::model::DrawingUnits{} : document_.units(), onSheet ? 0.0 : canvasWidget_->viewport().visibleWorldBounds().width(), this};
+    if (!onSheet && !document_.mapContents().layers.empty()) {
+        dialog.proposeFade(0); // on a map the lines are hard enough to see
+    }
     if (dialog.exec() == QDialog::Accepted) {
         pickImagePlace(dialog.image(), dialog.locked());
     }
@@ -98,6 +101,7 @@ void MainWindow::pickImagePlace(const core::model::RasterImage& image, bool lock
     auto& settings = canvasWidget_->toolSettings();
     settings.pickedPoint.reset();
     settings.pickPrompt = image.page > 0 ? "PDFATTACH Specify the lower left corner:" : "IMAGEATTACH Specify the lower left corner:";
+    settings.pickImage = image;
     imageDraft_ = ImageDraft{image, locked};
     canvasWidget_->startDrawTool(tools::ToolKind::PickPoint);
 }
@@ -121,7 +125,7 @@ void MainWindow::attachImage(const core::model::RasterImage& image, bool locked)
     const bool wasEmpty = document_.entityCount() == 0;
     const auto name = QString::fromStdString(image.fileName());
     undoStack_.executeAndPush(core::commands::attachImage(document_, image, locked), document_);
-    if (wasEmpty || !canvasWidget_->viewport().visibleWorldBounds().intersects(image.boundingBox())) {
+    if ((wasEmpty && document_.mapContents().layers.empty()) || !canvasWidget_->viewport().visibleWorldBounds().intersects(image.boundingBox())) {
         canvasWidget_->zoomExtents(); // maps lie far from 0,0
     }
     appendHistory(tl(image.page > 0 ? "PDFATTACH “%1” attached. Fit it with two points: FITIMAGE, list: EXTERNALREFERENCES (XR).%2"

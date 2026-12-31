@@ -2,11 +2,14 @@
 
 #include <pongocad/geodesy/CoordinateSystems.hpp>
 #include <pongocad/io/native/NativeSerializer.hpp>
+#include <pongocad/ui/AttachPdfDialog.hpp>
 #include <pongocad/ui/CanvasWidget.hpp>
 #include <pongocad/ui/DocumentFile.hpp>
+#include <pongocad/ui/ImageStore.hpp>
 #include <pongocad/ui/MainWindow.hpp>
 #include <pongocad/ui/MapServiceStore.hpp>
 #include <pongocad/ui/Plot.hpp>
+#include <pongocad/ui/ReadPdf.hpp>
 
 #include "../../src/ui/src/MapServiceDialog.hpp"
 #include "../../src/ui/src/QgisProject.hpp"
@@ -24,6 +27,7 @@
 #include <QLabel>
 #include <QMessageBox>
 #include <QPainter>
+#include <QPdfWriter>
 #include <QPushButton>
 #include <QSettings>
 #include <QTcpServer>
@@ -309,6 +313,50 @@ TEST_CASE("Maps from the internet are printed, or it is told why not", "[ui][map
     CHECK(isRed(left(paper)));
     CHECK(isBlue(right(paper)));
     CHECK(store.takePrintTroubles().isEmpty());
+}
+
+TEST_CASE("A scanned page of a PDF lets the photo under it be seen", "[ui][map][service][pdf]") {
+    if (!canReadPdf()) {
+        SKIP("built without reading PDF files");
+    }
+    forbidAll();
+    MapServer server;
+    MapServiceStore::instance().allow(server.address());
+    const QTemporaryDir folder;
+    const auto file = folder.filePath(QStringLiteral("szkic.pdf"));
+    {
+        QPdfWriter writer{file};
+        writer.setPageSize(QPageSize{QPageSize::A4});
+        writer.setPageMargins({});
+        QPainter painter{&writer};
+        const auto page = painter.viewport();
+        painter.fillRect(page, Qt::white); // the paper of a scan
+        painter.fillRect(QRect{0, 0, page.width(), page.height() / 4}, Qt::black);
+        painter.drawText(page, Qt::AlignCenter, QStringLiteral("Skala 1:500"));
+    }
+    auto doc = drawing(server);
+    const auto pages = pdfPages(file);
+    REQUIRE(pages);
+    const AttachPdfDialog dialog{file, *pages, doc.units(), 400.0};
+    auto sketch = dialog.image();
+    CHECK(std::abs(sketch.width() - 105.0) < 1.0); // the scale was read
+    sketch.position = {kBorder - 150, 5788000};
+    sketch.fade = 0;
+    doc.addEntity(sketch);
+
+    core::commands::UndoStack undo;
+    CanvasWidget canvas;
+    canvas.setDocumentAndUndoStack(&doc, &undo);
+    canvas.resize(800, 600);
+    canvas.show();
+    canvas.zoomTo({{kBorder - 200, 5787950}, {kBorder + 100, 5788170}});
+    CHECK(eventually([&] { return isRed(colorAt(canvas, {kBorder - 20, 5788080})); }));
+    const geo::Vec2 band{kBorder - 100, 5788135};
+    CHECK(eventually([&] { return colorAt(canvas, band).red() < 40; }));
+    const auto paper = colorAt(canvas, {kBorder - 100, 5788030});
+    CHECK(paper.red() > 180);
+    CHECK(paper.blue() > 90); // lighter than the photo alone, as under tracing paper
+    CHECK(paper.blue() < 180);
 }
 
 TEST_CASE("Addresses that cannot be used are told", "[ui][map][service]") {

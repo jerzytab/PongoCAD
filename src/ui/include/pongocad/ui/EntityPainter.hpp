@@ -111,6 +111,8 @@ private:
     void drawFeatures(QPainter& painter, const io::geo::PlacedMap& map) const;
     [[nodiscard]] std::shared_ptr<const io::geo::PlacedMap> objectsOf(const core::model::MapLayer& layer) const;
     void drawService(QPainter& painter, const core::model::MapLayer& layer) const;
+    enum class Ground { Plain, Map, Photo }; ///< Photo: a map that keeps its colours on a dark background
+    [[nodiscard]] Ground groundOfModel() const;
     void drawPicture(QPainter& painter, const core::model::RasterImage& image) const;
     /// The name of the file, in place of a picture that is not there.
     void drawMissing(QPainter& painter, const core::model::RasterImage& image, const QPen& pen) const;

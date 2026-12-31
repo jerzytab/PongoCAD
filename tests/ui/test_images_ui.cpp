@@ -22,6 +22,7 @@
 #include <QCheckBox>
 #include <QFile>
 #include <QImage>
+#include <QLabel>
 #include <QPainter>
 #include <QPushButton>
 #include <QRadioButton>
@@ -428,6 +429,33 @@ TEST_CASE("Window for a PDF gives the page its real size", "[ui][images][pdf]") 
     CHECK(image.page == 2);
     CHECK_FALSE(image.transparent);
     CHECK(dialog.locked());
+}
+
+TEST_CASE("The scale of a page is read from its text", "[ui][images][pdf]") {
+    CHECK(ui::scaleInText(QStringLiteral("Szkic polowy\nSkala 1:500\n12:30")) == 500.0);
+    CHECK(ui::scaleInText(QStringLiteral("SKALA 1 : 1 000, przekrój 1:50")) == 1000.0);
+    CHECK(ui::scaleInText(QStringLiteral("Mapa 1:10 000")) == 10000.0);
+    CHECK_FALSE(ui::scaleInText(QStringLiteral("1:50, 1:100"))); // which one?
+    CHECK_FALSE(ui::scaleInText(QStringLiteral("godz. 11:45, 1:5, 2021:500")));
+}
+
+TEST_CASE("A page without a scale gets one that lets it be seen on a map", "[ui][images][pdf]") {
+    model::DrawingUnits metres;
+    metres.insertUnit = 6;
+    const auto widthIn = [&](double seen) {
+        const ui::AttachPdfDialog dialog{QStringLiteral("C:/plan.pdf"), {QSizeF{10.0, 5.0}, QSizeF{5.0, 10.0}}, metres, seen};
+        CHECK(dialog.findChild<QLabel*>(QStringLiteral("pdfAbout"))->isHidden() == (seen < 10.0));
+        return dialog.image().u.x;
+    };
+    CHECK(std::abs(widthIn(5.0) - 0.254) < 1e-9); // seen as it is
+    CHECK(std::abs(widthIn(2000.0) - 508.0) < 1e-6); // 1:2000
+    ui::AttachPdfDialog dialog{QStringLiteral("C:/plan.pdf"), {QSizeF{10.0, 5.0}, QSizeF{5.0, 10.0}}, metres, 2000.0};
+    dialog.findChild<QDoubleSpinBox*>(QStringLiteral("pdfScale"))->setValue(250.0);
+    dialog.findChild<QSpinBox*>(QStringLiteral("pdfPage"))->setValue(2);
+    CHECK(std::abs(dialog.image().u.x - 31.75) < 1e-9); // the user's own one stays
+    CHECK(dialog.image().fade == 30);
+    dialog.proposeFade(0);
+    CHECK(dialog.image().fade == 0);
 }
 
 TEST_CASE("Pages of a PDF are saved, listed and changed", "[ui][images][pdf]") {

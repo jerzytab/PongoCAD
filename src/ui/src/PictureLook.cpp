@@ -65,4 +65,25 @@ QImage onWhite(const QImage& picture) {
     return out;
 }
 
+QImage withoutWhite(const QImage& picture) {
+    auto out = picture.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    for (int y = 0; y < out.height(); ++y) {
+        auto* line = reinterpret_cast<QRgb*>(out.scanLine(y));
+        std::for_each(line, line + out.width(), [](QRgb& p) {
+            const int least = std::min({qRed(p), qGreen(p), qBlue(p)});
+            p = qRgba(qRed(p) - least, qGreen(p) - least, qBlue(p) - least, qAlpha(p) - least);
+        });
+    }
+    return out;
+}
+
+QImage withoutBlack(const QImage& picture) {
+    auto out = picture.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    for (int y = 0; y < out.height(); ++y) {
+        auto* line = reinterpret_cast<QRgb*>(out.scanLine(y));
+        std::for_each(line, line + out.width(), [](QRgb& p) { p = qRgba(qRed(p), qGreen(p), qBlue(p), std::max({qRed(p), qGreen(p), qBlue(p)})); });
+    }
+    return out;
+}
+
 } // namespace pongocad::ui
