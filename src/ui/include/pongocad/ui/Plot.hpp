@@ -29,9 +29,9 @@ struct PlotPage {
 );
 
 /// Draws the page as it comes out of the printer. The top left corner of the
-/// sheet is at the origin of the painter.
+/// sheet is at the origin of the painter. A preview does not wait for maps from the internet.
 void paintPage(
-    QPainter& painter, const core::model::Document& document, const PlotPage& page, double pixelsPerMm
+    QPainter& painter, const core::model::Document& document, const PlotPage& page, double pixelsPerMm, bool isPreview = false
 );
 
 /// One file with all the pages, each of its own size.

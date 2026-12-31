@@ -164,7 +164,7 @@ void findMissingImages(const core::model::Document& document, QStringList& missi
     }
     for (const auto& layer : document.mapContents().layers) {
         const auto path = QString::fromStdString(layer.file);
-        if (!QFileInfo::exists(path)) {
+        if (layer.isFile() && !QFileInfo::exists(path)) {
             missing.append(tl("“%1” (%2): this map is missing").arg(QString::fromStdString(layer.name), QDir::toNativeSeparators(path)));
         }
     }

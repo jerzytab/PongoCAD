@@ -1,0 +1,15 @@
+<Capabilities xmlns="http://www.opengis.net/wmts/1.0" xmlns:ows="http://www.opengis.net/ows/1.1" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.0.0">
+  <ows:ServiceIdentification><ows:Title>Orto</ows:Title></ows:ServiceIdentification>
+  <Contents>
+    <Layer><ows:Title>Ortofotomapa</ows:Title><ows:Identifier>ORTO</ows:Identifier>
+      <Style isDefault="true"><ows:Identifier>default</ows:Identifier></Style><Format>image/jpeg</Format>
+      <TileMatrixSetLink><TileMatrixSet>PL</TileMatrixSet><TileMatrixSetLimits>
+        <TileMatrixLimits><TileMatrix>PL:1</TileMatrix><MinTileRow>1</MinTileRow><MaxTileRow>2</MaxTileRow><MinTileCol>1</MinTileCol><MaxTileCol>3</MaxTileCol></TileMatrixLimits>
+      </TileMatrixSetLimits></TileMatrixSetLink><ResourceURL format="image/jpeg" resourceType="tile" template="https://orto.example/{Style}/{TileMatrix}/{TileRow}/{TileCol}.jpg"/></Layer>
+    <TileMatrixSet><ows:Identifier>PL</ows:Identifier><ows:SupportedCRS>urn:ogc:def:crs:EPSG::2180</ows:SupportedCRS>
+      <TileMatrix><ows:Identifier>PL:0</ows:Identifier><ScaleDenominator>3571428.5714285714</ScaleDenominator><TopLeftCorner>850000.0 100000.0</TopLeftCorner>
+        <TileWidth>256</TileWidth><TileHeight>256</TileHeight><MatrixWidth>4</MatrixWidth><MatrixHeight>4</MatrixHeight></TileMatrix>
+      <TileMatrix><ows:Identifier>PL:1</ows:Identifier><ScaleDenominator>1785714.2857142857</ScaleDenominator><TopLeftCorner>850000.0 100000.0</TopLeftCorner>
+        <TileWidth>256</TileWidth><TileHeight>256</TileHeight><MatrixWidth>8</MatrixWidth><MatrixHeight>8</MatrixHeight></TileMatrix>
+    </TileMatrixSet>
+  </Contents></Capabilities>

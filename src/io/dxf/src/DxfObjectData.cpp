@@ -96,6 +96,9 @@ std::string groupsOf(const model::MapContents& map) {
         const int color = (layer.color.r << 16) | (layer.color.g << 8) | layer.color.b;
         out += group(1, layer.name) + group(2, layer.file) + group(3, layer.system) + group(4, layer.table) + group(420, std::to_string(color))
             + group(290, layer.visible ? "1" : "0");
+        if (!layer.isFile()) {
+            out += group(70, std::to_string(static_cast<int>(layer.source))) + group(6, layer.style) + group(71, std::to_string(layer.fade));
+        }
     }
     if (const auto& area = map.area) {
         for (const double value : {area->min.x, area->min.y, area->max.x, area->max.y}) {
@@ -226,6 +229,13 @@ model::MapContents mapContentsIn(const std::string& dxf) {
             out.layers.back().system = g.value;
         } else if (g.code == "4") {
             out.layers.back().table = g.value;
+        } else if (g.code == "6") {
+            out.layers.back().style = g.value;
+        } else if (g.code == "70") {
+            const int source = static_cast<int>(std::clamp(numberOf(g.value), 0.0, 3.0));
+            out.layers.back().source = static_cast<model::MapLayer::Source>(source);
+        } else if (g.code == "71") {
+            out.layers.back().fade = static_cast<int>(std::clamp(numberOf(g.value), 0.0, static_cast<double>(model::MapLayer::kMostFade)));
         } else if (g.code == "290") {
             out.layers.back().visible = g.value != "0";
         } else if (g.code == "420") {

@@ -188,6 +188,7 @@ TEST_CASE("The coordinate system of the map is kept in both formats", "[io][nati
     maps.layers = {
         {.name = "Działki", .file = folder + "/działki 1.shp", .system = "EPSG:2180", .color = {1, 2, 255}, .visible = false},
         {.name = "Drogi", .file = folder + "/drogi.gpkg", .table = "Drogi główne"},
+        {.name = "Orto", .file = "https://mapy.example/wmts?map=a", .table = "ORTO", .source = model::MapLayer::Source::Wmts, .style = "żywy", .fade = 40},
     };
     maps.area = geo::BoundingBox{{7500683.25, 5788489.125}, {7500783.5, 5788589.75}};
     document.setMapContents(maps);

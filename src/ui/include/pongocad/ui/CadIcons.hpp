@@ -116,6 +116,8 @@ enum class CadIconId {
     MapConvert,
     MapLayers,
     MapAdd,
+    MapService,
+    MapFade,
     MapArea,
     MapIdentify,
     MapTake,

@@ -3,14 +3,18 @@
 #include "Translated.hpp"
 #include "ZipFile.hpp"
 
+#include <pongocad/io/geo/MapService.hpp>
+#include <pongocad/ui/MapServiceStore.hpp>
 #include <pongocad/ui/MapStore.hpp>
 
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QUrlQuery>
 #include <QXmlStreamReader>
 
 #include <algorithm>
+#include <iterator>
 #include <utility>
 
 namespace pongocad::ui {
@@ -38,6 +42,38 @@ std::optional<core::geometry::Rgb> colorIn(const QString& text) {
 /// "EPSG:2178" as files of maps tell it.
 std::string systemOf(const QString& name) {
     return name == QLatin1String{"EPSG:4326"} ? std::string{"OGC:CRS84"} : name.startsWith(QLatin1String{"EPSG:"}) ? name.toStdString() : std::string{};
+}
+
+/// "crs=EPSG:2180&layers=a&layers=b&styles=&styles=&url=https://..." as layers of their own; empty when it cannot be used.
+std::vector<QgisLayer> servicesIn(const QString& source, const QgisLayer& like) {
+    using Source = core::model::MapLayer::Source;
+    const QUrlQuery query{source};
+    const auto value = [&](const char* name) { return query.queryItemValue(QLatin1String{name}, QUrl::FullyDecoded); };
+    const auto address = value("url");
+    if (!MapServiceStore::troubleOf(address).isEmpty()) {
+        return {};
+    }
+    auto one = like;
+    one.system.clear();
+    one.table.clear();
+    if (value("type") == QLatin1String{"xyz"}) {
+        one.source = Source::Tiles;
+        one.file = address;
+        one.table = io::geo::tileService(address.toStdString()).layers.front().name;
+        return {one};
+    }
+    one.source = query.hasQueryItem(QStringLiteral("tileMatrixSet")) ? Source::Wmts : Source::Wms;
+    one.file = QString::fromStdString(io::geo::bareAddress(address.toStdString()));
+    const auto layers = query.allQueryItemValues(QStringLiteral("layers"), QUrl::FullyDecoded);
+    const auto styles = query.allQueryItemValues(QStringLiteral("styles"), QUrl::FullyDecoded);
+    std::vector<QgisLayer> out;
+    for (qsizetype i = layers.size() - 1; i >= 0; --i) { // the first one is at the bottom there
+        one.name = layers.size() > 1 ? QStringLiteral("%1 – %2").arg(like.name, layers[i]) : like.name;
+        one.table = layers[i].toStdString();
+        one.style = i < styles.size() ? styles[i].toStdString() : std::string{};
+        out.push_back(one);
+    }
+    return out;
 }
 
 class Reader {
@@ -71,7 +107,7 @@ public:
 private:
     struct Found {
         QString id;
-        QgisLayer layer;
+        std::vector<QgisLayer> layers; ///< many of one service
     };
 
     /// The tree has the order, and what is switched off with the whole group.
@@ -139,7 +175,9 @@ private:
             }
         }
         if (provider == QLatin1String{"ogr"} && isMapFile(parts.front())) {
-            found_.push_back({id, std::move(out)});
+            found_.push_back({id, {std::move(out)}});
+        } else if (auto services = provider == QLatin1String{"wms"} ? servicesIn(source, out) : std::vector<QgisLayer>{}; !services.empty()) {
+            found_.push_back({id, std::move(services)});
         } else if (!out.name.isEmpty()) {
             out_.leftOut << out.name;
         }
@@ -174,13 +212,15 @@ private:
         for (const auto& place : order_) {
             const auto at = std::ranges::find(found_, place.id, &Found::id);
             if (at != found_.end()) {
-                at->layer.visible = place.visible;
-                out_.layers.push_back(std::move(at->layer));
+                for (auto& layer : at->layers) {
+                    layer.visible = place.visible;
+                    out_.layers.push_back(std::move(layer));
+                }
                 found_.erase(at);
             }
         }
         for (auto& rest : found_) {
-            out_.layers.push_back(std::move(rest.layer));
+            std::ranges::move(rest.layers, std::back_inserter(out_.layers));
         }
     }
 

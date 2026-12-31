@@ -84,8 +84,9 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - The panel "Map": SHP and GeoJSON, the project area that limits what is read, zooming, identifying objects, taking over, fields from a file. Done.
   - GeoPackage, which is the main format for exchange with QGIS, projects of QGIS, and exporting from PongoCAD. Done.
   - GML, Polish data of plots and buildings first. Done.
-  - Maps from the internet: WMS and WMTS, then WFS and finding a plot by its number (ULDK). The same applies to them. Nothing is
-    connected before the user adds a service, and maps of OpenStreetMap are only shown, never downloaded in advance.
+  - Maps from the internet: WMS, WMTS and tiles as of OpenStreetMap. Nothing is connected before the user allows a server, and nothing
+    is downloaded in advance. Done.
+  - Objects from the internet: WFS, and finding a plot by its number (ULDK). The same applies to them.
   - Left out: GDAL, which reads nearly everything but is large; editing data on a server; services of ArcGIS.
 
 **0.3 Lingua**
@@ -256,3 +257,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - files of maps under the drawing ([ADR 0150](adr/0150-files-of-maps-under-the-drawing.md))
   - exchange of maps with QGIS ([ADR 0151](adr/0151-exchange-of-maps-with-qgis.md))
   - maps in GML ([ADR 0152](adr/0152-maps-in-gml.md))
+  - maps from the internet ([ADR 0153](adr/0153-maps-from-the-internet.md))

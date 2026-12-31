@@ -4,6 +4,7 @@
 
 #include "MainWindowShared.hpp"
 #include "MapChoiceDialog.hpp"
+#include "MapServiceDialog.hpp"
 #include "QgisProject.hpp"
 #include "Translated.hpp"
 
@@ -17,6 +18,7 @@
 #include <pongocad/ui/CommandLineDock.hpp>
 #include <pongocad/ui/CoordinateSystemDialog.hpp>
 #include <pongocad/ui/MapPanel.hpp>
+#include <pongocad/ui/MapServiceStore.hpp>
 
 #include <QApplication>
 #include <QDir>
@@ -75,6 +77,8 @@ struct MapToAdd {
     std::string system{}; ///< when the project tells it
     std::optional<core::geometry::Rgb> color{};
     bool visible{true};
+    model::MapLayer::Source source{model::MapLayer::Source::File};
+    std::string style{};
 };
 
 /// The user chooses when there are many. `proposed` gets the system of a project, `troubles` what cannot be added.
@@ -88,13 +92,13 @@ std::vector<MapToAdd> mapsIn(const QString& file, QWidget* parent, std::string& 
             return {};
         }
         for (auto& layer : project->layers) {
-            all.push_back({layer.name, layer.file, std::move(layer.table), std::move(layer.system), layer.color, layer.visible});
+            all.push_back({layer.name, layer.file, std::move(layer.table), std::move(layer.system), layer.color, layer.visible, layer.source, std::move(layer.style)});
         }
         if (proposed.empty()) {
             proposed = project->system;
         }
         if (!project->leftOut.isEmpty()) {
-            troubles << tl("Layers of kinds that cannot be read here (images, services, databases): %1").arg(project->leftOut.join(QStringLiteral(", ")));
+            troubles << tl("Layers of kinds that cannot be read here (images, databases, some services): %1").arg(project->leftOut.join(QStringLiteral(", ")));
         }
     } else {
         const auto tables = tablesOfMap(file);
@@ -213,6 +217,22 @@ core::geometry::BoundingBox boxOf(const model::ViewArea& area) {
     return out;
 }
 
+/// A box in degrees, in the drawing.
+core::geometry::BoundingBox boxOnMap(const core::geometry::BoundingBox& degrees, const model::Document& document) {
+    core::geometry::BoundingBox out;
+    const auto way = geodesy::Conversion::fromFile("OGC:CRS84", document.coordinateSystem().code, MapSource{document, {}}.metresPerUnit);
+    constexpr int kSteps = 10;
+    for (int i = 0; way && i <= kSteps; ++i) {
+        for (int k = 0; k <= kSteps; ++k) {
+            const auto at = (*way)({degrees.min.x + degrees.width() * i / kSteps, degrees.min.y + degrees.height() * k / kSteps});
+            if (at && geodesy::isUsedAt(document.coordinateSystem().code, MapSource{document, {}}.metresPerUnit, *at)) {
+                out.expandToInclude(*at); // a map of the whole world would be shown from the moon
+            }
+        }
+    }
+    return out;
+}
+
 } // namespace
 
 void MainWindow::registerMapCommands() {
@@ -220,6 +240,7 @@ void MainWindow::registerMapCommands() {
     commandHandlers_.insert_or_assign("MAPCONVERT", [this] { convertToOtherMap(); });
     commandHandlers_.insert_or_assign("MAP", [this] { toggleMap(); });
     commandHandlers_.insert_or_assign("MAPADD", [this] { askForMaps(); });
+    commandHandlers_.insert_or_assign("MAPSERVICE", [this] { askForMapService(); });
     commandHandlers_.insert_or_assign("MAPAREA", [this] { askForMapArea(); });
     commandHandlers_.insert_or_assign("MAPZOOM", [this] { zoomToMap(); });
     commandHandlers_.insert_or_assign("MAPIDENTIFY", [this] { identifyOnMap(); });
@@ -232,6 +253,7 @@ void MainWindow::addMapMenu(QMenuBar* bar) {
     auto* menu = bar->addMenu(tl("&Map"));
     addMenuItem(menu, tl("Map &Panel"), QStringLiteral("MAP"), CadIconId::MapLayers);
     addMenuItem(menu, tl("&Add Map Files..."), QStringLiteral("MAPADD"), CadIconId::MapAdd);
+    addMenuItem(menu, tl("Add a Map from the I&nternet..."), QStringLiteral("MAPSERVICE"), CadIconId::MapService);
     addMenuItem(menu, tl("Project A&rea"), QStringLiteral("MAPAREA"), CadIconId::MapArea);
     addMenuItem(menu, tl("&Zoom to Layer"), QStringLiteral("MAPZOOM"), CadIconId::ZoomExtents);
     menu->addSeparator();
@@ -345,6 +367,7 @@ void MainWindow::setupMap() {
     addDockWidget(Qt::RightDockWidgetArea, mapPanel_);
     mapPanel_->hide();
     connect(&MapStore::instance(), &MapStore::loaded, this, &MainWindow::showMapToZoom);
+    connect(&MapServiceStore::instance(), &MapServiceStore::loaded, this, &MainWindow::showMapToZoom);
     connect(qGuiApp, &QGuiApplication::applicationStateChanged, mapPanel_, [this](Qt::ApplicationState state) {
         if (state == Qt::ApplicationActive) { // the user may have come back from QGIS
             QTimer::singleShot(0, this, &MainWindow::askForChangedMaps);
@@ -386,6 +409,61 @@ std::unique_ptr<commands::Command> MainWindow::systemForMaps(const std::string& 
     return systemChange(dialog.system(), dialog.unit());
 }
 
+void MainWindow::askForMapService() {
+    if (!isWholeDrawingShown()) {
+        return;
+    }
+    canvasWidget_->cancelActiveTool();
+    MapServiceDialog dialog{this};
+    if (dialog.exec() != QDialog::Accepted) {
+        return;
+    }
+    auto contents = document_.mapContents();
+    std::vector<model::MapLayer> added;
+    for (auto& [layer, opaque] : dialog.chosen()) {
+        layer.name = freeName(QString::fromStdString(layer.name), contents.layers);
+        MapServiceStore::instance().allow(QString::fromStdString(layer.file));
+        // Photos go to the bottom, and lines between them and the files.
+        const auto place = opaque ? contents.layers.end() : std::ranges::find(contents.layers, false, &model::MapLayer::isFile);
+        contents.layers.insert(place, layer);
+        added.push_back(std::move(layer));
+    }
+    putMaps(std::move(contents), added, dialog.proposedSystem());
+}
+
+void MainWindow::askAboutServers() {
+    QStringList servers;
+    for (const auto& layer : document_.mapContents().layers) {
+        const auto address = QString::fromStdString(layer.file);
+        if (!layer.isFile() && layer.visible && MapServiceStore::troubleOf(address).isEmpty() && !MapServiceStore::isAllowed(address)) {
+            servers << MapServiceStore::serverOf(address);
+        }
+    }
+    servers.removeDuplicates();
+    servers.removeIf([this](const QString& server) { return refusedServers_.contains(server); });
+    if (servers.isEmpty() || QApplication::activeModalWidget() != nullptr) {
+        return;
+    }
+    refusedServers_ << servers; // not asked again, whatever the answer; the panel can connect later
+    const auto answer = QMessageBox::question(this, tl("Maps from the Internet"), tl("This drawing shows maps from the internet. Connect to these servers? They will see your IP address and the places on the map that you look at.")
+                                                                              + QStringLiteral("\n\n") + servers.join(QLatin1Char{'\n'}));
+    if (answer != QMessageBox::Yes) {
+        return;
+    }
+    const auto layers = document_.mapContents().layers;
+    for (const auto& layer : layers) {
+        if (const auto address = QString::fromStdString(layer.file); !layer.isFile() && servers.contains(MapServiceStore::serverOf(address))) {
+            MapServiceStore::instance().allow(address);
+        }
+    }
+}
+
+void MainWindow::tellMissingMaps() {
+    if (const auto troubles = MapServiceStore::instance().takePrintTroubles(); !troubles.isEmpty()) {
+        QMessageBox::warning(this, tl("Maps from the Internet"), tl("These maps are not on the printout:") + QStringLiteral("\n\n") + troubles.join(QLatin1Char{'\n'}));
+    }
+}
+
 void MainWindow::addMaps(const QStringList& files) {
     auto contents = document_.mapContents();
     std::string proposed;
@@ -394,6 +472,13 @@ void MainWindow::addMaps(const QStringList& files) {
     for (const auto& chosen : files) {
         auto place = contents.layers.begin();
         for (const auto& one : mapsIn(QDir::cleanPath(QFileInfo{chosen}.absoluteFilePath()), this, proposed, troubles)) {
+            if (one.source != model::MapLayer::Source::File) {
+                model::MapLayer layer{.name = freeName(one.name, contents.layers), .file = one.file.toStdString(), .table = one.table, .visible = one.visible, .source = one.source};
+                layer.style = one.style;
+                added.push_back(layer);
+                place = contents.layers.insert(place, std::move(layer)) + 1;
+                continue;
+            }
             QGuiApplication::setOverrideCursor(Qt::WaitCursor);
             const auto told = one.system.empty() ? systemOfMap(one.file, one.table) : one.system;
             QGuiApplication::restoreOverrideCursor();
@@ -482,6 +567,22 @@ void MainWindow::showMapToZoom() {
         mapToZoom_.reset();
         return;
     }
+    if (!layer->isFile()) {
+        const auto state = MapServiceStore::instance().state({document_, *layer});
+        if (!state.service && state.kind == MapServiceStore::State::Kind::Loading) {
+            return;
+        }
+        mapToZoom_.reset();
+        const auto* known = state.service ? state.service->find(layer->table) : nullptr;
+        const auto box = known != nullptr && known->degrees ? boxOnMap(*known->degrees, document_) : core::geometry::BoundingBox{};
+        if (box.isValid()) {
+            canvasWidget_->rememberView();
+            canvasWidget_->zoomTo(box);
+        } else {
+            appendHistory(state.trouble.isEmpty() ? tl("MAPZOOM It is not known where this map lies.") : tl("MAPZOOM The map cannot be read: %1").arg(state.trouble));
+        }
+        return;
+    }
     const auto reading = MapStore::instance().map({document_, *layer});
     if (!reading.isDone()) {
         return; // it comes back here when it is read
@@ -547,7 +648,7 @@ void MainWindow::identifyOnMap() {
         const double reach = canvasWidget_->viewport().pixelsToWorld(kReachPixels);
         std::vector<FoundFeature> found;
         for (const auto& layer : document_.mapContents().layers) {
-            const auto reading = layer.visible ? MapStore::instance().map({document_, layer}) : MapStore::Reading{};
+            const auto reading = layer.visible && layer.isFile() ? MapStore::instance().map({document_, layer}) : MapStore::Reading{};
             for (const auto index : reading.map ? reading.map->at(*at, reach) : std::vector<std::size_t>{}) {
                 found.push_back({layer.name, reading.map, index});
             }
@@ -572,7 +673,7 @@ void MainWindow::takeFromMap() {
             const auto box = boxOf(*area);
             std::vector<FoundFeature> found;
             for (const auto& layer : document_.mapContents().layers) {
-                const auto reading = layer.visible ? MapStore::instance().map({document_, layer}) : MapStore::Reading{};
+                const auto reading = layer.visible && layer.isFile() ? MapStore::instance().map({document_, layer}) : MapStore::Reading{};
                 for (const auto index : reading.map ? reading.map->touching(box) : std::vector<std::size_t>{}) {
                     found.push_back({layer.name, reading.map, index});
                 }
@@ -730,6 +831,10 @@ void MainWindow::takeFieldsOfMap() {
         return;
     }
     const auto layer = document_.mapContents().layers[mapPanel_->chosenLayer().value_or(0)];
+    if (!layer.isFile()) {
+        appendHistory(tl("MAPFIELDS This map has no fields."));
+        return;
+    }
     QGuiApplication::setOverrideCursor(Qt::WaitCursor);
     const auto reading = MapStore::instance().mapNow({document_, layer});
     QGuiApplication::restoreOverrideCursor();

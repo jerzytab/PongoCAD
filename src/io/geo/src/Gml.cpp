@@ -4,6 +4,7 @@
 #include "FieldKinds.hpp"
 #include "FieldNames.hpp"
 #include "SamePoint.hpp"
+#include "SystemNames.hpp"
 #include "Xml.hpp"
 
 #include <algorithm>
@@ -44,29 +45,6 @@ bool isShape(std::string_view name) noexcept {
 /// Says where the object is, but not what it looks like, or is about the file.
 bool isSkipped(std::string_view name) noexcept {
     return name == "boundedBy" || name == "metaDataProperty";
-}
-
-/// "EPSG:2178" of all the ways in which programs write it. Others stay as they are.
-std::string systemNamed(std::string_view name) {
-    if (name.contains("CRS84")) {
-        return "OGC:CRS84";
-    }
-    constexpr std::string_view kList{"EPSG"};
-    auto at = name.find(kList);
-    at = at == std::string_view::npos ? name.find("epsg") : at;
-    if (at == std::string_view::npos) {
-        return std::string{name};
-    }
-    auto number = name.substr(at + kList.size());
-    number = number.substr(0, number.find(',')); // the system of heights may follow
-    number = number.substr(number.find_last_of(":/#") + 1);
-    const bool isNumber = !number.empty() && number.find_first_not_of("0123456789") == std::string_view::npos;
-    return isNumber ? "EPSG:" + std::string{number} : std::string{name};
-}
-
-/// "urn:ogc:def:crs:EPSG::2178" and "http://www.opengis.net/def/crs/EPSG/0/2178", but not "EPSG:2178".
-bool isByStandard(std::string_view name) noexcept {
-    return name.starts_with("urn:") || name.contains("/def/crs/");
 }
 
 /// Joins pieces of a line, whichever way they run.

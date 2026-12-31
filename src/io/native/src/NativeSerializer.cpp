@@ -2978,6 +2978,10 @@ void readDataSets(const QJsonObject& root, model::Document& document) {
     model::completeDataSets(document);
 }
 
+constexpr std::array<std::pair<std::string_view, model::MapLayer::Source>, 3> kMapSources{{
+    {"wms", model::MapLayer::Source::Wms}, {"wmts", model::MapLayer::Source::Wmts}, {"tiles", model::MapLayer::Source::Tiles}
+}};
+
 /// Since schema 67.
 void readMapContents(const QJsonObject& root, model::Document& document, const std::filesystem::path& folder) {
     const auto map = root.value(QLatin1String{"map"}).toObject();
@@ -2985,7 +2989,13 @@ void readMapContents(const QJsonObject& root, model::Document& document, const s
     for (const auto& value : map.value(QLatin1String{"layers"}).toArray()) {
         const auto object = value.toObject();
         const auto text = [&](const char* key) { return object.value(QLatin1String{key}).toString().toStdString(); };
-        model::MapLayer layer{.name = text("name"), .file = readFile(object, folder), .table = text("table"), .system = text("system")};
+        const auto known = std::ranges::find(kMapSources, text("source"), &std::pair<std::string_view, model::MapLayer::Source>::first);
+        const auto source = known != kMapSources.end() ? known->second : model::MapLayer::Source::File;
+        const bool isFile = source == model::MapLayer::Source::File;
+        model::MapLayer layer{.name = text("name"), .file = isFile ? readFile(object, folder) : text("address"), .table = text("table"), .system = text("system")};
+        layer.source = source;
+        layer.style = text("style");
+        layer.fade = std::clamp(object.value(QLatin1String{"fade"}).toInt(), 0, model::MapLayer::kMostFade);
         layer.visible = object.value(QLatin1String{"visible"}).toBool(true);
         const auto rgb = object.value(QLatin1String{"color"}).toArray();
         const auto part = [&](int i) { return static_cast<std::uint8_t>(std::clamp(rgb.at(i).toInt(), 0, 255)); };
@@ -3011,7 +3021,19 @@ QJsonObject mapObject(const model::MapContents& contents, const std::filesystem:
     QJsonArray layers;
     for (const auto& layer : contents.layers) {
         QJsonObject object{{"name", qstr(layer.name)}, {"color", QJsonArray{layer.color.r, layer.color.g, layer.color.b}}};
-        insertFile(object, layer.file, folder);
+        if (layer.isFile()) {
+            insertFile(object, layer.file, folder);
+        } else {
+            const auto source = std::ranges::find(kMapSources, layer.source, &std::pair<std::string_view, model::MapLayer::Source>::second);
+            object.insert("source", qstr(std::string{source->first}));
+            object.insert("address", qstr(layer.file));
+        }
+        if (!layer.style.empty()) {
+            object.insert("style", qstr(layer.style));
+        }
+        if (layer.fade != 0) {
+            object.insert("fade", layer.fade);
+        }
         if (!layer.table.empty()) {
             object.insert("table", qstr(layer.table));
         }

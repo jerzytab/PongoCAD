@@ -9,7 +9,6 @@
 #include <functional>
 
 class QNetworkAccessManager;
-class QNetworkReply;
 
 namespace pongocad::ui {
 
@@ -34,8 +33,6 @@ public:
     void get(const QString& path, qint64 most, Done done, Progress progress = {});
 
 private:
-    [[nodiscard]] static QString explain(const QNetworkReply& reply);
-
     QUrl root_;
     QNetworkAccessManager* network_{nullptr};
 };

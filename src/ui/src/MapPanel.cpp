@@ -5,12 +5,14 @@
 
 #include <pongocad/ui/CadIcons.hpp>
 #include <pongocad/ui/CoordinateSystemDialog.hpp>
+#include <pongocad/ui/MapServiceStore.hpp>
 
 #include <QAction>
 #include <QColorDialog>
 #include <QDir>
 #include <QHBoxLayout>
 #include <QHeaderView>
+#include <QInputDialog>
 #include <QLabel>
 #include <QLocale>
 #include <QPainter>
@@ -68,6 +70,30 @@ QString detailsOf(const model::MapLayer& layer, const MapStore::Reading& reading
     return out.join(QLatin1Char{'\n'});
 }
 
+QString stateOf(const MapServiceStore::State& state) {
+    using Kind = MapServiceStore::State::Kind;
+    switch (state.kind) {
+        case Kind::NotAllowed: return tl("not connected");
+        case Kind::Loading: return tl("Loading...");
+        case Kind::Trouble: return tl("cannot be read");
+        case Kind::Ready: break;
+    }
+    return tl("image");
+}
+
+QString detailsOf(const model::MapLayer& layer, const MapServiceStore::State& state) {
+    QStringList out{QString::fromStdString(layer.file), tl("Layer of the service: %1").arg(QString::fromStdString(layer.table))};
+    if (state.kind == MapServiceStore::State::Kind::NotAllowed) {
+        out << tl("You have not allowed connecting to this server.");
+    } else if (!state.trouble.isEmpty()) {
+        out << state.trouble;
+    }
+    if (state.service && !state.service->terms.empty()) {
+        out << tl("Terms of use: %1").arg(QString::fromStdString(state.service->terms).left(500));
+    }
+    return out.join(QLatin1Char{'\n'});
+}
+
 QString shownValue(const model::DataField& field, const std::string& value) {
     if (field.kind == model::DataKind::Flag && !value.empty()) {
         return value == model::kDataYes ? tl("Yes") : tl("No");
@@ -103,6 +129,7 @@ MapPanel::MapPanel(Actions actions, QWidget* parent) : QDockWidget{tl("Map"), pa
         }
     });
     connect(&MapStore::instance(), &MapStore::loaded, this, &MapPanel::refresh);
+    connect(&MapServiceStore::instance(), &MapServiceStore::loaded, this, &MapPanel::refresh);
     updateActions();
 }
 
@@ -123,6 +150,7 @@ QWidget* MapPanel::createLayers() {
     };
     const std::vector<QAction*> always{
         command(CadIconId::MapAdd, tl("Add Map Files..."), "MAPADD"),
+        command(CadIconId::MapService, tl("Add a Map from the Internet..."), "MAPSERVICE"),
         command(CadIconId::MapArea, tl("Project Area"), "MAPAREA"),
         command(CadIconId::MapIdentify, tl("Identify Objects"), "MAPIDENTIFY"),
         command(CadIconId::MapTake, tl("Take into the Drawing"), "MAPTAKE"),
@@ -155,19 +183,16 @@ QWidget* MapPanel::createLayers() {
     layout->addWidget(layers_, 1);
 
     auto* zoom = command(CadIconId::ZoomExtents, tl("Zoom to Layer"), "MAPZOOM");
-    auto* fields = command(CadIconId::MapFields, tl("Fields as a Data Set"), "MAPFIELDS");
-    auto* color = add(static_cast<int>(CadIconId::ColorWheel), tl("Color..."), "mapColor", [this] { chooseColor(); });
-    auto* again = add(static_cast<int>(CadIconId::Redraw), tl("Read the File Again"), "mapAgain", [this] {
-        if (const auto at = chosenLayer()) {
-            MapStore::instance().forget(QString::fromStdString(document_->mapContents().layers[*at].file));
-        }
-    });
+    fields_ = command(CadIconId::MapFields, tl("Fields as a Data Set"), "MAPFIELDS");
+    color_ = add(static_cast<int>(CadIconId::ColorWheel), tl("Color..."), "mapColor", [this] { chooseColor(); });
+    fade_ = add(static_cast<int>(CadIconId::MapFade), tl("Fading..."), "mapFade", [this] { chooseFade(); });
+    again_ = add(static_cast<int>(CadIconId::Redraw), tl("Read the File Again"), "mapAgain", [this] { readAgain(); });
     auto* remove = add(static_cast<int>(CadIconId::ModErase), tl("Remove Layer"), "mapRemove", [this] { removeChosen(); });
     up_ = new QAction{tl("Move Up"), this};
     down_ = new QAction{tl("Move Down"), this};
     connect(up_, &QAction::triggered, this, [this] { moveChosen(-1); });
     connect(down_, &QAction::triggered, this, [this] { moveChosen(1); });
-    layerActions_ = {zoom, fields, color, again, remove};
+    layerActions_ = {zoom, fields_, color_, fade_, again_, remove};
     auto* row = new QHBoxLayout;
     row->setSpacing(2);
     for (auto* action : layerActions_) {
@@ -176,7 +201,7 @@ QWidget* MapPanel::createLayers() {
     row->addStretch(1);
     layout->addLayout(row);
     layers_->setContextMenuPolicy(Qt::ActionsContextMenu);
-    layers_->addActions({zoom, fields, color, up_, down_, again, remove});
+    layers_->addActions({zoom, fields_, color_, fade_, up_, down_, again_, remove});
 
     connect(layers_, &QTreeWidget::itemChanged, this, &MapPanel::layerEdited);
     connect(layers_, &QTreeWidget::itemSelectionChanged, this, &MapPanel::updateActions);
@@ -249,13 +274,14 @@ void MapPanel::refresh() {
             row->setFlags(row->flags() | Qt::ItemIsUserCheckable | Qt::ItemIsEditable);
         }
         // A hidden one is not read only to be counted.
-        const auto reading = layer.visible ? MapStore::instance().map({*document_, layer}) : MapStore::Reading{};
+        const auto reading = layer.visible && layer.isFile() ? MapStore::instance().map({*document_, layer}) : MapStore::Reading{};
+        const auto service = layer.visible && !layer.isFile() ? MapServiceStore::instance().state({*document_, layer}) : MapServiceStore::State{};
         row->setText(0, QString::fromStdString(layer.name));
-        row->setIcon(0, colorIcon(layer.color));
+        row->setIcon(0, layer.isFile() ? colorIcon(layer.color) : CadIcons::icon(CadIconId::MapService, 16));
         row->setCheckState(0, layer.visible ? Qt::Checked : Qt::Unchecked);
-        row->setText(1, layer.visible ? stateOf(reading) : tl("hidden"));
+        row->setText(1, !layer.visible ? tl("hidden") : layer.isFile() ? stateOf(reading) : stateOf(service));
         for (int column = 0; column < 2; ++column) {
-            row->setToolTip(column, detailsOf(layer, reading));
+            row->setToolTip(column, layer.isFile() ? detailsOf(layer, reading) : detailsOf(layer, service));
         }
     }
     if (layers_->topLevelItemCount() > 0 && !chosen) {
@@ -278,6 +304,13 @@ void MapPanel::updateActions() {
     for (auto* action : layerActions_) {
         action->setEnabled(at.has_value());
     }
+    const auto* layer = at ? &document_->mapContents().layers[*at] : nullptr;
+    const bool isFile = layer == nullptr || layer->isFile();
+    fields_->setVisible(isFile);
+    color_->setVisible(isFile);
+    fade_->setVisible(!isFile);
+    const bool allowed = isFile || MapServiceStore::isAllowed(QString::fromStdString(layer->file));
+    again_->setText(isFile ? tl("Read the File Again") : allowed ? tl("Download Again") : tl("Connect to %1").arg(MapServiceStore::serverOf(QString::fromStdString(layer->file))));
     up_->setEnabled(at && *at > 0);
     down_->setEnabled(at && *at + 1 < document_->mapContents().layers.size());
 }
@@ -342,6 +375,34 @@ void MapPanel::chooseColor() {
             const auto part = [](int value) { return static_cast<std::uint8_t>(value); };
             layer.color = {part(color.red()), part(color.green()), part(color.blue())};
         });
+    }
+}
+
+void MapPanel::chooseFade() {
+    const auto at = chosenLayer();
+    if (!at) {
+        return;
+    }
+    bool ok = false;
+    const int fade = QInputDialog::getInt(this, tl("Fading of the Map"), tl("How much the map is faded, in percent:"), document_->mapContents().layers[*at].fade, 0, model::MapLayer::kMostFade, 10, &ok);
+    if (ok) {
+        changeChosen([&](model::MapLayer& layer) { layer.fade = fade; });
+    }
+}
+
+void MapPanel::readAgain() {
+    const auto at = chosenLayer();
+    if (!at) {
+        return;
+    }
+    const auto layer = document_->mapContents().layers[*at];
+    const auto address = QString::fromStdString(layer.file);
+    if (layer.isFile()) {
+        MapStore::instance().forget(address);
+    } else if (MapServiceStore::isAllowed(address)) {
+        MapServiceStore::instance().forget(layer.file);
+    } else {
+        MapServiceStore::instance().allow(address); // the button says to which server
     }
 }
 

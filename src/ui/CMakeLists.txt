@@ -254,6 +254,7 @@ add_library(pongocad_ui STATIC
     src/ReferencesDialog.cpp
     include/pongocad/ui/ImageStore.hpp
     include/pongocad/ui/MapStore.hpp
+    include/pongocad/ui/MapServiceStore.hpp
     include/pongocad/ui/MapPanel.hpp
     include/pongocad/ui/AttachImageDialog.hpp
     src/AttachImageDialog.cpp
@@ -266,6 +267,11 @@ add_library(pongocad_ui STATIC
     src/AttributeDialogs.cpp
     src/ImageStore.cpp
     src/MapStore.cpp
+    src/MapServiceStore.cpp
+    src/MapServiceDialog.cpp
+    src/MapServiceDialog.hpp
+    src/NetworkTrouble.cpp
+    src/NetworkTrouble.hpp
     src/MapChoiceDialog.cpp
     src/MapChoiceDialog.hpp
     src/QgisProject.cpp

@@ -2,6 +2,7 @@
 
 #include <pongocad/ui/CanvasColors.hpp>
 #include <pongocad/ui/ImageStore.hpp>
+#include <pongocad/ui/MapServiceStore.hpp>
 #include <pongocad/ui/MapStore.hpp>
 
 #include "GradientBrush.hpp"
@@ -38,7 +39,7 @@ namespace pongocad::ui {
 EntityPainter::EntityPainter(
     const core::model::Document& document, const Viewport& view, GlyphPainter& glyphs, const DrawStyle& style
 )
-    : document_{document}, view_{view}, glyphs_{glyphs}, style_{style}, visible_{view.visibleWorldBounds()} {}
+    : document_{document}, view_{view}, glyphs_{glyphs}, style_{style}, visible_{view.visibleWorldBounds()}, whole_{visible_} {}
 
 QPointF EntityPainter::worldToScreen(const core::geometry::Vec2& world) const noexcept {
     return view_.worldToScreen(world);
@@ -885,6 +886,10 @@ void EntityPainter::drawModelIn(QPainter& painter, const core::model::SheetView&
         {std::max(shown.min.x, model.visible_.min.x), std::max(shown.min.y, model.visible_.min.y)},
         {std::min(shown.max.x, model.visible_.max.x), std::min(shown.max.y, model.visible_.max.y)}
     };
+    model.whole_ = {
+        {std::max(view.modelBox().min.x, model.whole_.min.x), std::max(view.modelBox().min.y, model.whole_.min.y)},
+        {std::min(view.modelBox().max.x, model.whole_.max.x), std::min(view.modelBox().max.y, model.whole_.max.y)}
+    };
     painter.save();
     if (view.isClipped()) {
         painter.setClipPath(pathOf(view.corners()), Qt::IntersectClip);
@@ -892,6 +897,7 @@ void EntityPainter::drawModelIn(QPainter& painter, const core::model::SheetView&
         painter.setClipRect(seen, Qt::IntersectClip);
     }
     model.drawSpace(painter, core::model::SpaceId::model());
+    model.drawMapCredits(painter, seen);
     painter.restore();
 }
 
@@ -916,6 +922,10 @@ void EntityPainter::drawMaps(QPainter& painter) const {
         if (!layer.visible) {
             continue;
         }
+        if (!layer.isFile()) {
+            drawService(painter, layer);
+            continue;
+        }
         const MapSource source{document_, layer};
         auto& store = MapStore::instance();
         if (const auto reading = style_.printing ? store.mapNow(source) : store.map(source); reading.map) {
@@ -928,6 +938,71 @@ void EntityPainter::drawMaps(QPainter& painter) const {
         const std::array corners{map.area->min, core::geometry::Vec2{map.area->max.x, map.area->min.y}, map.area->max, core::geometry::Vec2{map.area->min.x, map.area->max.y}};
         painter.drawPath(pathOf(corners));
     }
+    painter.restore();
+}
+
+void EntityPainter::drawService(QPainter& painter, const core::model::MapLayer& layer) const {
+    constexpr double kDotsPerMm = 200.0 / 25.4; // signs and letters of a map keep a size that can be read
+    double sharp = view_.pixelsPerUnit() * painter.device()->devicePixelRatioF();
+    if (style_.printing && style_.pixelsPerMm > kDotsPerMm) {
+        sharp *= kDotsPerMm / style_.pixelsPerMm;
+    }
+    auto& store = MapServiceStore::instance();
+    const ServiceSource source{document_, layer};
+    const auto picture = style_.waiting ? store.pictureNow(source, whole_, sharp) : store.picture(source, whole_, sharp);
+    if (!picture || picture->image.isNull()) {
+        return;
+    }
+    const auto& box = picture->box;
+    const auto seen = area();
+    const double across = picture->image.width() / box.width(); // pixels of it in a unit of the drawing
+    const double up = picture->image.height() / box.height();
+    const QRectF wanted{QPointF{(seen.min.x - box.min.x) * across, (box.max.y - seen.max.y) * up}, QPointF{(seen.max.x - box.min.x) * across, (box.max.y - seen.min.y) * up}};
+    const QRect part = (wanted & QRectF{picture->image.rect()}).toAlignedRect().adjusted(-1, -1, 1, 1) & picture->image.rect();
+    if (part.isEmpty()) {
+        return;
+    }
+    const auto screen = [&](double x, double y) { return worldToScreen({box.min.x + x / across, box.max.y - y / up}); };
+    const QPointF corner = screen(part.x(), part.y()); // far from it numbers lose their ends
+    const QPointF right = (screen(part.x() + part.width(), part.y()) - corner) / part.width();
+    const QPointF down = (screen(part.x(), part.y() + part.height()) - corner) / part.height();
+    painter.save();
+    painter.setRenderHint(QPainter::SmoothPixmapTransform);
+    painter.setOpacity(painter.opacity() * (1.0 - layer.fade / 100.0));
+    painter.setTransform(QTransform{right.x(), right.y(), down.x(), down.y(), corner.x(), corner.y()}, true);
+    // Lines of a transparent map are made for white paper.
+    if (!picture->opaque && !style_.onPaper && !isLight(style_.background)) {
+        painter.drawImage(QPointF{}, forDark(picture->image.copy(part)));
+    } else {
+        painter.drawImage(QRectF{QPointF{}, QSizeF{part.size()}}, picture->image, QRectF{part});
+    }
+    painter.restore();
+}
+
+void EntityPainter::drawMapCredits(QPainter& painter, const QRectF& place) const {
+    QStringList credits;
+    for (const auto& layer : document_.mapContents().layers) {
+        const auto service = layer.visible && !layer.isFile() ? MapServiceStore::instance().state({document_, layer}).service : nullptr;
+        const auto* known = service ? service->find(layer.table) : nullptr;
+        if (known != nullptr && !known->attribution.empty()) {
+            credits << QString::fromStdString(known->attribution);
+        }
+    }
+    credits.removeDuplicates();
+    if (credits.isEmpty()) {
+        return;
+    }
+    constexpr double kHeightMm = 2.0;
+    painter.save();
+    auto font = painter.font();
+    font.setPixelSize(std::max(1, style_.pixelsPerMm > 0.0 ? qRound(kHeightMm * style_.pixelsPerMm) : 11));
+    painter.setFont(font);
+    const double room = font.pixelSize() * 0.4;
+    const auto text = credits.join(QStringLiteral(" | "));
+    auto words = painter.boundingRect(place.adjusted(room, room, -room, -room), static_cast<int>((Qt::AlignRight | Qt::AlignBottom).toInt()), text);
+    painter.fillRect(words.adjusted(-room, -room / 2, room, room / 2), QColor{255, 255, 255, 190});
+    painter.setPen(QColor{40, 40, 40});
+    painter.drawText(words, static_cast<int>((Qt::AlignRight | Qt::AlignBottom).toInt()), text);
     painter.restore();
 }
 

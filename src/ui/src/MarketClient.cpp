@@ -1,5 +1,6 @@
 #include <pongocad/ui/MarketClient.hpp>
 
+#include "NetworkTrouble.hpp"
 #include "Translated.hpp"
 
 #include <QHostAddress>
@@ -37,27 +38,6 @@ bool MarketClient::isAllowed(const QUrl& url) {
     return url.isValid() && (url.scheme() == QStringLiteral("https") || (url.scheme() == QStringLiteral("http") && here));
 }
 
-QString MarketClient::explain(const QNetworkReply& reply) {
-    switch (reply.error()) {
-        case QNetworkReply::ContentNotFoundError:
-            return tl("This file is not on the server.");
-        case QNetworkReply::HostNotFoundError:
-        case QNetworkReply::ConnectionRefusedError:
-        case QNetworkReply::NetworkSessionFailedError:
-        case QNetworkReply::TemporaryNetworkFailureError:
-            return tl("Cannot connect to the server. Check your internet connection.");
-        case QNetworkReply::TimeoutError:
-        case QNetworkReply::OperationCanceledError: // what the transfer timeout ends with
-            return tl("The server takes too long to answer.");
-        case QNetworkReply::SslHandshakeFailedError:
-            return tl("A secure connection to the server could not be made.");
-        case QNetworkReply::InsecureRedirectError:
-            return tl("The server redirects to another address, so the download was stopped.");
-        default:
-            return tl("The download failed: %1").arg(reply.errorString());
-    }
-}
-
 void MarketClient::get(const QString& path, qint64 most, Done done, Progress progress) {
     const QUrl url = root_.resolved(QUrl{path});
     if (!isAllowed(url)) {
@@ -88,7 +68,7 @@ void MarketClient::get(const QString& path, qint64 most, Done done, Progress pro
         if (*tooLong) {
             done(std::unexpected{tl("The file on the server is larger than it should be. The download was stopped.")});
         } else if (reply->error() != QNetworkReply::NoError) {
-            done(std::unexpected{explain(*reply)});
+            done(std::unexpected{networkTrouble(*reply)});
         } else {
             done(reply->readAll());
         }

@@ -57,6 +57,8 @@ private:
     void removeChosen();
     void moveChosen(int by);
     void chooseColor();
+    void chooseFade();
+    void readAgain();
     void updateActions();
     void foundChosen();
     [[nodiscard]] std::optional<std::size_t> chosenFound() const;
@@ -71,6 +73,10 @@ private:
     QLabel* foundTitle_{nullptr};
     QTreeWidget* values_{nullptr};
     std::vector<QAction*> layerActions_{}; ///< for the chosen layer
+    QAction* fields_{nullptr};
+    QAction* color_{nullptr};
+    QAction* fade_{nullptr};
+    QAction* again_{nullptr};
     QAction* up_{nullptr};
     QAction* down_{nullptr};
     QAction* takeFound_{nullptr};

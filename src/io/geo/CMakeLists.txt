@@ -6,6 +6,7 @@ add_library(pongocad_io_geo STATIC
     src/PlacedMap.cpp
     include/pongocad/io/geo/GeoPackage.hpp
     include/pongocad/io/geo/MapExport.hpp
+    include/pongocad/io/geo/MapService.hpp
     include/pongocad/io/geo/Gml.hpp
     src/Arcs.cpp
     src/Arcs.hpp
@@ -22,10 +23,13 @@ add_library(pongocad_io_geo STATIC
     src/Letters.cpp
     src/Letters.hpp
     src/MapExport.cpp
+    src/MapService.cpp
     src/Rings.cpp
     src/Rings.hpp
     src/SamePoint.hpp
     src/ShapeFile.cpp
+    src/SystemNames.cpp
+    src/SystemNames.hpp
     src/ShapeFileWriter.cpp
     src/Xml.cpp
     src/Xml.hpp

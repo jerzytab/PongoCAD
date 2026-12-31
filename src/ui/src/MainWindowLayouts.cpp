@@ -376,6 +376,7 @@ bool MainWindow::publishLayouts(const QString& path) {
         QMessageBox::warning(this, tl("Publish"), done.error());
         return false;
     }
+    tellMissingMaps();
     rememberFolder(path);
     appendHistory(tl("Saved: %1 (pages: %2)").arg(QDir::toNativeSeparators(path)).arg(pages.size()));
     return true;
@@ -455,6 +456,7 @@ void MainWindow::plot(bool toPdf) {
         return;
     }
     appendHistory(message);
+    tellMissingMaps();
 }
 
 } // namespace pongocad::ui

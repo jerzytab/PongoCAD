@@ -122,6 +122,8 @@ const char* svgIconName(CadIconId id) {
         case CadIconId::MapConvert: return "map-convert";
         case CadIconId::MapLayers: return "map-layers";
         case CadIconId::MapAdd: return "map-add";
+        case CadIconId::MapService: return "map-service";
+        case CadIconId::MapFade: return "map-fade";
         case CadIconId::MapArea: return "map-area";
         case CadIconId::MapIdentify: return "map-identify";
         case CadIconId::MapTake: return "map-take";

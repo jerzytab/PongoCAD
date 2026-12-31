@@ -660,6 +660,11 @@ private:
     void setupMap();
     void toggleMap();
     void askForMaps();
+    void askForMapService();
+    /// Before the maps from the internet of a drawing from somebody else are shown.
+    Q_INVOKABLE void askAboutServers();
+    /// After printing: which maps are not there.
+    void tellMissingMaps();
     Q_INVOKABLE void addMaps(const QStringList& files);
     void putMaps(core::model::MapContents contents, const std::vector<core::model::MapLayer>& added, const std::string& proposed);
     void zoomToMap();
@@ -880,6 +885,7 @@ private:
     HistoryPanel* historyPanel_{nullptr};
     CommitPanel* commitPanel_{nullptr};
     MapPanel* mapPanel_{nullptr};
+    QStringList refusedServers_{}; ///< of maps, already asked about
     std::optional<std::pair<std::string, std::string>> mapToZoom_{}; ///< the file and its layer to be seen when they are read
     std::uint64_t pastChangeRevision_{0}; ///< of the drawing it is shown over
     QAction* commitAction_{nullptr}; ///< in the toolbar; tells that something waits

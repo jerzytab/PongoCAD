@@ -1395,8 +1395,10 @@ public:
         doc.setCoordinateSystem(raw_.coordinateSystem);
         auto maps = raw_.maps;
         for (auto& layer : maps.layers) {
-            const auto file = referencePath(layer.file, raw_.folder).generic_u8string();
-            layer.file.assign(file.begin(), file.end());
+            if (layer.isFile()) {
+                const auto file = referencePath(layer.file, raw_.folder).generic_u8string();
+                layer.file.assign(file.begin(), file.end());
+            }
         }
         doc.setMapContents(std::move(maps));
 
@@ -2912,6 +2914,7 @@ RawFile prepareFile(const std::filesystem::path& path) {
         layer.name = codec.toUtf8(layer.name);
         layer.file = codec.toUtf8(layer.file);
         layer.table = codec.toUtf8(layer.table);
+        layer.style = codec.toUtf8(layer.style);
     }
     for (auto& set : file.dataSets) {
         set.name = codec.toUtf8(set.name);

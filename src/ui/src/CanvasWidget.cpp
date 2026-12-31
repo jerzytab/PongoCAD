@@ -12,6 +12,7 @@
 #include <pongocad/core/model/Lasso.hpp>
 #include <pongocad/core/text/Language.hpp>
 #include <pongocad/ui/ImageStore.hpp>
+#include <pongocad/ui/MapServiceStore.hpp>
 #include <pongocad/ui/MapStore.hpp>
 #include <pongocad/ui/TextEditor.hpp>
 #include <pongocad/ui/Theme.hpp>
@@ -89,6 +90,7 @@ CadIconId commandIcon(std::string_view name) noexcept {
         {"MAPSYSTEM", CadIconId::MapSystem},
         {"MAP", CadIconId::MapLayers},
         {"MAPADD", CadIconId::MapAdd},
+        {"MAPSERVICE", CadIconId::MapService},
         {"MAPAREA", CadIconId::MapArea},
         {"MAPIDENTIFY", CadIconId::MapIdentify},
         {"MAPTAKE", CadIconId::MapTake},
@@ -328,6 +330,7 @@ CanvasWidget::CanvasWidget(QWidget* parent)
     };
     connect(&ImageStore::instance(), &ImageStore::loaded, this, readNow);
     connect(&MapStore::instance(), &MapStore::loaded, this, readNow);
+    connect(&MapServiceStore::instance(), &MapServiceStore::loaded, this, readNow);
 
     // Resting on an OSNAP point for half a second acquires it for tracking.
     acquireTimer_ = new QTimer{this};
@@ -1006,7 +1009,7 @@ void CanvasWidget::updateActiveSnap() {
     engine.setMapLines([this](const core::geometry::Vec2& at, double reach) {
         std::vector<core::model::EntityGeometry> found;
         for (const auto& layer : document_->mapContents().layers) {
-            if (const auto reading = layer.visible ? MapStore::instance().map({*document_, layer}) : MapStore::Reading{}; reading.map) {
+            if (const auto reading = layer.visible && layer.isFile() ? MapStore::instance().map({*document_, layer}) : MapStore::Reading{}; reading.map) {
                 std::ranges::move(reading.map->near(at, reach), std::back_inserter(found));
             }
         }
@@ -2009,7 +2012,7 @@ core::geometry::BoundingBox CanvasWidget::mapExtents() const {
         return out;
     }
     for (const auto& layer : document_->mapContents().layers) {
-        if (const auto reading = layer.visible ? MapStore::instance().map({*document_, layer}) : MapStore::Reading{}; reading.map) {
+        if (const auto reading = layer.visible && layer.isFile() ? MapStore::instance().map({*document_, layer}) : MapStore::Reading{}; reading.map) {
             out.expandToInclude(reading.map->boundingBox());
         }
     }

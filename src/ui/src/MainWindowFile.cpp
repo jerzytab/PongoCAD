@@ -150,6 +150,9 @@ void MainWindow::updateDocumentTitle() {
     followRepository();
     if (mapPanel_ != nullptr) {
         mapPanel_->setDrawing(activeDocTabIndex_ >= 0 ? &document_ : nullptr);
+        if (std::ranges::contains(document_.mapContents().layers, false, &core::model::MapLayer::isFile)) {
+            QMetaObject::invokeMethod(this, &MainWindow::askAboutServers, Qt::QueuedConnection);
+        }
     }
     if (historyPanel_ != nullptr) {
         historyPanel_->setDrawing(activeDocTabIndex_ >= 0 && filePath_ ? toQString(*filePath_) : QString{});

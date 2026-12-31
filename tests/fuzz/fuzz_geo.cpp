@@ -2,11 +2,37 @@
 #include "../../src/io/geo/src/Binary.hpp"
 
 #include <pongocad/io/geo/Gml.hpp>
+#include <pongocad/io/geo/MapService.hpp>
 #include <pongocad/io/geo/PlacedMap.hpp>
 
 #include <cstddef>
 #include <cstdint>
 #include <string_view>
+
+namespace {
+
+/// What a service says of itself, and what it would be asked for.
+void useService(std::string_view text) {
+    using namespace pongocad::io::geo;
+    static_cast<void>(troubleToldBy(text));
+    const auto service = readMapService(text, "https://a.example/b?c=d", [](const std::string& system) { return system.ends_with('0'); });
+    if (!service) {
+        return;
+    }
+    const pongocad::core::geometry::BoundingBox box{{100000, 200000}, {101000, 200500}};
+    std::size_t left = 20;
+    for (const auto& layer : service->layers) {
+        if (left-- == 0) {
+            return;
+        }
+        static_cast<void>(planOfPicture(*service, layer, {}, "EPSG:2180", true, box, 1000, 500));
+        for (const auto& tiles : layer.tiles) {
+            static_cast<void>(planOfTiles(*service, layer, {}, tiles, box, 1.0, 16e6));
+        }
+    }
+}
+
+} // namespace
 
 extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size) {
     using namespace pongocad::io::geo;
@@ -27,6 +53,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         }
         read = std::move(one);
     } else if (all.front() == '<') {
+        useService(all);
         const auto kinds = tablesOfGml(all);
         static_cast<void>(systemOfGml(all, {}));
         read = readGml(all, {}, [](const std::string&, bool byStandard, const auto&) { return byStandard; });

@@ -1067,6 +1067,7 @@ constexpr auto kTranslations = std::to_array<Translation>({
     {"There are no maps under the drawing yet. Add them first.", "Pod rysunkiem nie ma jeszcze map. Najpierw je dodaj."},
     {"There are no objects of this map in the project area.", "W obszarze projektu nie ma obiektów tej mapy."},
     {"The map cannot be read: %1", "Nie można wczytać mapy: %1"},
+    {"It is not known where this map lies.", "Nie wiadomo, gdzie leży ta mapa."},
     {"Specify the first corner of the project area or [Whole maps (W)] <Whole maps>:", "Określ pierwszy narożnik obszaru projektu lub [Całe mapy (C)] <Całe mapy>:"},
     {"Specify the first corner of the project area:", "Określ pierwszy narożnik obszaru projektu:"},
     {"Only what lies in the project area is read from maps.", "Z map wczytywane jest tylko to, co leży w obszarze projektu."},

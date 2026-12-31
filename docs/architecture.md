@@ -9,7 +9,7 @@ app
       ├─► io_package (.pongopack packages) ─► io_native (Qt 6 Core JSON, the .pongo format)
       ├─► io_patterns (.lin, .pat and .shx files, no Qt)
       ├─► geodesy (PROJ, coordinate systems of maps, no Qt, ADR 0149)
-      ├─► io_geo (files of maps: GeoPackage, SHP, GML, GeoJSON, no Qt, ADR 0150, 0151, 0152)
+      ├─► io_geo (maps: GeoPackage, SHP, GML, GeoJSON files, what WMS and WMTS services say, no Qt, ADR 0150-0153)
       ├─► io_pdf (the lines drawn on pages of PDF files, no Qt)
       └─► io_dxf (libdxfrw adapter, ADR 0006)
            └─► core_snap / core_commands

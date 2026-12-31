@@ -176,6 +176,7 @@ if(TARGET PongoCAD::ui)
         ui/test_groups_ui.cpp
         ui/test_object_data_ui.cpp
         ui/test_map_ui.cpp
+        ui/test_map_service_ui.cpp
         ui/test_sight_ui.cpp
         ui/test_command_names.cpp
         ui/test_filter_dialog.cpp
@@ -315,6 +316,7 @@ if(TARGET PongoCAD::io_native)
         geodesy/test_gml.cpp
         geodesy/test_map_exchange.cpp
         geodesy/test_map_files.cpp
+        geodesy/test_map_services.cpp
     )
     target_link_libraries(pongocad_geodesy_tests
         PRIVATE

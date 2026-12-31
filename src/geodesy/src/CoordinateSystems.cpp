@@ -225,10 +225,16 @@ bool isNorthFirst(std::string_view code, bool byStandard, const core::geometry::
     } else if (std::abs(first.x) > 90.0) {
         return false; // no latitude
     }
-    const Object axes{proj_crs_get_coordinate_system(context.get(), system.get())};
+    return byStandard && hasNorthFirst(code);
+}
+
+bool hasNorthFirst(std::string_view code) {
+    const auto context = makeContext();
+    const auto system = systemIn(context.get(), code);
+    const Object axes{system ? proj_crs_get_coordinate_system(context.get(), system.get()) : nullptr};
     const char* direction = nullptr;
     const bool told = axes && proj_cs_get_axis_info(context.get(), axes.get(), 0, nullptr, nullptr, &direction, nullptr, nullptr, nullptr, nullptr);
-    return byStandard && told && text(direction) == "north";
+    return told && text(direction) == "north";
 }
 
 struct Conversion::Parts {

@@ -1,4 +1,5 @@
 #include <pongocad/ui/PlotDialog.hpp>
+#include <pongocad/ui/MapServiceStore.hpp>
 #include <pongocad/ui/Theme.hpp>
 
 #include "Translated.hpp"
@@ -79,6 +80,7 @@ PlotDialog::PlotDialog(
     connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     connect(target_, &QComboBox::currentIndexChanged, this, &PlotDialog::refresh);
+    connect(&MapServiceStore::instance(), &MapServiceStore::loaded, this, &PlotDialog::refresh);
     column->addWidget(buttons);
     refresh();
 }
@@ -135,7 +137,7 @@ void PlotDialog::refresh() {
     picture.fill(Qt::white);
     {
         QPainter painter{&picture};
-        paintPage(painter, document_, plot, pixelsPerMm * ratio);
+        paintPage(painter, document_, plot, pixelsPerMm * ratio, true);
     }
     picture.setDevicePixelRatio(ratio);
     preview_->setPixmap(picture);

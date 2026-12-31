@@ -87,7 +87,9 @@ private:
             addFile(QString::fromStdString(image.file), TransmitFile::Kind::Image, owner);
         }
         for (const auto& layer : document.mapContents().layers) {
-            addMap(QString::fromStdString(layer.file), owner);
+            if (layer.isFile()) {
+                addMap(QString::fromStdString(layer.file), owner);
+            }
         }
     }
 

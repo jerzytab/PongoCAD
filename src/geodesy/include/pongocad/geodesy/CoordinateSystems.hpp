@@ -42,6 +42,9 @@ struct SystemWords {
 /// the file says, the order is that of the system itself.
 [[nodiscard]] bool isNorthFirst(std::string_view code, bool byStandard, const core::geometry::Vec2& first);
 
+/// Whether that is the order of the system itself.
+[[nodiscard]] bool hasNorthFirst(std::string_view code);
+
 /// Takes points from one system to another: X to the east, Y to the north.
 class Conversion {
 public:

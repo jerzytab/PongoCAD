@@ -58,6 +58,9 @@ void CanvasWidget::paintEvent(QPaintEvent* /*event*/) {
 
 
     drawSceneLayer(painter);
+    if (document_ != nullptr && !isPaperSpace()) {
+        entityPainter().drawMapCredits(painter, paintedRect());
+    }
     drawCompared(painter);
     drawActiveView(painter);
     drawConstraints(painter);

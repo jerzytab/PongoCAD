@@ -6,7 +6,7 @@ its Marketplace and the project's pages on GitHub and Gitea.
 
 **In short:** PongoCAD has no accounts, no advertisements, no statistics and no telemetry. Your drawings stay on your
 computer. The program uses the internet only when you open the Marketplace, turn on the AI chat, or click a link,
-and from version 0.2 when you send commits to a server.
+and from version 0.2 when you send commits to a server or show maps from the internet.
 
 Responsible for the project: Krzysztof Łągiewczyk, Poland. An e-mail address
 for questions and requests about your data is being set up. Until then, open an [issue](https://github.com/jerzytab/PongoCAD/issues) that only asks for
@@ -20,6 +20,7 @@ contact, without personal details.
 | Settings, lists of recent and pinned files | registry, `HKEY_CURRENT_USER\Software\PongoCAD` | delete the key |
 | Copies for recovery after a failure | `%LOCALAPPDATA%\PongoCAD\PongoCAD\autosave` | removed after saving or closing normally |
 | Saved versions of a drawing (from 0.2) | beside the drawing, in a `.pongohistory` file | Delete Version, or delete the file |
+| Tiles of maps from the internet (from 0.2), up to 200 MB | `%LOCALAPPDATA%\PongoCAD\PongoCAD\cache\maps` | delete the folder |
 | Installed packages and scripts | the same folder, `packages` and `scripts` | uninstall them or delete the files |
 | Chats with a model and their pictures | the same folder, `chats` | Delete Chat, or Delete All Chats in the settings |
 | API keys for the chat | Windows Credential Manager; on Linux only in memory, until PongoCAD is closed | remove the key in the settings |
@@ -54,6 +55,11 @@ you press Send or Commit and Send. The server you have chosen then gets the comm
 the descriptions, and the name and e-mail address of the author. Everyone who can read the repository can read these, and
 deleting a file later does not remove it from the earlier commits. Git itself asks for the password; PongoCAD does not
 see it.
+
+**Maps from the internet (from 0.2).** When you add a map service, or allow the one of a drawing you got, PongoCAD asks its server
+for pictures of the places you look at. The server sees your IP address, these places, and the name and version of the
+program. Your drawing is not sent. The program asks before it connects to a server for the first time, and keeps the list of
+those you have allowed in its settings (`map/allowedServers`). The privacy policy of the service applies.
 
 **Links.** A link in a drawing, in the chat or in the menus opens in your browser only after you click it.
 

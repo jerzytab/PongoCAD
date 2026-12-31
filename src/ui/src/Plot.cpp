@@ -43,7 +43,7 @@ PlotPage modelPage(
     const auto frame = sheet.printable();
     auto extents = document.computeExtents(core::model::SpaceId::model());
     for (const auto& layer : extents.isValid() ? std::vector<core::model::MapLayer>{} : document.mapContents().layers) {
-        if (const auto reading = layer.visible ? MapStore::instance().mapNow({document, layer}) : MapStore::Reading{}; reading.map) {
+        if (const auto reading = layer.visible && layer.isFile() ? MapStore::instance().mapNow({document, layer}) : MapStore::Reading{}; reading.map) {
             extents.expandToInclude(reading.map->boundingBox()); // nothing is drawn over the maps yet
         }
     }
@@ -70,7 +70,7 @@ PlotPage modelPage(
 }
 
 void paintPage(
-    QPainter& painter, const core::model::Document& document, const PlotPage& page, double pixelsPerMm
+    QPainter& painter, const core::model::Document& document, const PlotPage& page, double pixelsPerMm, bool isPreview
 ) {
     const auto& layout = page.layout;
     const QSizeF size{layout.width * pixelsPerMm, layout.height * pixelsPerMm};
@@ -86,6 +86,7 @@ void paintPage(
     style.monochrome = layout.monochrome;
     style.viewFrames = false;
     style.printing = true;
+    style.waiting = !isPreview;
     style.background = Qt::white;
     GlyphPainter glyphs;
     const EntityPainter objects{document, sheet, glyphs, style};
