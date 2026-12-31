@@ -63,6 +63,7 @@ The name comes from *Pongo*, the Latin name of the orangutan you can see in the 
 - Printing and PDF, also all sheets in one file
 - Drawings kept in small `.pongo` files
 - Opening and saving **DXF**, to exchange drawings with AutoCAD and other programs, opening **DWG** and saving copies as DWG
+- The **coordinate system** of a map, e.g. PL-2000 or PL-1992, and converting a drawing to another one
 
 ### Let the computer do the boring part
 - Your own commands in Python (needs Python 3.11 or newer)

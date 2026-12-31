@@ -85,6 +85,8 @@ CadIconId commandIcon(std::string_view name) noexcept {
         {"MLEADERSTYLE", CadIconId::MLeaderStyle},
         {"RENAME", CadIconId::RenameIcon},
         {"DATASETS", CadIconId::DataExtraction},
+        {"MAPSYSTEM", CadIconId::MapSystem},
+        {"MAPCONVERT", CadIconId::MapConvert},
         {"DATAEXTRACTION", CadIconId::DataExtraction},
         {"UCS", CadIconId::UcsNew},
         {"PLAN", CadIconId::UcsPlan},

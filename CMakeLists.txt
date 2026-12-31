@@ -81,6 +81,7 @@ if(PONGOCAD_BUILD_APP)
     find_package(Qt6 QUIET OPTIONAL_COMPONENTS Pdf)
     qt_standard_project_setup()
 
+    add_subdirectory(src/geodesy)
     add_subdirectory(src/io/native)
     if(NOT PONGOCAD_BUILD_FUZZERS)
         add_subdirectory(src/io/dwg)

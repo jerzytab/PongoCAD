@@ -30,6 +30,7 @@ add_library(pongocad_ui STATIC
     include/pongocad/ui/HyperlinkTarget.hpp
     include/pongocad/ui/GroupsDialog.hpp
     include/pongocad/ui/DataSetsDialog.hpp
+    include/pongocad/ui/CoordinateSystemDialog.hpp
     include/pongocad/ui/NamedViewsDialog.hpp
     include/pongocad/ui/LayerWalkDialog.hpp
     include/pongocad/ui/DimensionStyleDialog.hpp
@@ -135,6 +136,7 @@ add_library(pongocad_ui STATIC
     src/NamedUcsDialog.cpp
     src/GroupsDialog.cpp
     src/DataSetsDialog.cpp
+    src/CoordinateSystemDialog.cpp
     src/NamedViewsDialog.cpp
     src/CurrentColorDialog.cpp
     src/DataExtractionDialog.cpp
@@ -289,6 +291,7 @@ add_library(pongocad_ui STATIC
     src/ObjectScaleDialog.cpp
     src/ObjectSnapDialog.cpp
     src/MainWindowLibrary.cpp
+    src/MainWindowMap.cpp
     src/MainWindowMenus.cpp
     src/MainWindowShared.hpp
     src/MainWindowScripts.cpp
@@ -324,6 +327,7 @@ target_link_libraries(pongocad_ui
         PongoCAD::io_patterns
         PongoCAD::assistant
         PongoCAD::automation
+        PongoCAD::geodesy
         Qt6::Core
         Qt6::Gui
         Qt6::Widgets

@@ -231,6 +231,7 @@ MainWindow::MainWindow(QWidget* parent)
     // Handlers first: bindCommand() greys out controls without one.
     registerCommandHandlers();
     registerFileCommands();
+    registerMapCommands();
     registerLayoutCommands();
     registerAnnotationCommands();
     registerBlockCommands();

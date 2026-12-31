@@ -3332,6 +3332,9 @@ Result<model::Document> readDocument(const QJsonObject& root, const std::filesys
     }
     readGroups(root, document);
     readDataSets(root, document);
+    if (const auto system = root.value(QLatin1String{"coordinate_system"}).toObject(); !system.isEmpty()) { // since schema 66
+        document.setCoordinateSystem({system.value(QLatin1String{"code"}).toString().toStdString(), system.value(QLatin1String{"name"}).toString().toStdString()});
+    }
     return document;
 }
 
@@ -3479,6 +3482,9 @@ std::uint32_t neededVersion(const model::Document& document) {
     }
     if (!document.layerStates().empty()) {
         needed = std::max(needed, 21U);
+    }
+    if (document.coordinateSystem().isSet()) {
+        needed = std::max(needed, 66U);
     }
     if (!document.dataSets().empty()) {
         needed = std::max(needed, 63U);
@@ -3643,6 +3649,9 @@ QJsonObject drawingObject(const model::Document& document, const std::filesystem
             });
         }
         root.insert("layer_states", states);
+    }
+    if (const auto& system = document.coordinateSystem(); system.isSet()) {
+        root.insert("coordinate_system", QJsonObject{{"code", qstr(system.code)}, {"name", qstr(system.name)}});
     }
     if (!document.dataSets().empty()) {
         QJsonArray sets;

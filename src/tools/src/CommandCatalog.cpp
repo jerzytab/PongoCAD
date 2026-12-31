@@ -215,6 +215,8 @@ constexpr std::array kStandardCommands = std::to_array<CommandInfo>({
     {"PTYPE", "", "STYLPUNKTU", "", {"_DDPTYPE", "_PDMODE", "_PDSIZE"}},
     {"SCALELISTEDIT", "", "LISTASKAL", ""},
     {"DATASETS", "", "ZESTAWYDANYCH", ""},
+    {"MAPSYSTEM", "", "UKŁADMAPY", ""},
+    {"MAPCONVERT", "", "PRZELICZMAPĘ", ""},
     {"RENAME", "REN", "ZMIEŃNAZWĘ", "ZNA"},
     {"LAYER", "LA", "WARSTWA", "WA"},
     {"LAYMCUR", "", "WARSTWABIEŻ", ""},

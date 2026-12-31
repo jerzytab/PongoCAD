@@ -3,6 +3,7 @@
 #include <pongocad/core/geometry/BoundingBox.hpp>
 #include <pongocad/core/index/SpatialIndex.hpp>
 #include <pongocad/core/model/Block.hpp>
+#include <pongocad/core/model/CoordinateSystem.hpp>
 #include <pongocad/core/model/DrawOrder.hpp>
 #include <pongocad/core/model/Entity.hpp>
 #include <pongocad/core/model/Ids.hpp>
@@ -190,6 +191,10 @@ public:
     /// Whether the objects of the other looks can be seen and chosen too.
     [[nodiscard]] bool othersShown() const noexcept { return othersShown_; }
     void setOthersShown(bool shown) noexcept { othersShown_ = shown; }
+
+    /// Of the model; sheets have none.
+    [[nodiscard]] const CoordinateSystem& coordinateSystem() const noexcept { return coordinateSystem_; }
+    void setCoordinateSystem(CoordinateSystem system) noexcept;
 
     [[nodiscard]] const ProjectSettings& project() const noexcept;
     void setProject(ProjectSettings project) noexcept;
@@ -407,6 +412,7 @@ private:
     std::set<EntityId> hidden_{};
     std::uint64_t hidingRevision_{0};
     ProjectSettings project_{};
+    CoordinateSystem coordinateSystem_{};
     UcsState ucs_{};
     geometry::Angle viewRotation_{};
     std::vector<NamedView> namedViews_{};

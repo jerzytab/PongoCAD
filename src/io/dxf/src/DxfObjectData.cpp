@@ -15,6 +15,7 @@ namespace model = core::model;
 namespace {
 
 constexpr std::string_view kDictionary = "PONGOCAD_DATA_SETS";
+constexpr std::string_view kMap = "PONGOCAD_COORDINATE_SYSTEM";
 /// The most that a text of extended data holds is 255 bytes.
 constexpr std::size_t kPiece = 250;
 /// An object may have 16 kB of extended data; the rest is for other applications.
@@ -158,13 +159,35 @@ std::vector<model::DataSet> dataSetsIn(const std::string& dxf) {
     return out;
 }
 
+model::CoordinateSystem coordinateSystemIn(const std::string& dxf) {
+    model::CoordinateSystem out;
+    if (!dxf.contains(kMap)) {
+        return out;
+    }
+    std::uint64_t ours = 0;
+    std::map<std::uint64_t, model::CoordinateSystem> records;
+    eachRecord(dxf, [&](const std::vector<Group>& record) {
+        if (isRecord(record, "XRECORD")) {
+            records.emplace(handleIn(record), model::CoordinateSystem{std::string{first(record, "1")}, std::string{first(record, "2")}});
+        } else if (isRecord(record, "DICTIONARY")) {
+            const auto name = std::ranges::find_if(record, [](const Group& g) { return g.code == "3" && g.value == kMap; });
+            if (name != record.end() && name + 1 != record.end()) {
+                ours = handleOf((name + 1)->value);
+            }
+        }
+    });
+    const auto found = records.find(ours);
+    return found != records.end() ? found->second : out;
+}
+
 std::string objectDataMark(std::size_t index) {
     return group(999, std::format("{}D{}", kMark, index));
 }
 
 std::string withObjectData(std::string dxf, const model::Document& document, const std::vector<model::ObjectDataPtr>& data) {
     const auto& sets = document.dataSets();
-    if (sets.empty() && std::ranges::none_of(data, [](const auto& its) { return its != nullptr; })) {
+    const auto& system = document.coordinateSystem();
+    if (sets.empty() && !system.isSet() && std::ranges::none_of(data, [](const auto& its) { return its != nullptr; })) {
         return dxf;
     }
     std::string out;
@@ -197,7 +220,17 @@ std::string withObjectData(std::string dxf, const model::Document& document, con
             out += extendedData(*data[*own]);
         }
         // The first dictionary is the one that all others hang on.
-        if (section == "OBJECTS" && objects.empty() && !sets.empty() && isRecord(record, "DICTIONARY")) {
+        if (section != "OBJECTS" || !objects.empty() || !isRecord(record, "DICTIONARY")) {
+            return;
+        }
+        std::string map;
+        if (system.isSet()) {
+            const auto handle = hex(next++);
+            out += group(3, kMap) + group(350, handle);
+            map = group(0, "XRECORD") + group(5, handle) + group(330, hex(handleIn(record))) + group(100, "AcDbXrecord") + group(280, "1")
+                + group(1, system.code) + group(2, system.name);
+        }
+        if (!sets.empty()) {
             const auto ours = hex(next++);
             out += group(3, kDictionary) + group(350, ours);
             objects = dictionary(ours, hex(handleIn(record)), false);
@@ -209,6 +242,7 @@ std::string withObjectData(std::string dxf, const model::Document& document, con
             }
             objects += records;
         }
+        objects += map;
     });
     out.insert(seedAt, group(5, hex(next)));
     return out;

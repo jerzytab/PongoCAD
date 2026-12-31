@@ -1445,6 +1445,11 @@ void Document::setProject(ProjectSettings project) noexcept {
     project_ = std::move(project);
 }
 
+void Document::setCoordinateSystem(CoordinateSystem system) noexcept {
+    ++revision_;
+    coordinateSystem_ = std::move(system);
+}
+
 Ucs Document::ucs() const noexcept {
     return currentSpace_.isModel() ? ucs_.current : Ucs{};
 }

@@ -646,6 +646,16 @@ private:
     void openRename();
     /// Says so when only a block is open.
     [[nodiscard]] bool isWholeDrawingShown();
+
+    // The map (MainWindowMap.cpp)
+    void registerMapCommands();
+    void addMapMenu(QMenuBar* bar);
+    void chooseCoordinateSystem();
+    void convertToOtherMap();
+    void convertTo(const core::model::CoordinateSystem& system);
+    /// Of what it shows; nullopt when it is empty.
+    [[nodiscard]] std::optional<core::geometry::Vec2> middleOfModel() const;
+
     void refreshLeaderStyles();
     /// Makes a style current and gives it to the selected leaders.
     void applyLeaderStyle(const QString& name);

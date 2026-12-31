@@ -112,6 +112,8 @@ enum class CadIconId {
     UcsAxisY,
     UcsAngle,
     UcsSave,
+    MapSystem,
+    MapConvert,
     OptionsCheck,
 
     // Rysuj (Draw) Extra Menu Icons

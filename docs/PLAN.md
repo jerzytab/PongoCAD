@@ -78,7 +78,15 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - A page under the drawing: fitting, clipping, fading, printing, saving in both formats. Done.
   - Snapping to the lines of the page. Done.
 - DWG files: opening, attaching, inserting and saving copies. Done.
-- GIS: data of maps and coordinate systems. To be decided: which formats.
+- GIS, working together with QGIS through open formats. A layer of a map lies under the drawing, as an underlay: it can be seen, snapped to and
+  asked for its data, but not changed by accident. Taking over makes plain objects with own data of the chosen ones.
+  - The coordinate system of the drawing, chosen from a list with the Polish ones on top, and converting the drawing to another one (PROJ). Done.
+  - The panel "Map": SHP and GeoJSON, the project area that limits what is read, zooming, identifying objects, taking over, fields from a file.
+  - GeoPackage, which is the main format for exchange with QGIS, projects of QGIS, and exporting from PongoCAD.
+  - GML, Polish data of plots and buildings first. It moves to a later version if it would delay the release.
+  - Maps from the internet: WMS and WMTS, then WFS and finding a plot by its number (ULDK). The same applies to them. Nothing is
+    connected before the user adds a service, and maps of OpenStreetMap are only shown, never downloaded in advance.
+  - Left out: GDAL, which reads nearly everything but is large; editing data on a server; services of ArcGIS.
 
 **0.3 Lingua**
 - More languages of the program, its commands and its help.
@@ -244,3 +252,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - snapping to the lines of PDF pages ([ADR 0146](adr/0146-snapping-to-lines-of-pdf-pages.md))
   - opening DWG files ([ADR 0147](adr/0147-opening-dwg-files.md))
   - saving copies as DWG ([ADR 0148](adr/0148-saving-copies-as-dwg.md))
+  - coordinate systems of maps ([ADR 0149](adr/0149-coordinate-systems-of-maps.md))

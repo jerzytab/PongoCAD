@@ -175,6 +175,7 @@ if(TARGET PongoCAD::ui)
         ui/test_modify_menu.cpp
         ui/test_groups_ui.cpp
         ui/test_object_data_ui.cpp
+        ui/test_map_ui.cpp
         ui/test_sight_ui.cpp
         ui/test_command_names.cpp
         ui/test_filter_dialog.cpp
@@ -308,6 +309,19 @@ if(TARGET PongoCAD::io_native)
         add_dependencies(pongocad_automation_tests pongocad_app)
     endif()
     catch_discover_tests(pongocad_automation_tests DISCOVERY_MODE PRE_TEST)
+
+    add_executable(pongocad_geodesy_tests
+        geodesy/test_coordinate_systems.cpp
+    )
+    target_link_libraries(pongocad_geodesy_tests
+        PRIVATE
+            PongoCAD::geodesy
+            PongoCAD::core_commands
+            Catch2::Catch2WithMain
+            pongocad_warnings
+            pongocad_sanitizers
+    )
+    catch_discover_tests(pongocad_geodesy_tests DISCOVERY_MODE PRE_TEST)
 
     add_executable(pongocad_assistant_tests
         assistant/main.cpp

@@ -130,6 +130,7 @@ unit tests in **Catch2**.
 - `io_pdf` — the lines drawn on pages of PDF files, for snapping to them
 - `io_dxf` — an isolated adapter over the `libdxfrw` library (`IDxfReader`, `IDxfWriter`)
 - `io/dwg` — the program `pongocad-dwg`, built from the sources of LibreDWG (downloaded by `FetchContent`); it has to stay beside PongoCAD, which opens and saves DWG files with it (ADR 0147, 0148)
+- `geodesy` — coordinate systems of maps, over the PROJ library (downloaded by `FetchContent` together with SQLite and built once)
 - `tools` — interactive drawing and editing tools as state machines
 - `automation` — Python scripts
 - `assistant` — the AI chat: providers, keys and history

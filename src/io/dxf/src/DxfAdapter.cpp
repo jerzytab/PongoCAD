@@ -402,6 +402,7 @@ struct RawFile {
     std::vector<RawBlockRecord> blockRecords;
     std::vector<std::pair<std::string, std::string>> blockDescriptions; ///< name, text
     std::vector<RawLayerState> layerStates;
+    model::CoordinateSystem coordinateSystem{};
     std::vector<model::DataSet> dataSets;
     std::vector<RawLayerLook> layerLooks; ///< in viewports
     RawAnnotations annotations;
@@ -1390,6 +1391,7 @@ public:
         doc.setLayers(std::move(layers), active);
         doc.setLayerStates(layerStates(doc));
         doc.setDataSets(raw_.dataSets);
+        doc.setCoordinateSystem(raw_.coordinateSystem);
 
         makeTables();
         for (std::size_t i = 0; i < textStyles_.styles.size(); ++i) {
@@ -2896,6 +2898,8 @@ RawFile prepareFile(const std::filesystem::path& path) {
     file.breaks = dimensionBreaksIn(content);
     file.layerStates = layerStatesIn(content);
     file.dataSets = dataSetsIn(content);
+    file.coordinateSystem = coordinateSystemIn(content);
+    file.coordinateSystem.name = codec.toUtf8(file.coordinateSystem.name);
     for (auto& set : file.dataSets) {
         set.name = codec.toUtf8(set.name);
         for (auto& field : set.fields) {

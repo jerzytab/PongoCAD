@@ -37,6 +37,8 @@ share them under the same license ([CONTRIBUTING](../CONTRIBUTING.md)).
 | Qt 6 | LGPL-3.0 |
 | libdxfrw | GPL-2.0-or-later |
 | LibreDWG | GPL-3.0-or-later |
+| PROJ | MIT |
+| SQLite | public domain |
 | GCC and its libraries, CMake, Ninja, Catch2 (to build and test) | open source |
 
 No closed library or service is needed. The core does not depend on Qt, and the code of Windows is kept to a few places,

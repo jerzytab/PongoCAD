@@ -7,6 +7,7 @@ add_library(pongocad_core_commands STATIC
     src/DataCommands.cpp
     src/FindText.cpp
     src/LayerCommands.cpp
+    src/MapConversion.cpp
     src/Paste.cpp
     src/Purge.cpp
     src/Renames.cpp

@@ -9,4 +9,9 @@ if(CPACK_INSTALLED_DIRECTORIES)
         DESTINATION "${CMAKE_INSTALL_PREFIX}/third_party/libredwg"
         FILES_MATCHING REGEX "/(AUTHORS|COPYING|README|NEWS)$" REGEX "/(src|include|programs)/"
     )
+    file(INSTALL "@PONGOCAD_PROJ_SOURCE_DIR@/"
+        DESTINATION "${CMAKE_INSTALL_PREFIX}/third_party/proj"
+        REGEX "/(test|examples)$" EXCLUDE
+    )
+    file(INSTALL "@PONGOCAD_SQLITE_SOURCE_DIR@/" DESTINATION "${CMAKE_INSTALL_PREFIX}/third_party/sqlite")
 endif()

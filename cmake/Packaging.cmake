@@ -140,7 +140,7 @@ set(CPACK_SOURCE_PACKAGE_FILE_NAME "PongoCAD-${PROJECT_VERSION}-source")
 set(CPACK_SOURCE_INSTALLED_DIRECTORIES
     "${PROJECT_SOURCE_DIR}" /
 )
-# libdxfrw and LibreDWG lie in a build folder, which is left out: SourceExtras.cmake adds them.
+# libdxfrw, LibreDWG, PROJ and SQLite lie in a build folder, which is left out: SourceExtras.cmake adds them.
 string(REGEX REPLACE "([][+.*()^$?|{}\\])" "\\\\\\1" _root "${PROJECT_SOURCE_DIR}")
 configure_file(cmake/SourceExtras.cmake.in SourceExtras.cmake @ONLY)
 set(CPACK_INSTALL_SCRIPTS "${PROJECT_BINARY_DIR}/SourceExtras.cmake")

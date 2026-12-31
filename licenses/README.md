@@ -12,6 +12,8 @@ with the program, and in the repository <https://github.com/jerzytab/PongoCAD>.
 | Qt PDF with PDFium | reading PDF files; `Qt6Pdf.dll` | LGPL-3.0; PDFium and its parts: BSD and other free licenses | `LGPL-3.0.txt`, <https://doc.qt.io/qt-6/qtpdf-licensing.html> | <https://download.qt.io/official_releases/qt/> |
 | libdxfrw (LibreCAD) | reading and writing DXF, built into the program | GPL-2.0 or later | `GPL-2.0.txt` | in the source code file, `third_party/libdxfrw` |
 | LibreDWG | reading and writing DWG files; a separate program, `pongocad-dwg` | GPL-3.0 or later | `LICENSE` | in the source code file, `third_party/libredwg` |
+| PROJ | coordinate systems of maps, built into the program; it contains the EPSG Geodetic Parameter Dataset of IOGP, <https://epsg.org> | MIT; the terms of use of EPSG | `PROJ.txt`, <https://epsg.org/terms-of-use.html> | in the source code file, `third_party/proj` |
+| SQLite | reading the list of coordinate systems, built into the program | public domain | <https://www.sqlite.org/copyright.html> | in the source code file, `third_party/sqlite` |
 | libstdc++, libgcc (GCC) | C++ libraries | GPL-3.0 with the exception for GCC libraries | `GCC-RUNTIME-EXCEPTION.txt` | <https://gcc.gnu.org/> |
 | winpthreads (MinGW-w64) | threads on Windows | MIT and BSD | `WINPTHREADS.txt` | <https://www.mingw-w64.org/> |
 

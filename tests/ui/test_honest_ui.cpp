@@ -96,7 +96,7 @@ TEST_CASE("Quick tools and the search are above the menus", "[ui][honest]") {
     REQUIRE(bar != nullptr);
     REQUIRE(menus != nullptr);
     REQUIRE(search != nullptr);
-    CHECK(menus->actions().size() == 12);
+    CHECK(menus->actions().size() == 13);
     CHECK(bar->mapTo(&w.window, QPoint{}).y() == 0);
     CHECK(menus->mapTo(&w.window, QPoint{}).y() >= bar->height());
     CHECK(bar->isAncestorOf(search));

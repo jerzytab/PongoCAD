@@ -166,3 +166,24 @@ TEST_CASE("Damaged data in the native format are left out", "[io][native][data]"
     REQUIRE(read);
     CHECK(model::findDataSet(read->dataSets(), "Działka")->find("Data zakupu")->kind == model::DataKind::Text);
 }
+
+TEST_CASE("The coordinate system of the map is kept in both formats", "[io][native][dxf][map]") {
+    auto document = drawing();
+    const model::CoordinateSystem system{"EPSG:2178", "ETRF2000-PL / CS2000/21"};
+    document.setCoordinateSystem(system);
+    const auto text = native::serialize(document);
+    CHECK(text.contains("\"schema_version\": 66"));
+    CHECK(native::deserialize(text)->coordinateSystem() == system);
+    const auto throughDxf = [](const model::Document& doc) {
+        const Written file{"pongocad_map.dxf", doc};
+        return dxf::makeDxfReader()->readFile(file.path)->document;
+    };
+    const auto read = throughDxf(document);
+    CHECK(read.coordinateSystem() == system);
+    check(read);
+
+    model::Document plain;
+    plain.setCoordinateSystem(system); // without sets of data
+    CHECK(throughDxf(plain).coordinateSystem() == system);
+    CHECK_FALSE(throughDxf(model::Document{}).coordinateSystem().isSet());
+}

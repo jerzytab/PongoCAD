@@ -118,6 +118,8 @@ const char* svgIconName(CadIconId id) {
         case CadIconId::UcsAxisY: return "ucs-axis-y";
         case CadIconId::UcsAngle: return "ucs-angle";
         case CadIconId::UcsSave: return "ucs-save";
+        case CadIconId::MapSystem: return "map-system";
+        case CadIconId::MapConvert: return "map-convert";
         case CadIconId::Chat: return "chat";
         case CadIconId::ChatNew: return "chat-new";
         case CadIconId::PanelClose: return "panel-close";

@@ -84,6 +84,7 @@ model::Document copyOfObjects(const model::Document& source, std::span<const mod
     result.setLeaderStyles(source.leaderStyles());
     result.setTableStyles(source.tableStyles());
     result.setDataSets(source.dataSets());
+    result.setCoordinateSystem(source.coordinateSystem());
     std::vector<model::EntityId> copies;
     model::CopyMap copyOf;
     TableMatcher tables{source, result};

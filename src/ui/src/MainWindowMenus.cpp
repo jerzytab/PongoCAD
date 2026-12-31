@@ -754,6 +754,8 @@ void MainWindow::setupMenuBar() {
     menuParametric->addSeparator();
     addMenuItem(menuParametric, tl("&Remove from Selected"), QStringLiteral("DELCONSTRAINT"));
 
+    addMapMenu(mb);
+
     // 10. Okno
     auto* menuOkno = mb->addMenu(tl("&Window"));
     addMenuItem(menuOkno, tl("&Close"), QStringLiteral("CLOSE"));
