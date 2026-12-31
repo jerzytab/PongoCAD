@@ -336,9 +336,13 @@ public:
     /// PAN: the left button moves the view until Esc, Enter or the right button.
     void startPanning();
     [[nodiscard]] bool isPanningByHand() const noexcept { return panHand_; }
+    /// Shapes of the model to be seen above it until the next call: an object of a map.
+    void setMarked(std::vector<core::model::EntityGeometry> shapes);
     /// REDRAW: everything drawn anew.
     void redraw();
     void zoomTo(const core::geometry::BoundingBox& box);
+    /// Of the files of maps that are read and seen.
+    [[nodiscard]] core::geometry::BoundingBox mapExtents() const;
     /// Shown until another drawing is set.
     void setDraftLook(std::optional<DraftLook> look);
     /// The same.
@@ -371,6 +375,8 @@ public:
         const QStringList& prompts, tools::PromptChoices choices, std::function<void(std::optional<core::model::ViewArea>)> done,
         std::function<void(const std::string&)> chosen
     );
+    /// One place where the cursor is, without snapping; none when the user gives up.
+    void requestPlace(const QString& prompt, std::function<void(std::optional<core::geometry::Vec2>)> done);
     void cancelPointRequest();
     /// The same for one object, also seen through a view of a sheet. A text
     /// being edited is out of the way meanwhile. `done` gets nothing after Esc,
@@ -719,6 +725,8 @@ private:
     QString typedText_{}; ///< the line being typed into a text tool
     mutable GlyphPainter glyphs_{};
     std::optional<DraftLook> draftLook_{};
+    std::vector<core::model::EntityGeometry> marked_{};
+    void drawMarked(QPainter& painter) const;
     std::optional<ComparedLook> comparedLook_{};
     /// Drawn once for a view: there may be thousands of differences.
     struct ComparedPicture {

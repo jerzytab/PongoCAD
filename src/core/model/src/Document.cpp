@@ -1450,6 +1450,11 @@ void Document::setCoordinateSystem(CoordinateSystem system) noexcept {
     coordinateSystem_ = std::move(system);
 }
 
+void Document::setMapContents(MapContents contents) noexcept {
+    ++revision_;
+    mapContents_ = std::move(contents);
+}
+
 Ucs Document::ucs() const noexcept {
     return currentSpace_.isModel() ? ucs_.current : Ucs{};
 }

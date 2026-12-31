@@ -22,4 +22,5 @@ fuzz drawing "$here/seeds/drawing"
 fuzz dxf "$root/tests/io/dxf/data" "$here/seeds/dxf"
 fuzz packages "$here/seeds/packages"
 fuzz pdf "$here/seeds/pdf"
+fuzz geo "$here/seeds/geo"
 exit $failed

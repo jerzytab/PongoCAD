@@ -11,6 +11,7 @@
 #include <pongocad/core/model/Layout.hpp>
 #include <pongocad/core/model/Annotations.hpp>
 #include <pongocad/core/model/ImageSettings.hpp>
+#include <pongocad/core/model/MapContents.hpp>
 #include <pongocad/core/model/ObjectData.hpp>
 #include <pongocad/core/model/PointStyle.hpp>
 #include <pongocad/core/model/ProjectSettings.hpp>
@@ -195,6 +196,10 @@ public:
     /// Of the model; sheets have none.
     [[nodiscard]] const CoordinateSystem& coordinateSystem() const noexcept { return coordinateSystem_; }
     void setCoordinateSystem(CoordinateSystem system) noexcept;
+
+    /// Files of maps under the model. They lie in its coordinate system.
+    [[nodiscard]] const MapContents& mapContents() const noexcept { return mapContents_; }
+    void setMapContents(MapContents contents) noexcept;
 
     [[nodiscard]] const ProjectSettings& project() const noexcept;
     void setProject(ProjectSettings project) noexcept;
@@ -413,6 +418,7 @@ private:
     std::uint64_t hidingRevision_{0};
     ProjectSettings project_{};
     CoordinateSystem coordinateSystem_{};
+    MapContents mapContents_{};
     UcsState ucs_{};
     geometry::Angle viewRotation_{};
     std::vector<NamedView> namedViews_{};

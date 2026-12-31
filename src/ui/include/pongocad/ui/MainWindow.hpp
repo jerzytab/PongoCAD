@@ -77,6 +77,8 @@ class ModelPanes;
 struct DraftState;
 struct ChatServices;
 class CommitPanel;
+class MapPanel;
+struct FoundFeature;
 struct RepositoryState;
 class HistoryPanel;
 class LibraryPanel;
@@ -652,6 +654,23 @@ private:
     void addMapMenu(QMenuBar* bar);
     void chooseCoordinateSystem();
     void convertToOtherMap();
+    [[nodiscard]] std::unique_ptr<core::commands::Command> systemChange(const core::model::CoordinateSystem& system, int unit) const;
+    /// For the first map of a drawing; null when the user gives up.
+    [[nodiscard]] std::unique_ptr<core::commands::Command> systemForMaps(const std::string& proposed);
+    void setupMap();
+    void toggleMap();
+    void askForMaps();
+    Q_INVOKABLE void addMaps(const QStringList& files);
+    void zoomToMap();
+    void showMapToZoom();
+    void askForMapArea();
+    void identifyOnMap();
+    void takeFromMap();
+    void takeIntoDrawing(const std::vector<FoundFeature>& features);
+    void takeFieldsOfMap();
+    void changeMaps(core::model::MapContents contents, std::string_view name);
+    /// Tells it when not.
+    [[nodiscard]] bool isModelWithMaps();
     void convertTo(const core::model::CoordinateSystem& system);
     /// Of what it shows; nullopt when it is empty.
     [[nodiscard]] std::optional<core::geometry::Vec2> middleOfModel() const;
@@ -853,6 +872,8 @@ private:
     CalculatorPanel* calculatorPanel_{nullptr};
     HistoryPanel* historyPanel_{nullptr};
     CommitPanel* commitPanel_{nullptr};
+    MapPanel* mapPanel_{nullptr};
+    QString mapToZoom_{}; ///< the file that is to be seen when it is read
     std::uint64_t pastChangeRevision_{0}; ///< of the drawing it is shown over
     QAction* commitAction_{nullptr}; ///< in the toolbar; tells that something waits
     int historyHeight_{260}; ///< below the drawing; Qt forgets it when the panel is closed

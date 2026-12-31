@@ -253,6 +253,8 @@ add_library(pongocad_ui STATIC
     src/MainWindowReferences.cpp
     src/ReferencesDialog.cpp
     include/pongocad/ui/ImageStore.hpp
+    include/pongocad/ui/MapStore.hpp
+    include/pongocad/ui/MapPanel.hpp
     include/pongocad/ui/AttachImageDialog.hpp
     src/AttachImageDialog.cpp
     include/pongocad/ui/AttachPdfDialog.hpp
@@ -263,6 +265,8 @@ add_library(pongocad_ui STATIC
     include/pongocad/ui/AttributeDialogs.hpp
     src/AttributeDialogs.cpp
     src/ImageStore.cpp
+    src/MapStore.cpp
+    src/MapPanel.cpp
     src/MainWindowFields.cpp
     src/MainWindowHelp.cpp
     src/MainWindowImages.cpp
@@ -328,6 +332,7 @@ target_link_libraries(pongocad_ui
         PongoCAD::assistant
         PongoCAD::automation
         PongoCAD::geodesy
+        PongoCAD::io_geo
         Qt6::Core
         Qt6::Gui
         Qt6::Widgets

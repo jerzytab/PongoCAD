@@ -182,6 +182,24 @@ TEST_CASE("The coordinate system of the map is kept in both formats", "[io][nati
     CHECK(read.coordinateSystem() == system);
     check(read);
 
+    // Files of maps under the drawing, and the project area.
+    model::MapContents maps;
+    maps.layers = {
+        {.name = "Działki", .file = "C:/mapy/działki 1.shp", .system = "EPSG:2180", .color = {1, 2, 255}, .visible = false},
+        {.name = "Drogi", .file = "C:/mapy/drogi.geojson"},
+    };
+    maps.area = geo::BoundingBox{{7500683.25, 5788489.125}, {7500783.5, 5788589.75}};
+    document.setMapContents(maps);
+    CHECK(native::serialize(document).contains("\"schema_version\": 67"));
+    for (const auto& kept : {*native::deserialize(native::serialize(document)), throughDxf(document)}) {
+        CHECK(kept.mapContents().layers == maps.layers);
+        const bool area = kept.mapContents().area.has_value();
+        REQUIRE(area);
+        CHECK(kept.mapContents().area->min.distanceTo(maps.area->min) == 0.0);
+        CHECK(kept.mapContents().area->max.distanceTo(maps.area->max) == 0.0);
+        CHECK(kept.coordinateSystem() == system);
+    }
+
     model::Document plain;
     plain.setCoordinateSystem(system); // without sets of data
     CHECK(throughDxf(plain).coordinateSystem() == system);

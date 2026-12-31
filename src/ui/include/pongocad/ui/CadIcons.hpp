@@ -114,6 +114,12 @@ enum class CadIconId {
     UcsSave,
     MapSystem,
     MapConvert,
+    MapLayers,
+    MapAdd,
+    MapArea,
+    MapIdentify,
+    MapTake,
+    MapFields,
     OptionsCheck,
 
     // Rysuj (Draw) Extra Menu Icons

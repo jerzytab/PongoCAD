@@ -6,6 +6,7 @@
 #include <pongocad/ui/ChatPanel.hpp>
 #include <pongocad/ui/CommandLineDock.hpp>
 #include <pongocad/ui/CommitPanel.hpp>
+#include <pongocad/ui/MapPanel.hpp>
 #include <pongocad/ui/HistoryPanel.hpp>
 #include <pongocad/ui/LibraryPanel.hpp>
 #include <pongocad/ui/MainWindow.hpp>
@@ -24,7 +25,7 @@ namespace {
 constexpr int kPanelWidth = 360; ///< the names of all tabs fit; one for all, so that changing the tab does not move the drawing
 
 /// To be raised when toolbars or panels are added: an older arrangement would put them anywhere.
-constexpr int kArrangementVersion = 3;
+constexpr int kArrangementVersion = 4;
 
 const QString kGeometryKey = QStringLiteral("window/geometry");
 const QString kArrangementKey = QStringLiteral("window/arrangement");
@@ -36,7 +37,7 @@ void MainWindow::arrangePanels() {
     // Panels take the whole height, the command line only the width of the drawing.
     setCorner(Qt::BottomLeftCorner, Qt::LeftDockWidgetArea);
     setCorner(Qt::BottomRightCorner, Qt::RightDockWidgetArea);
-    for (QDockWidget* panel : std::initializer_list<QDockWidget*>{propertiesPanel_, libraryPanel_, calculatorPanel_, helpPanel_, chatPanel_, commitPanel_}) {
+    for (QDockWidget* panel : std::initializer_list<QDockWidget*>{propertiesPanel_, libraryPanel_, calculatorPanel_, helpPanel_, chatPanel_, commitPanel_, mapPanel_}) {
         dockAsTab(*panel, dockWidgetArea(panel));
     }
 }
@@ -88,7 +89,7 @@ void MainWindow::showParts() {
     for (auto* bar : findChildren<QToolBar*>(Qt::FindDirectChildrenOnly)) {
         bar->hide();
     }
-    for (QDockWidget* panel : std::initializer_list<QDockWidget*>{propertiesPanel_, libraryPanel_, calculatorPanel_, chatPanel_, historyPanel_, commitPanel_}) {
+    for (QDockWidget* panel : std::initializer_list<QDockWidget*>{propertiesPanel_, libraryPanel_, calculatorPanel_, chatPanel_, historyPanel_, commitPanel_, mapPanel_}) {
         panel->hide();
     }
     if (wanted == Parts::NoDrawing) {

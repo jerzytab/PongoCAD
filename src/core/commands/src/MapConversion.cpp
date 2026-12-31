@@ -176,6 +176,18 @@ void SetCoordinateSystemCommand::undo(model::Document& document) {
     execute(document);
 }
 
+SetMapContentsCommand::SetMapContentsCommand(model::MapContents contents, std::string_view description) noexcept
+    : other_{std::move(contents)}, description_{description} {}
+
+void SetMapContentsCommand::execute(model::Document& document) {
+    auto now = document.mapContents();
+    document.setMapContents(std::exchange(other_, std::move(now)));
+}
+
+void SetMapContentsCommand::undo(model::Document& document) {
+    execute(document);
+}
+
 std::unique_ptr<Command> convertToMap(const model::Document& document, model::CoordinateSystem system, const MapPoint& place) {
     const auto unit = model::insertUnits()[static_cast<std::size_t>(document.units().insertUnit)].millimetres;
     Map map{place, unit > 0.0 ? 1000.0 / unit : 1.0};
@@ -201,6 +213,14 @@ std::unique_ptr<Command> convertToMap(const model::Document& document, model::Co
         change->add(std::make_unique<ModifyEntitiesCommand>(std::move(before), std::move(after), "MAPCONVERT"));
     }
     addViews(*change, document, map);
+    if (auto contents = document.mapContents(); contents.area) { // the files are read anew for the other map
+        const auto was = *contents.area;
+        contents.area.emplace();
+        for (const auto& corner : {was.min, was.max, Vec2{was.min.x, was.max.y}, Vec2{was.max.x, was.min.y}}) {
+            contents.area->expandToInclude(map.at(corner));
+        }
+        change->add(std::make_unique<SetMapContentsCommand>(std::move(contents)));
+    }
     change->add(std::make_unique<SetCoordinateSystemCommand>(std::move(system)));
     return map.failed() ? nullptr : std::move(change);
 }

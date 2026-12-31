@@ -256,6 +256,7 @@ MainWindow::MainWindow(QWidget* parent)
     setupChat();
     setupHistory();
     setupCommit();
+    setupMap();
     arrangePanels();
     setupMenuBar();
     setupStatusBar();

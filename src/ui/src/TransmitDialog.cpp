@@ -83,6 +83,7 @@ void TransmitDialog::addRows(const QString& drawingName) {
         switch (kind) {
             case TransmitFile::Kind::Drawing: return tl("Attached drawing");
             case TransmitFile::Kind::Image: return tl("Image");
+            case TransmitFile::Kind::Map: return tl("Map");
             case TransmitFile::Kind::Linked: break;
         }
         return tl("Linked file");

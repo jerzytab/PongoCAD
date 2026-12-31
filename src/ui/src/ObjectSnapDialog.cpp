@@ -38,7 +38,7 @@ ObjectSnapDialog::ObjectSnapDialog(const core::snap::SnapSettings& settings, QWi
     }
     layout->addWidget(points);
 
-    pages_ = new QCheckBox{tl("Also to the lines of PDF pages"), this};
+    pages_ = new QCheckBox{tl("Also to the lines of PDF pages and maps"), this};
     pages_->setObjectName(QStringLiteral("osnapPages"));
     pages_->setChecked(settings.pageLines);
     layout->addWidget(pages_);

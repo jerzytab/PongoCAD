@@ -403,6 +403,7 @@ struct RawFile {
     std::vector<std::pair<std::string, std::string>> blockDescriptions; ///< name, text
     std::vector<RawLayerState> layerStates;
     model::CoordinateSystem coordinateSystem{};
+    model::MapContents maps{};
     std::vector<model::DataSet> dataSets;
     std::vector<RawLayerLook> layerLooks; ///< in viewports
     RawAnnotations annotations;
@@ -1392,6 +1393,12 @@ public:
         doc.setLayerStates(layerStates(doc));
         doc.setDataSets(raw_.dataSets);
         doc.setCoordinateSystem(raw_.coordinateSystem);
+        auto maps = raw_.maps;
+        for (auto& layer : maps.layers) {
+            const auto file = referencePath(layer.file, raw_.folder).generic_u8string();
+            layer.file.assign(file.begin(), file.end());
+        }
+        doc.setMapContents(std::move(maps));
 
         makeTables();
         for (std::size_t i = 0; i < textStyles_.styles.size(); ++i) {
@@ -2900,6 +2907,11 @@ RawFile prepareFile(const std::filesystem::path& path) {
     file.dataSets = dataSetsIn(content);
     file.coordinateSystem = coordinateSystemIn(content);
     file.coordinateSystem.name = codec.toUtf8(file.coordinateSystem.name);
+    file.maps = mapContentsIn(content);
+    for (auto& layer : file.maps.layers) {
+        layer.name = codec.toUtf8(layer.name);
+        layer.file = codec.toUtf8(layer.file);
+    }
     for (auto& set : file.dataSets) {
         set.name = codec.toUtf8(set.name);
         for (auto& field : set.fields) {

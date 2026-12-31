@@ -12,6 +12,7 @@
 #include <pongocad/core/model/Lasso.hpp>
 #include <pongocad/core/text/Language.hpp>
 #include <pongocad/ui/ImageStore.hpp>
+#include <pongocad/ui/MapStore.hpp>
 #include <pongocad/ui/TextEditor.hpp>
 #include <pongocad/ui/Theme.hpp>
 #include <pongocad/core/commands/Paste.hpp>
@@ -86,6 +87,13 @@ CadIconId commandIcon(std::string_view name) noexcept {
         {"RENAME", CadIconId::RenameIcon},
         {"DATASETS", CadIconId::DataExtraction},
         {"MAPSYSTEM", CadIconId::MapSystem},
+        {"MAP", CadIconId::MapLayers},
+        {"MAPADD", CadIconId::MapAdd},
+        {"MAPAREA", CadIconId::MapArea},
+        {"MAPIDENTIFY", CadIconId::MapIdentify},
+        {"MAPTAKE", CadIconId::MapTake},
+        {"MAPFIELDS", CadIconId::MapFields},
+        {"MAPZOOM", CadIconId::ZoomExtents},
         {"MAPCONVERT", CadIconId::MapConvert},
         {"DATAEXTRACTION", CadIconId::DataExtraction},
         {"UCS", CadIconId::UcsNew},
@@ -313,10 +321,12 @@ CanvasWidget::CanvasWidget(QWidget* parent)
     setFocusPolicy(Qt::StrongFocus);
     setCursor(Qt::BlankCursor);
 
-    connect(&ImageStore::instance(), &ImageStore::loaded, this, [this] {
+    const auto readNow = [this] {
         drawScenesAnew();
         update();
-    });
+    };
+    connect(&ImageStore::instance(), &ImageStore::loaded, this, readNow);
+    connect(&MapStore::instance(), &MapStore::loaded, this, readNow);
 
     // Resting on an OSNAP point for half a second acquires it for tracking.
     acquireTimer_ = new QTimer{this};
@@ -474,6 +484,7 @@ void CanvasWidget::setDocumentAndUndoStack(
     currentSnap_ = {};
     walkedLayers_.reset();
     draftLook_.reset();
+    marked_.clear();
     comparedLook_.reset();
     compared_ = {};
     seenViews_.clear();
@@ -991,6 +1002,15 @@ void CanvasWidget::updateActiveSnap() {
     core::snap::SnapEngine engine;
     engine.setSettings(snapNow());
     engine.setPageLines([](const core::model::RasterImage& image) { return ImageStore::instance().lines(PictureSource{image}); });
+    engine.setMapLines([this](const core::geometry::Vec2& at, double reach) {
+        std::vector<core::model::EntityGeometry> found;
+        for (const auto& layer : document_->mapContents().layers) {
+            if (const auto reading = layer.visible ? MapStore::instance().map({*document_, layer}) : MapStore::Reading{}; reading.map) {
+                std::ranges::move(reading.map->near(at, reach), std::back_inserter(found));
+            }
+        }
+        return found;
+    });
     currentSnap_ = engine.findBestSnap(
         *document_,
         rawWorld,
@@ -1763,6 +1783,19 @@ void CanvasWidget::requestPoints(const QStringList& prompts, std::function<void(
     update();
 }
 
+void CanvasWidget::setMarked(std::vector<core::model::EntityGeometry> shapes) {
+    marked_ = std::move(shapes);
+    update();
+}
+
+void CanvasWidget::requestPlace(const QString& prompt, std::function<void(std::optional<core::geometry::Vec2>)> done) {
+    requestPoints({prompt}, [done](const std::vector<core::geometry::Vec2>& points) {
+        done(points.empty() ? std::nullopt : std::optional{points.front()});
+    });
+    request_->chosen = [done](const std::string&) { done(std::nullopt); }; // Enter
+    updateActiveSnap();
+}
+
 void CanvasWidget::requestWindow(
     const QStringList& prompts, tools::PromptChoices choices, std::function<void(std::optional<core::model::ViewArea>)> done,
     std::function<void(const std::string&)> chosen
@@ -1969,6 +2002,19 @@ void CanvasWidget::panByScreenDelta(double dx, double dy) {
     update();
 }
 
+core::geometry::BoundingBox CanvasWidget::mapExtents() const {
+    core::geometry::BoundingBox out;
+    if (document_ == nullptr) {
+        return out;
+    }
+    for (const auto& layer : document_->mapContents().layers) {
+        if (const auto reading = layer.visible ? MapStore::instance().map({*document_, layer}) : MapStore::Reading{}; reading.map) {
+            out.expandToInclude(reading.map->boundingBox());
+        }
+    }
+    return out;
+}
+
 void CanvasWidget::zoomExtents() {
     if (activeView_) {
         auto& view = std::get<core::model::SheetView>(activeView_->geometry);
@@ -1986,6 +2032,8 @@ void CanvasWidget::zoomExtents() {
     if (const auto extents = document_ != nullptr ? document_->computeExtents() : core::geometry::BoundingBox{};
         extents.isValid()) {
         viewport_.zoomToBox(extents);
+    } else if (const auto maps = mapExtents(); maps.isValid()) {
+        viewport_.zoomToBox(maps);
     } else {
         viewport_.resetView();
     }

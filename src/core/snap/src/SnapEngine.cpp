@@ -399,7 +399,20 @@ SnapResult SnapEngine::findBestSnap(
                 }
             }
         };
+        const auto openMaps = [&](const geometry::Vec2& at, double reach, const model::SheetView* view) {
+            if (!settings_.pageLines || !mapLines_) {
+                return;
+            }
+            for (auto& geometry : mapLines_(at, reach)) {
+                auto shown = view != nullptr ? model::geometryOnSheet(geometry, *view) : std::move(geometry);
+                visibleEntities.push_back(&drawn.emplace_back(model::Entity{.geometry = std::move(shown)}));
+                cutOf.emplace_back();
+            }
+        };
         openPages(0);
+        if (document.currentSpace().isModel()) {
+            openMaps(cursorWorld, apertureRadiusWorld, nullptr);
+        }
 
         // On a sheet, also the objects of the model that a view shows here.
         const std::size_t ownCount = visibleEntities.size();
@@ -413,6 +426,7 @@ SnapResult SnapEngine::findBestSnap(
                 open(entity, [&](model::LayerId id) { return model::isLayerSeen(document, *seen.view, id); });
             }
             openPages(ownCount);
+            openMaps(seen.view->toModel(cursorWorld), apertureRadiusWorld / seen.view->scale, seen.view);
         }
 
         // 1. Single-entity OSNAP modes

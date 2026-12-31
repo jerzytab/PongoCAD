@@ -22,6 +22,10 @@ struct SystemInfo {
 /// Also of the ones no longer in use; nullopt for unknown codes and those that are not on a plane.
 [[nodiscard]] std::optional<SystemInfo> findSystem(std::string_view code);
 
+/// What a file of a map says about its system: a code such as "EPSG:2178", or a description in WKT. The code is empty when
+/// the system is on none of the lists, and also of systems in degrees; nullopt when it cannot be understood.
+[[nodiscard]] std::optional<SystemInfo> describeSystem(std::string_view description);
+
 /// Whether a point of a drawing lies where the system is used, or not far from there. Also when that is not known.
 [[nodiscard]] bool isUsedAt(std::string_view code, double metresPerUnit, const core::geometry::Vec2& point);
 
@@ -31,12 +35,17 @@ public:
     /// `metresPerUnit`: of the drawing, the same before and after. nullopt when there is no way between the systems.
     [[nodiscard]] static std::optional<Conversion> between(std::string_view from, std::string_view to, double metresPerUnit);
 
+    /// From coordinates as they are in a file, also in degrees, to those of a drawing. `description`: see describeSystem().
+    [[nodiscard]] static std::optional<Conversion> fromFile(std::string_view description, std::string_view to, double metresPerUnit);
+
     Conversion(Conversion&&) noexcept;
     Conversion& operator=(Conversion&&) noexcept;
     ~Conversion();
 
     /// nullopt for points too far from where one of the systems is used.
     [[nodiscard]] std::optional<core::geometry::Vec2> operator()(const core::geometry::Vec2& point) const;
+    /// The other way.
+    [[nodiscard]] std::optional<core::geometry::Vec2> back(const core::geometry::Vec2& point) const;
     /// Of the way taken for the last point, in metres; nullopt when it is not known.
     [[nodiscard]] std::optional<double> accuracy() const;
 

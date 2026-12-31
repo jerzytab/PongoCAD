@@ -128,6 +128,7 @@ unit tests in **Catch2**.
 - `io_package` — packages of symbols and scripts (`.pongopack`)
 - `io_patterns` — linetypes and hatch patterns of AutoCAD (`.lin`, `.pat`, shapes in `.shx`)
 - `io_pdf` — the lines drawn on pages of PDF files, for snapping to them
+- `io_geo` — files of maps, SHP and GeoJSON (ADR 0150)
 - `io_dxf` — an isolated adapter over the `libdxfrw` library (`IDxfReader`, `IDxfWriter`)
 - `io/dwg` — the program `pongocad-dwg`, built from the sources of LibreDWG (downloaded by `FetchContent`); it has to stay beside PongoCAD, which opens and saves DWG files with it (ADR 0147, 0148)
 - `geodesy` — coordinate systems of maps, over the PROJ library (downloaded by `FetchContent` together with SQLite and built once)

@@ -13,7 +13,7 @@ namespace pongocad::ui {
 
 /// A file the drawing points at.
 struct TransmitFile {
-    enum class Kind { Drawing, Image, Linked };
+    enum class Kind { Drawing, Image, Map, Linked };
 
     QString source; ///< the whole path
     QString name{}; ///< in the package, where all lie in one folder

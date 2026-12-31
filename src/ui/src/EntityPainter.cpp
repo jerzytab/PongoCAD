@@ -2,6 +2,7 @@
 
 #include <pongocad/ui/CanvasColors.hpp>
 #include <pongocad/ui/ImageStore.hpp>
+#include <pongocad/ui/MapStore.hpp>
 
 #include "GradientBrush.hpp"
 #include "PictureLook.hpp"
@@ -23,6 +24,7 @@
 
 #include <algorithm>
 #include <array>
+#include <ranges>
 #include <cmath>
 #include <numbers>
 #include <numeric>
@@ -904,7 +906,86 @@ std::vector<const core::model::Entity*> EntityPainter::inDrawOrder(core::model::
     return shown;
 }
 
+void EntityPainter::drawMaps(QPainter& painter) const {
+    const auto& map = document_.mapContents();
+    constexpr double kPrintedMm = 0.13;
+    const double width = style_.printing ? std::max(style_.thinnestPen, kPrintedMm * style_.pixelsPerMm) : 1.0;
+    painter.save();
+    painter.setBrush(Qt::NoBrush);
+    for (const auto& layer : std::views::reverse(map.layers)) {
+        if (!layer.visible) {
+            continue;
+        }
+        const MapSource source{document_, layer};
+        auto& store = MapStore::instance();
+        if (const auto reading = style_.printing ? store.mapNow(source) : store.map(source); reading.map) {
+            painter.setPen(QPen{shownColor(layer.color, false), width, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin});
+            drawFeatures(painter, *reading.map);
+        }
+    }
+    if (map.area && !style_.printing) {
+        painter.setPen(QPen{shownColor({150, 150, 150}, false), 1.0, Qt::DashDotLine});
+        const std::array corners{map.area->min, core::geometry::Vec2{map.area->max.x, map.area->min.y}, map.area->max, core::geometry::Vec2{map.area->min.x, map.area->max.y}};
+        painter.drawPath(pathOf(corners));
+    }
+    painter.restore();
+}
+
+void EntityPainter::drawFeatures(QPainter& painter, const io::geo::PlacedMap& map) const {
+    using Kind = io::geo::Feature::Kind;
+    const auto seen = area();
+    const double least = view_.pixelsToWorld(style_.printing ? style_.thinnestPen : 0.7);
+    QPolygonF line;
+    const auto flush = [&] {
+        if (line.size() > 1) {
+            painter.drawPolyline(line);
+        }
+        line.clear();
+    };
+    for (const auto i : map.within(seen)) {
+        const auto& feature = map.features()[i];
+        if (feature.kind == Kind::Points) {
+            const double arm = 0.7 * style_.pointArm;
+            for (const auto& part : feature.parts) {
+                painter.drawEllipse(worldToScreen(part.front()), arm, arm);
+            }
+            continue;
+        }
+        if (const auto box = map.boxOf(i); std::max(box.width(), box.height()) < least) {
+            painter.drawPoint(worldToScreen(box.center())); // from afar there are thousands of them
+            continue;
+        }
+        for (const auto& part : feature.parts) {
+            // Only the pieces that are seen, and no vertices closer than a pixel.
+            auto last = part.front();
+            const std::size_t count = part.size() + (feature.kind == Kind::Areas ? 1 : 0);
+            for (std::size_t k = 1; k < count; ++k) {
+                const auto& next = part[k % part.size()];
+                if (k + 1 < count && next.distanceTo(last) < least) {
+                    continue;
+                }
+                core::geometry::BoundingBox piece;
+                piece.expandToInclude(last);
+                piece.expandToInclude(next);
+                if (piece.intersects(seen)) {
+                    if (line.isEmpty()) {
+                        line << worldToScreen(last);
+                    }
+                    line << worldToScreen(next);
+                } else {
+                    flush();
+                }
+                last = next;
+            }
+            flush();
+        }
+    }
+}
+
 void EntityPainter::drawSpace(QPainter& painter, core::model::SpaceId space) const {
+    if (space.isModel()) {
+        drawMaps(painter);
+    }
     core::model::ScaledObjects scaled;
     if (scaleHere_) {
         scaled = core::model::modelAtScale(document_, area(), *scaleHere_);

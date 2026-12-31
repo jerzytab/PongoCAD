@@ -48,7 +48,7 @@ struct SnapSettings {
     bool apparentIntersection{false};
     bool parallel{false};
 
-    bool pageLines{true}; ///< also to the lines of PDF pages under the drawing
+    bool pageLines{true}; ///< also to the lines of PDF pages and maps under the drawing
 
     bool operator==(const SnapSettings&) const = default;
 };
@@ -65,6 +65,9 @@ struct SnapResult {
 
 [[nodiscard]] std::string_view snapTypePolishName(SnapType type) noexcept;
 
+/// Points and lines of maps within `reach` of a point of the model.
+using MapLinesFinder = std::function<std::vector<model::EntityGeometry>(const geometry::Vec2& at, double reach)>;
+
 class SnapEngine {
 public:
     SnapEngine() = default;
@@ -77,6 +80,9 @@ public:
     /// Without one the lines of PDF pages are not found.
     void setPageLines(PageLinesFinder finder) { pageLines_ = std::move(finder); }
 
+    /// The same for files of maps under the model.
+    void setMapLines(MapLinesFinder finder) { mapLines_ = std::move(finder); }
+
     [[nodiscard]] SnapResult findBestSnap(
         const model::Document& document,
         const geometry::Vec2& cursorWorld,
@@ -88,6 +94,7 @@ public:
 private:
     SnapSettings settings_{};
     PageLinesFinder pageLines_{};
+    MapLinesFinder mapLines_{};
 };
 
 } // namespace pongocad::core::snap

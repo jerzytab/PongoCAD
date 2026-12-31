@@ -24,7 +24,8 @@ class CoordinateSystemDialog final : public QDialog {
 public:
     enum class Purpose {
         Tell,   ///< on what map the drawing lies
-        Convert ///< to what map to move it
+        Convert, ///< to what map to move it
+        File     ///< in what system a file of a map is
     };
 
     /// `middle`: of the objects in the model, to tell whether they lie where the system is used; none when it is empty.
@@ -33,6 +34,8 @@ public:
         std::optional<core::geometry::Vec2> middle, QWidget* parent = nullptr
     );
 
+    /// Chooses the one with this code, when it is on the list.
+    void choose(const std::string& code);
     /// Without a code when the drawing is to lie on no map.
     [[nodiscard]] core::model::CoordinateSystem system() const;
     /// Index into insertUnits().

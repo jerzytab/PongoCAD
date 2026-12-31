@@ -59,6 +59,7 @@ QMenu* MainWindow::addToolsMenu(QMenuBar* bar) {
     addMenuItem(palettes, tl("Quick&Calc"), QStringLiteral("QUICKCALC"), CadIconId::Calculator);
     addMenuItem(palettes, tl("&History"), QStringLiteral("HISTORY"), CadIconId::History);
     addMenuItem(palettes, QStringLiteral("Co&mmit"), QStringLiteral("COMMIT"), CadIconId::Commit);
+    addMenuItem(palettes, tl("&Map"), QStringLiteral("MAP"), CadIconId::MapLayers);
     addMenuItem(palettes, tl("&AI Chat"), QStringLiteral("AICHAT"), CadIconId::Chat);
     addMenuItem(palettes, tl("L&ayers"), QStringLiteral("LAYER"), CadIconId::LayerManager);
     addMenuItem(palettes, tl("&Command Line"), QStringLiteral("COMMANDLINE"), CadIconId::CommandLineIcon);

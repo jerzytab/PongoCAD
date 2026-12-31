@@ -17,6 +17,10 @@
 
 class QPainter;
 
+namespace pongocad::io::geo {
+class PlacedMap;
+}
+
 namespace pongocad::ui {
 
 struct DrawStyle {
@@ -63,6 +67,8 @@ public:
     void drawParts(QPainter& painter, const core::model::Entity& insert, Draw draw) const;
     /// What a sheet view shows of the model.
     void drawModelIn(QPainter& painter, const core::model::SheetView& view) const;
+    /// Files of maps under the model. What is not read yet is asked for, and comes later.
+    void drawMaps(QPainter& painter) const;
     /// Every visible object of a space.
     void drawSpace(QPainter& painter, core::model::SpaceId space) const;
 
@@ -99,6 +105,7 @@ private:
     void drawArc(QPainter& painter, const core::geometry::Arc& arc) const;
     void drawHatch(QPainter& painter, const core::geometry::Hatch& hatch, const QPen& pen) const;
     void drawMultilineFill(QPainter& painter, const core::model::Entity& entity, const core::model::Multiline& line) const;
+    void drawFeatures(QPainter& painter, const io::geo::PlacedMap& map) const;
     void drawPicture(QPainter& painter, const core::model::RasterImage& image) const;
     /// The name of the file, in place of a picture that is not there.
     void drawMissing(QPainter& painter, const core::model::RasterImage& image, const QPen& pen) const;

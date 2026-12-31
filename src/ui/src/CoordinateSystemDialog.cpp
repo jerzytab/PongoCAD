@@ -61,10 +61,11 @@ CoordinateSystemDialog::CoordinateSystemDialog(
 )
     : QDialog{parent}, purpose_{purpose}, current_{current}, middle_{middle} {
     const bool tells = purpose == Purpose::Tell;
-    setWindowTitle(tells ? tl("Coordinate System of the Map") : tl("Convert to Another Coordinate System"));
+    setWindowTitle(purpose == Purpose::File ? tl("Coordinate System of the File") : tells ? tl("Coordinate System of the Map") : tl("Convert to Another Coordinate System"));
     auto* layout = new QVBoxLayout{this};
     auto* now = new QLabel{tl("Now: %1").arg(current.isSet() ? coordinateSystemName(current) : tl("none")), this};
     now->setObjectName(QStringLiteral("currentSystem"));
+    now->setVisible(purpose != Purpose::File);
     layout->addWidget(now);
 
     search_ = new QLineEdit{this};
@@ -112,7 +113,7 @@ CoordinateSystemDialog::CoordinateSystemDialog(
 
     auto* buttons = new QDialogButtonBox{QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this};
     ok_ = buttons->button(QDialogButtonBox::Ok);
-    if (!tells) {
+    if (purpose == Purpose::Convert) {
         ok_->setText(tl("Convert"));
     }
     layout->addWidget(buttons);
@@ -136,7 +137,12 @@ void CoordinateSystemDialog::fill() {
     if (purpose_ == Purpose::Tell) {
         rows << new QTreeWidgetItem{QStringList{tl("(the drawing lies on no map)")}};
     }
-    QTreeWidgetItem* chosen = nullptr;
+    if (purpose_ == Purpose::File) {
+        auto* degrees = new QTreeWidgetItem{QStringList{tl("Longitude and latitude in degrees (WGS 84)"), QStringLiteral("4326")}};
+        degrees->setData(0, kNameRole, QStringLiteral("WGS 84"));
+        degrees->setData(0, kSearchedRole, degrees->text(0) + QStringLiteral(" 4326"));
+        rows << degrees;
+    }
     for (const auto& system : geodesy::projectedSystems()) {
         const auto name = QString::fromStdString(system.name);
         const auto shown = coordinateSystemName({system.code, system.name});
@@ -148,14 +154,17 @@ void CoordinateSystemDialog::fill() {
         row->setToolTip(0, name);
         row->setToolTip(2, area);
         rows << row;
-        if (system.code == current_.code) {
-            chosen = row;
-        }
     }
     list_->addTopLevelItems(rows);
-    if (chosen != nullptr) {
-        list_->setCurrentItem(chosen);
-        list_->scrollToItem(chosen);
+    choose(current_.code);
+}
+
+void CoordinateSystemDialog::choose(const std::string& code) {
+    const auto number = QString::fromStdString(code).section(QLatin1Char{':'}, 1);
+    const auto found = number.isEmpty() ? QList<QTreeWidgetItem*>{} : list_->findItems(number, Qt::MatchExactly, 1);
+    if (!found.isEmpty()) {
+        list_->setCurrentItem(found.front());
+        list_->scrollToItem(found.front());
     }
 }
 
@@ -194,7 +203,7 @@ int CoordinateSystemDialog::unit() const {
 
 QString CoordinateSystemDialog::warning() const {
     const auto chosen = system();
-    if (purpose_ == Purpose::Convert || !chosen.isSet() || !middle_ || geodesy::isUsedAt(chosen.code, metresIn(unit()), *middle_)) {
+    if (purpose_ != Purpose::Tell || !chosen.isSet() || !middle_ || geodesy::isUsedAt(chosen.code, metresIn(unit()), *middle_)) {
         return {};
     }
     return tl("The objects of the drawing lie outside the area where this system is used. Check the system and the unit.");
@@ -203,10 +212,11 @@ QString CoordinateSystemDialog::warning() const {
 void CoordinateSystemDialog::refresh() {
     const auto chosen = system();
     const bool other = chosen.code != current_.code;
-    ok_->setEnabled(list_->currentItem() != nullptr && (purpose_ == Purpose::Tell || (chosen.isSet() && other)));
+    ok_->setEnabled(list_->currentItem() != nullptr && (purpose_ == Purpose::Tell || (chosen.isSet() && (other || purpose_ == Purpose::File))));
     const auto wrong = warning();
     note_->setText(
         !wrong.isEmpty()              ? wrong
+        : purpose_ == Purpose::File   ? tl("The file does not say in what coordinate system it is. Ask the one who made it, or try the system of the area.")
         : purpose_ == Purpose::Convert ? tl("All objects of the model move to their places on the other map. Undo brings them back.")
                                        : tl("The objects stay where they are. To move them to another map, use conversion.")
     );

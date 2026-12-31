@@ -2978,6 +2978,55 @@ void readDataSets(const QJsonObject& root, model::Document& document) {
     model::completeDataSets(document);
 }
 
+/// Since schema 67.
+void readMapContents(const QJsonObject& root, model::Document& document, const std::filesystem::path& folder) {
+    const auto map = root.value(QLatin1String{"map"}).toObject();
+    model::MapContents contents;
+    for (const auto& value : map.value(QLatin1String{"layers"}).toArray()) {
+        const auto object = value.toObject();
+        const auto text = [&](const char* key) { return object.value(QLatin1String{key}).toString().toStdString(); };
+        model::MapLayer layer{.name = text("name"), .file = readFile(object, folder), .system = text("system")};
+        layer.visible = object.value(QLatin1String{"visible"}).toBool(true);
+        const auto rgb = object.value(QLatin1String{"color"}).toArray();
+        const auto part = [&](int i) { return static_cast<std::uint8_t>(std::clamp(rgb.at(i).toInt(), 0, 255)); };
+        if (rgb.size() == 3) {
+            layer.color = {part(0), part(1), part(2)};
+        }
+        if (!layer.file.empty()) {
+            contents.layers.push_back(std::move(layer));
+        }
+    }
+    if (const auto area = map.value(QLatin1String{"area"}).toArray(); area.size() == 4) {
+        const geo::BoundingBox box{{area.at(0).toDouble(), area.at(1).toDouble()}, {area.at(2).toDouble(), area.at(3).toDouble()}};
+        if (box.isValid()) {
+            contents.area = box;
+        }
+    }
+    if (!contents.empty()) {
+        document.setMapContents(std::move(contents));
+    }
+}
+
+QJsonObject mapObject(const model::MapContents& contents, const std::filesystem::path& folder) {
+    QJsonArray layers;
+    for (const auto& layer : contents.layers) {
+        QJsonObject object{{"name", qstr(layer.name)}, {"color", QJsonArray{layer.color.r, layer.color.g, layer.color.b}}};
+        insertFile(object, layer.file, folder);
+        if (!layer.system.empty()) {
+            object.insert("system", qstr(layer.system));
+        }
+        if (!layer.visible) {
+            object.insert("visible", false);
+        }
+        layers.append(object);
+    }
+    QJsonObject out{{"layers", layers}};
+    if (const auto& area = contents.area) {
+        out.insert("area", QJsonArray{area->min.x, area->min.y, area->max.x, area->max.y});
+    }
+    return out;
+}
+
 Result<QJsonArray> array(const QJsonObject& object, const char* key) {
     auto value = field(object, key, said("file"));
     if (!value) {
@@ -3332,6 +3381,7 @@ Result<model::Document> readDocument(const QJsonObject& root, const std::filesys
     }
     readGroups(root, document);
     readDataSets(root, document);
+    readMapContents(root, document, folder);
     if (const auto system = root.value(QLatin1String{"coordinate_system"}).toObject(); !system.isEmpty()) { // since schema 66
         document.setCoordinateSystem({system.value(QLatin1String{"code"}).toString().toStdString(), system.value(QLatin1String{"name"}).toString().toStdString()});
     }
@@ -3482,6 +3532,9 @@ std::uint32_t neededVersion(const model::Document& document) {
     }
     if (!document.layerStates().empty()) {
         needed = std::max(needed, 21U);
+    }
+    if (!document.mapContents().empty()) {
+        needed = std::max(needed, 67U);
     }
     if (document.coordinateSystem().isSet()) {
         needed = std::max(needed, 66U);
@@ -3649,6 +3702,9 @@ QJsonObject drawingObject(const model::Document& document, const std::filesystem
             });
         }
         root.insert("layer_states", states);
+    }
+    if (const auto& map = document.mapContents(); !map.empty()) {
+        root.insert("map", mapObject(map, folder));
     }
     if (const auto& system = document.coordinateSystem(); system.isSet()) {
         root.insert("coordinate_system", QJsonObject{{"code", qstr(system.code)}, {"name", qstr(system.name)}});

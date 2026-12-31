@@ -6,6 +6,7 @@
 #include <pongocad/io/dxf/ReferencePath.hpp>
 #include <pongocad/ui/DocumentFile.hpp>
 #include <pongocad/ui/HyperlinkTarget.hpp>
+#include <pongocad/ui/MapStore.hpp>
 #include <pongocad/ui/Plot.hpp>
 
 #include "FontFiles.hpp"
@@ -84,6 +85,19 @@ private:
         }
         for (const auto& image : core::commands::imageFiles(document)) {
             addFile(QString::fromStdString(image.file), TransmitFile::Kind::Image, owner);
+        }
+        for (const auto& layer : document.mapContents().layers) {
+            addMap(QString::fromStdString(layer.file), owner);
+        }
+    }
+
+    /// The parts of a shapefile find one another by the name.
+    void addMap(const QString& file, Owner owner) {
+        for (const auto& part : mapFileParts(file)) {
+            const auto place = addFile(part, TransmitFile::Kind::Map, owner);
+            if (const auto main = placeOf(file); place && main && *place != *main) {
+                files_[*place].name = QStringLiteral("%1.%2").arg(QFileInfo{files_[*main].name}.completeBaseName(), QFileInfo{part}.suffix());
+            }
         }
     }
 
@@ -257,6 +271,11 @@ model::Document pointedAtPackage(
             }
         }
     }
+    auto maps = document.mapContents();
+    for (auto& layer : maps.layers) {
+        layer.file = nameOf(QString::fromStdString(layer.file)).value_or(layer.file);
+    }
+    document.setMapContents(std::move(maps));
     return document;
 }
 

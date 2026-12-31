@@ -3,6 +3,7 @@
 #include "Translated.hpp"
 
 #include <pongocad/ui/EntityPainter.hpp>
+#include <pongocad/ui/MapStore.hpp>
 #include <pongocad/ui/GlyphPainter.hpp>
 #include <pongocad/ui/Viewport.hpp>
 
@@ -40,7 +41,12 @@ PlotPage modelPage(
     const core::model::Document& document, const core::model::Layout& sheet, std::optional<double> scale
 ) {
     const auto frame = sheet.printable();
-    const auto extents = document.computeExtents(core::model::SpaceId::model());
+    auto extents = document.computeExtents(core::model::SpaceId::model());
+    for (const auto& layer : extents.isValid() ? std::vector<core::model::MapLayer>{} : document.mapContents().layers) {
+        if (const auto reading = layer.visible ? MapStore::instance().mapNow({document, layer}) : MapStore::Reading{}; reading.map) {
+            extents.expandToInclude(reading.map->boundingBox()); // nothing is drawn over the maps yet
+        }
+    }
     core::model::SheetView view;
     view.center = frame.center();
     // Room for the thickness of lines at the very edge of the drawing.

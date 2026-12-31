@@ -120,6 +120,12 @@ const char* svgIconName(CadIconId id) {
         case CadIconId::UcsSave: return "ucs-save";
         case CadIconId::MapSystem: return "map-system";
         case CadIconId::MapConvert: return "map-convert";
+        case CadIconId::MapLayers: return "map-layers";
+        case CadIconId::MapAdd: return "map-add";
+        case CadIconId::MapArea: return "map-area";
+        case CadIconId::MapIdentify: return "map-identify";
+        case CadIconId::MapTake: return "map-take";
+        case CadIconId::MapFields: return "map-fields";
         case CadIconId::Chat: return "chat";
         case CadIconId::ChatNew: return "chat-new";
         case CadIconId::PanelClose: return "panel-close";

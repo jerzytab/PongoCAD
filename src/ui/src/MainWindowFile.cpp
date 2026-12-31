@@ -4,6 +4,7 @@
 #include <pongocad/ui/CommitPanel.hpp>
 #include <pongocad/ui/HistoryPanel.hpp>
 #include <pongocad/ui/MainWindow.hpp>
+#include <pongocad/ui/MapPanel.hpp>
 
 #include <pongocad/core/commands/Paste.hpp>
 #include <pongocad/core/model/References.hpp>
@@ -147,6 +148,9 @@ QString MainWindow::documentDisplayName() const {
 
 void MainWindow::updateDocumentTitle() {
     followRepository();
+    if (mapPanel_ != nullptr) {
+        mapPanel_->setDrawing(activeDocTabIndex_ >= 0 ? &document_ : nullptr);
+    }
     if (historyPanel_ != nullptr) {
         historyPanel_->setDrawing(activeDocTabIndex_ >= 0 && filePath_ ? toQString(*filePath_) : QString{});
     }

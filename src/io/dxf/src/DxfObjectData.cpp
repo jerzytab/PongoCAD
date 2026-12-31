@@ -3,6 +3,8 @@
 #include "DxfObjects.hpp"
 
 #include <algorithm>
+#include <charconv>
+#include <format>
 #include <map>
 #include <memory>
 #include <optional>
@@ -16,6 +18,7 @@ namespace {
 
 constexpr std::string_view kDictionary = "PONGOCAD_DATA_SETS";
 constexpr std::string_view kMap = "PONGOCAD_COORDINATE_SYSTEM";
+constexpr std::string_view kMapFiles = "PONGOCAD_MAPS";
 /// The most that a text of extended data holds is 255 bytes.
 constexpr std::size_t kPiece = 250;
 /// An object may have 16 kB of extended data; the rest is for other applications.
@@ -63,6 +66,48 @@ std::string recordOf(const model::DataSet& set, const std::string& handle, std::
             out += group(300, option);
         }
     }
+    return out;
+}
+
+/// The groups of the XRECORD that the dictionary of the drawing has under this name; they point into `dxf`.
+std::vector<Group> recordNamed(const std::string& dxf, std::string_view wanted) {
+    if (!dxf.contains(wanted)) {
+        return {};
+    }
+    std::uint64_t ours = 0;
+    std::map<std::uint64_t, std::vector<Group>> records;
+    eachRecord(dxf, [&](const std::vector<Group>& record) {
+        if (isRecord(record, "XRECORD")) {
+            records.emplace(handleIn(record), record);
+        } else if (isRecord(record, "DICTIONARY")) {
+            const auto name = std::ranges::find_if(record, [&](const Group& g) { return g.code == "3" && g.value == wanted; });
+            if (name != record.end() && name + 1 != record.end()) {
+                ours = handleOf((name + 1)->value);
+            }
+        }
+    });
+    const auto found = records.find(ours);
+    return found != records.end() ? std::move(found->second) : std::vector<Group>{};
+}
+
+std::string groupsOf(const model::MapContents& map) {
+    std::string out;
+    for (const auto& layer : map.layers) {
+        const int color = (layer.color.r << 16) | (layer.color.g << 8) | layer.color.b;
+        out += group(1, layer.name) + group(2, layer.file) + group(3, layer.system) + group(420, std::to_string(color))
+            + group(290, layer.visible ? "1" : "0");
+    }
+    if (const auto& area = map.area) {
+        for (const double value : {area->min.x, area->min.y, area->max.x, area->max.y}) {
+            out += group(40, std::format("{}", value));
+        }
+    }
+    return out;
+}
+
+double numberOf(std::string_view text) {
+    double out = 0.0;
+    std::from_chars(text.data(), text.data() + text.size(), out);
     return out;
 }
 
@@ -160,24 +205,41 @@ std::vector<model::DataSet> dataSetsIn(const std::string& dxf) {
 }
 
 model::CoordinateSystem coordinateSystemIn(const std::string& dxf) {
-    model::CoordinateSystem out;
-    if (!dxf.contains(kMap)) {
-        return out;
-    }
-    std::uint64_t ours = 0;
-    std::map<std::uint64_t, model::CoordinateSystem> records;
-    eachRecord(dxf, [&](const std::vector<Group>& record) {
-        if (isRecord(record, "XRECORD")) {
-            records.emplace(handleIn(record), model::CoordinateSystem{std::string{first(record, "1")}, std::string{first(record, "2")}});
-        } else if (isRecord(record, "DICTIONARY")) {
-            const auto name = std::ranges::find_if(record, [](const Group& g) { return g.code == "3" && g.value == kMap; });
-            if (name != record.end() && name + 1 != record.end()) {
-                ours = handleOf((name + 1)->value);
-            }
+    const auto record = recordNamed(dxf, kMap);
+    return {std::string{first(record, "1")}, std::string{first(record, "2")}};
+}
+
+model::MapContents mapContentsIn(const std::string& dxf) {
+    model::MapContents out;
+    std::vector<double> corners;
+    for (const auto& g : recordNamed(dxf, kMapFiles)) {
+        if (g.code == "1") {
+            out.layers.push_back({.name = std::string{g.value}});
+        } else if (g.code == "40") {
+            corners.push_back(numberOf(g.value));
+        } else if (out.layers.empty()) {
+            continue;
         }
-    });
-    const auto found = records.find(ours);
-    return found != records.end() ? found->second : out;
+        if (g.code == "2") {
+            out.layers.back().file = g.value;
+        } else if (g.code == "3") {
+            out.layers.back().system = g.value;
+        } else if (g.code == "290") {
+            out.layers.back().visible = g.value != "0";
+        } else if (g.code == "420") {
+            const auto color = static_cast<unsigned>(numberOf(g.value));
+            const auto part = [&](unsigned shift) { return static_cast<std::uint8_t>((color >> shift) & 0xffU); };
+            out.layers.back().color = {part(16), part(8), part(0)};
+        }
+    }
+    std::erase_if(out.layers, [](const model::MapLayer& layer) { return layer.file.empty(); });
+    if (corners.size() == 4) {
+        const core::geometry::BoundingBox area{{corners[0], corners[1]}, {corners[2], corners[3]}};
+        if (area.isValid()) {
+            out.area = area;
+        }
+    }
+    return out;
 }
 
 std::string objectDataMark(std::size_t index) {
@@ -187,7 +249,8 @@ std::string objectDataMark(std::size_t index) {
 std::string withObjectData(std::string dxf, const model::Document& document, const std::vector<model::ObjectDataPtr>& data) {
     const auto& sets = document.dataSets();
     const auto& system = document.coordinateSystem();
-    if (sets.empty() && !system.isSet() && std::ranges::none_of(data, [](const auto& its) { return its != nullptr; })) {
+    const auto& maps = document.mapContents();
+    if (sets.empty() && !system.isSet() && maps.empty() && std::ranges::none_of(data, [](const auto& its) { return its != nullptr; })) {
         return dxf;
     }
     std::string out;
@@ -229,6 +292,12 @@ std::string withObjectData(std::string dxf, const model::Document& document, con
             out += group(3, kMap) + group(350, handle);
             map = group(0, "XRECORD") + group(5, handle) + group(330, hex(handleIn(record))) + group(100, "AcDbXrecord") + group(280, "1")
                 + group(1, system.code) + group(2, system.name);
+        }
+        if (!maps.empty()) {
+            const auto handle = hex(next++);
+            out += group(3, kMapFiles) + group(350, handle);
+            map += group(0, "XRECORD") + group(5, handle) + group(330, hex(handleIn(record))) + group(100, "AcDbXrecord") + group(280, "1")
+                + groupsOf(maps);
         }
         if (!sets.empty()) {
             const auto ours = hex(next++);

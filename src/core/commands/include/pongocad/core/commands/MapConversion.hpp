@@ -2,6 +2,7 @@
 
 #include <pongocad/core/commands/Command.hpp>
 #include <pongocad/core/model/CoordinateSystem.hpp>
+#include <pongocad/core/model/MapContents.hpp>
 
 #include <functional>
 #include <memory>
@@ -21,6 +22,20 @@ public:
 
 private:
     model::CoordinateSystem other_; ///< the one the drawing does not have now
+};
+
+/// The files of maps under the drawing, or the project area.
+class SetMapContentsCommand final : public Command {
+public:
+    explicit SetMapContentsCommand(model::MapContents contents, std::string_view description = "MAP") noexcept;
+
+    [[nodiscard]] std::string_view description() const noexcept override { return description_; }
+    void execute(model::Document& document) override;
+    void undo(model::Document& document) override;
+
+private:
+    model::MapContents other_; ///< those the drawing does not have now
+    std::string_view description_; ///< a literal
 };
 
 /// Where a point of one map lies on the other; nullopt: the other does not reach so far.

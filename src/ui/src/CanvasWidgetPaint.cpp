@@ -66,6 +66,7 @@ void CanvasWidget::paintEvent(QPaintEvent* /*event*/) {
     drawSelectionGrips(painter);
     drawSelectionWindow(painter);
     drawDraft(painter);
+    drawMarked(painter);
     drawActiveToolPreview(painter);
     drawPointRequest(painter);
     drawPolarTrackingGuide(painter);
@@ -221,6 +222,9 @@ void CanvasWidget::drawEntities(QPainter& painter, const core::geometry::Boundin
 
     auto objects = entityPainter();
     objects.showOnlyIn(part);
+    if (space_.isModel()) {
+        objects.drawMaps(painter);
+    }
     for (const auto* stored : objects.inDrawOrder(space_)) {
         // The sheet view being moved is drawn as it is now, not as stored.
         const auto* entity = activeView_ && activeView_->id == stored->id ? &*activeView_ : stored;
@@ -920,6 +924,20 @@ void CanvasWidget::drawFieldBadge(QPainter& painter, const QPointF& screenPos, c
         painter.setBrush(Qt::NoBrush);
         painter.drawArc(QRectF{lock.x() + 1.5, lock.y() - 4.0, 5.0, 7.0}, 0, 180 * 16);
         painter.fillRect(QRectF{lock.x(), lock.y(), 8.0, 6.0}, QColor{0xce, 0xd0, 0xd6});
+    }
+    painter.restore();
+}
+
+void CanvasWidget::drawMarked(QPainter& painter) const {
+    if (marked_.empty() || isPaperSpace()) {
+        return;
+    }
+    painter.save();
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    const auto objects = entityPainter();
+    for (const auto& shape : marked_) {
+        objects.drawShape(painter, shape, QPen{QColor{0xf2, 0xa6, 0x3a, 110}, 7.0});
+        objects.drawShape(painter, shape, QPen{QColor{0xf2, 0xa6, 0x3a}, 2.0});
     }
     painter.restore();
 }
