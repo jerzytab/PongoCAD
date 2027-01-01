@@ -45,6 +45,12 @@ jobs:
         run: df -h . && du -sh build
       # One after another: the tests share temporary files and settings.
       - run: ctest --preset ${{ matrix.preset }}
+      - name: Name the tests that failed
+        if: ${{ failure() }}
+        run: |
+          cd build/${{ matrix.preset }}/Testing/Temporary
+          sed 's/^[0-9]*:/::error::/' LastTestsFailed.log | head -5
+          grep -A 3 'FAILED:' LastTest.log | head -20 | sed 's/%/%25/g' | awk '{ text = text $0 "%0A" } END { if (text) print "::error::" text }'
 
   windows:
     name: Windows

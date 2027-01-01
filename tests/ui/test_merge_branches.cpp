@@ -600,7 +600,8 @@ TEST_CASE("A project is cloned into a new folder", "[ui][clone][server]") {
         CHECK(QDir{target}.exists());
     }
     SECTION("nothing stays of what failed") {
-        shared.git({"config", "--global", "url.C:/nowhere/at/all.insteadOf", "https://example.com/none.git"});
+        const auto nowhere = QDir::fromNativeSeparators(disk.filePath(QStringLiteral("nowhere")));
+        shared.git({"config", "--global", QStringLiteral("url.%1.insteadOf").arg(nowhere), "https://example.com/none.git"});
         const auto failed = ui::cloneRepository(QStringLiteral("https://example.com/none.git"), target);
         REQUIRE_FALSE(failed);
         CHECK(failed.error().startsWith(QStringLiteral("Serwer nie zna tego repozytorium")));
