@@ -99,7 +99,7 @@ void put(QByteArray& entries, const QString& name, const QByteArray& mode, const
 }
 
 QString asRefOf(const RepositoryState& state, const QString& name) {
-    return (state.branches.contains(name) ? QStringLiteral("refs/heads/") : QStringLiteral("refs/remotes/")) + name;
+    return (name != state.upstream && state.branches.contains(name) ? QStringLiteral("refs/heads/") : QStringLiteral("refs/remotes/")) + name;
 }
 
 /// The commit with all that was merged. The branch does not know about it yet.

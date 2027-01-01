@@ -66,6 +66,8 @@ CommitPanel::CommitPanel(Actions actions, QWidget* parent) : QDockWidget{QString
     layout->addWidget(tools_);
     about_ = plainLabel("commitAbout", body);
     layout->addWidget(about_);
+    news_ = createNews();
+    layout->addWidget(news_);
     hint_ = new RepositoryHint{
         QStringLiteral("commit"), RepositoryHint::Look::Centred,
         {.save = [this] { actions_.saveFile(); }, .saveVersion = [] {}, .create = [this] { actions_.create(); }, .share = [] {}, .help = [this] { actions_.help(); }}, body
@@ -102,7 +104,7 @@ CommitPanel::CommitPanel(Actions actions, QWidget* parent) : QDockWidget{QString
 
 CommitPanel::~CommitPanel() {
     stop_ = true;
-    stopSending_ = true;
+    stopTalking_ = true;
     askedContents_ = askedContents_ + 1;
     pool_.waitForDone(); // a commit is not broken off
 }
@@ -130,15 +132,20 @@ QWidget* CommitPanel::createTools() {
     connect(rollBack_, &QToolButton::clicked, this, &CommitPanel::rollBack);
     difference_ = add(CadIconId::FileCompare, tl("Shows the changes of the file in a tab, beside the last commit (double click)"), "commitDifference");
     connect(difference_, &QToolButton::clicked, this, &CommitPanel::showDifference);
-    send_ = add(CadIconId::Push, {}, "commitSend");
-    send_->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-    connect(send_, &QToolButton::clicked, this, [this] {
-        if (sending_) {
-            stopSending_ = true;
-        } else {
-            sendWaiting();
-        }
-    });
+    const auto addTalk = [&](CadIconId icon, const char* name, Talk talk, void (CommitPanel::*work)()) {
+        auto* button = add(icon, {}, name);
+        button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+        connect(button, &QToolButton::clicked, this, [this, talk, work] {
+            if (talk_ == talk) {
+                stopTalking_ = true;
+            } else {
+                (this->*work)();
+            }
+        });
+        return button;
+    };
+    get_ = addTalk(CadIconId::Fetch, "commitGet", Talk::Getting, &CommitPanel::getCommits);
+    send_ = addTalk(CadIconId::Push, "commitSend", Talk::Sending, &CommitPanel::sendWaiting);
     layout->addStretch(1);
     merge_ = add(CadIconId::Merge, tl("Merge: adds the changes from another branch to this one"), "commitMerge");
     connect(merge_, &QToolButton::clicked, this, &CommitPanel::mergeBranches);
@@ -150,6 +157,19 @@ QWidget* CommitPanel::createTools() {
     branch_->setMenu(branches);
     connect(branches, &QMenu::aboutToShow, this, &CommitPanel::fillBranches);
     return tools;
+}
+
+QWidget* CommitPanel::createNews() {
+    auto* part = new QWidget{this};
+    auto* row = new QHBoxLayout{part};
+    row->setContentsMargins(0, 0, 0, 0);
+    newsText_ = plainLabel("commitNews", part);
+    row->addWidget(newsText_, 1);
+    getNews_ = new QPushButton{tl("Get and Merge"), part};
+    getNews_->setObjectName(QStringLiteral("commitGetNews"));
+    row->addWidget(getNews_);
+    connect(getNews_, &QPushButton::clicked, this, &CommitPanel::getCommits);
+    return part;
 }
 
 void CommitPanel::fillBranches() {
@@ -365,6 +385,8 @@ void CommitPanel::showState() {
     about_->setText(text);
     about_->setVisible(!hinted && !text.isEmpty());
     hint_->setVisible(hinted);
+    newsText_->setText(tl("New commits on the server: %1").arg(state_.waiting));
+    news_->setVisible(ready && state_.waiting > 0 && !state_.merging);
     main_->setVisible(ready);
     tools_->setVisible(ready);
     const bool onBranch = !state_.branch.startsWith(QLatin1Char{'('}); // or "(detached)"
@@ -412,14 +434,21 @@ void CommitPanel::updateButtons() {
     branch_->setEnabled(!committing_ && !state_.merging);
     merge_->setEnabled(!committing_ && !state_.merging && onBranch && state_.hasCommits);
     difference_->setEnabled(fileOf(files_->currentItem()) != nullptr);
-    send_->setIcon(CadIcons::icon(sending_ ? CadIconId::ChatStop : CadIconId::Push, 16));
-    send_->setText(!sending_ && state_.unsent > 0 ? QString::number(state_.unsent) : QString{});
-    send_->setToolTip(
-        sending_            ? tl("Stop")
-        : state_.unsent > 0 ? tl("Push: sends the commits that are not on the server yet. There are: %1").arg(state_.unsent)
-                            : tl("Push: sends the commits that are not on the server yet.")
+    const auto showTalk = [this](QToolButton& button, CadIconId icon, Talk talk, int count, const QString& tip) {
+        const bool now = talk_ == talk;
+        button.setIcon(CadIcons::icon(now ? CadIconId::ChatStop : icon, 16));
+        button.setText(!now && count > 0 ? QString::number(count) : QString{});
+        button.setToolTip(now ? tl("Stop") : tip);
+    };
+    showTalk(
+        *send_, CadIconId::Push, Talk::Sending, state_.unsent,
+        state_.unsent > 0 ? tl("Push: sends the commits that are not on the server yet. There are: %1").arg(state_.unsent) : tl("Push: sends the commits that are not on the server yet.")
     );
-    send_->setEnabled(sending_ || (!committing_ && onBranch && state_.hasCommits && (state_.unsent > 0 || state_.server.isEmpty())));
+    showTalk(*get_, CadIconId::Fetch, Talk::Getting, state_.waiting, tl("Get and merge: looks for new commits on the server and adds them to this branch"));
+    const bool canTalk = !committing_ && onBranch && state_.hasCommits;
+    send_->setEnabled(talk_ == Talk::Sending || (canTalk && (state_.unsent > 0 || state_.server.isEmpty())));
+    get_->setEnabled(talk_ == Talk::Getting || (canTalk && !state_.merging));
+    getNews_->setEnabled(canTalk);
 }
 
 void CommitPanel::choiceChanged() {
@@ -550,7 +579,7 @@ bool CommitPanel::beginCommit(bool andSend) {
     if (!trusted) {
         return false;
     }
-    if (andSend && !actions_.isTrusted(state.root) && !state.sendingRuns.isEmpty() && !actions_.allowSending(state)) {
+    if (andSend && !actions_.isTrusted(state.root) && !state.serverRuns.isEmpty() && !actions_.allowServer(state)) {
         return false;
     }
     if (!actions_.askAuthor(state.root)) {
@@ -669,13 +698,17 @@ void CommitPanel::mergeBranches() {
         showResult(tl("There is only one branch here, so there is nothing to merge. You make another one with New Branch."));
         return;
     }
-    begin([this] {
+    mergeFrom({});
+}
+
+void CommitPanel::mergeFrom(const QString& other) {
+    begin([&] {
         const auto trusted = askForPrograms(!needsPrograms(state_));
         if (!trusted || !actions_.saveAll(state_.root)) {
             return false;
         }
         showResult({});
-        auto merge = actions_.chooseMerge(state_, *trusted);
+        auto merge = actions_.chooseMerge(state_, *trusted, other);
         if (!merge) {
             refresh(); // files may have been saved
             return false;
@@ -703,7 +736,8 @@ bool CommitPanel::beginMerge(std::shared_ptr<const BranchMerge> merge, MergeAnsw
     if (!actions_.saveAll(merge->state.root) || (!merge->forward && !actions_.askAuthor(merge->state.root))) {
         return false;
     }
-    const auto said = tl("Changes from %1 are in %2.").arg(merge->other, merge->state.branch);
+    const auto text = merge->isFromServer() && !merge->forward ? tl("Changes from %1 are in %2. Now you can push yours.") : tl("Changes from %1 are in %2.");
+    const auto said = text.arg(merge->other, merge->state.branch);
     changeFiles(
         merge->state, merge->trusted, [merge, answers = std::move(answers)](const RepositoryState&, bool) { return ui::finishMerge(*merge, answers); },
         {.done = said, .then = [this, merge](const auto& done) { done ? actions_.merged(merge) : actions_.notMerged(done.error()); }}
@@ -773,33 +807,90 @@ void CommitPanel::askForServer() {
     }
 }
 
-void CommitPanel::send() {
-    if (committing_) {
-        return;
-    }
+bool CommitPanel::beginTalk(Talk talk, const QString& text) {
     committing_ = true;
-    const auto state = state_;
-    if (!actions_.isTrusted(state.root) && !state.sendingRuns.isEmpty() && !actions_.allowSending(state)) {
+    if (!actions_.isTrusted(state_.root) && !state_.serverRuns.isEmpty() && !actions_.allowServer(RepositoryState{state_})) {
         committing_ = false;
         refresh();
         updateButtons();
+        return false;
+    }
+    talk_ = talk;
+    stopTalking_ = false;
+    updateButtons();
+    showResult(text);
+    return true;
+}
+
+void CommitPanel::endTalk(const QString& text) {
+    committing_ = false;
+    talk_ = Talk::None;
+    showResult(text);
+    refresh();
+    updateButtons();
+}
+
+void CommitPanel::send() {
+    const auto state = state_; // the questions let other events in
+    if (committing_ || !beginTalk(Talk::Sending, tl("Pushing..."))) {
         return;
     }
-    sending_ = true;
-    stopSending_ = false;
-    updateButtons();
-    showResult(tl("Pushing..."));
     pool_.start([this, state] {
-        QMetaObject::invokeMethod(this, [this, done = sendCommits(state, &stopSending_)] { sent(done); }, Qt::QueuedConnection);
+        QMetaObject::invokeMethod(this, [this, done = sendCommits(state, &stopTalking_)] { sent(done); }, Qt::QueuedConnection);
     });
 }
 
-void CommitPanel::sent(const std::expected<void, QString>& done) {
-    committing_ = false;
-    sending_ = false;
-    showResult(done ? tl("The commits are on the server.") : done.error().isEmpty() ? tl("Pushing was stopped.") : done.error());
-    refresh();
-    updateButtons();
+void CommitPanel::sent(const std::expected<void, SendingTrouble>& done) {
+    if (!done && done.error().behind) {
+        next_ = [this, root = state_.root] {
+            if (state_.root == root && actions_.mayGetCommits()) {
+                getCommits();
+            }
+        };
+    }
+    endTalk(done ? tl("The commits are on the server.") : done.error().text.isEmpty() ? tl("Pushing was stopped.") : done.error().text);
+}
+
+void CommitPanel::getCommits() {
+    if (state_.root.isEmpty() || committing_) {
+        return; // the panel tells about it
+    }
+    if (!state_.hasCommits) {
+        showResult(tl("There are no commits here yet, so there is nothing to merge with. Make the first one."));
+        return;
+    }
+    if (!get_->isEnabled()) {
+        return;
+    }
+    if (state_.server.isEmpty()) {
+        addServerAnd([this] { getCommits(); });
+        return;
+    }
+    const auto state = state_;
+    if (!beginTalk(Talk::Getting, tl("Looking for new commits on the server..."))) {
+        return;
+    }
+    pool_.start([this, state] {
+        QMetaObject::invokeMethod(this, [this, done = ui::getCommits(state, &stopTalking_)] { got(done); }, Qt::QueuedConnection);
+    });
+}
+
+void CommitPanel::got(const std::expected<void, QString>& done) {
+    if (!done) {
+        endTalk(done.error().isEmpty() ? tl("Getting commits was stopped.") : done.error());
+        return;
+    }
+    next_ = [this, root = state_.root] {
+        if (state_.root != root) {
+            return;
+        }
+        if (state_.waiting == 0) {
+            showResult(tl("There are no new commits on the server."));
+        } else if (get_->isEnabled()) {
+            mergeFrom(state_.upstream);
+        }
+    };
+    endTalk({});
 }
 
 } // namespace pongocad::ui

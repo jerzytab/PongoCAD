@@ -314,11 +314,11 @@ TEST_CASE("Commits are sent to the server", "[ui][commit][send]") {
     CHECK(state.server == QStringLiteral("origin"));
     CHECK(state.serverBranch.isEmpty());
     CHECK(state.unsent == 1);
-    CHECK(state.sendingRuns == QStringList{server.path()}); // a place on this computer has hooks of its own
+    CHECK(state.serverRuns == QStringList{server.path()}); // a place on this computer has hooks of its own
 
     const auto send = [&] {
         const auto done = ui::sendCommits(repository.state());
-        INFO((done ? QString{} : done.error()).toStdString());
+        INFO((done ? QString{} : done.error().text).toStdString());
         REQUIRE(done);
     };
     send();
@@ -340,32 +340,33 @@ TEST_CASE("Commits are sent to the server", "[ui][commit][send]") {
     repository.git({"commit", "-q", "-a", "-m", "Mine"});
     const auto refused = ui::sendCommits(repository.state());
     REQUIRE_FALSE(refused);
-    CHECK(refused.error().contains(QStringLiteral("Na serwerze są commity")));
+    CHECK(refused.error().text.contains(QStringLiteral("Na serwerze są commity")));
+    CHECK(refused.error().behind);
     CHECK(repository.git({"--git-dir", server.path(), "log", "-1", "--format=%s", "main"}) == QStringLiteral("Theirs"));
 }
 
 TEST_CASE("What sending would run is told", "[ui][commit][send]") {
     const Repository repository;
     repository.git({"remote", "add", "origin", "https://example.com/drawings.git"});
-    CHECK(repository.state().sendingRuns.isEmpty());
+    CHECK(repository.state().serverRuns.isEmpty());
     for (const auto* address : {"git@example.com:drawings.git", "ssh://git@example.com/drawings.git"}) {
         repository.git({"remote", "set-url", "origin", QString::fromLatin1(address)});
-        CHECK(repository.state().sendingRuns.isEmpty());
+        CHECK(repository.state().serverRuns.isEmpty());
     }
     for (const auto* address : {"ext::sh -c ran", "../evil", "C:/evil", "file:///evil", "-x@y:z"}) {
         CAPTURE(address);
         repository.git({"config", "remote.origin.url", QString::fromLatin1(address)});
-        CHECK(repository.state().sendingRuns == QStringList{QString::fromLatin1(address)});
+        CHECK(repository.state().serverRuns == QStringList{QString::fromLatin1(address)});
     }
     // An address that turns into another one.
     repository.git({"remote", "set-url", "origin", "https://example.com/drawings.git"});
     repository.git({"config", "url.../evil.pushInsteadOf", "https://example.com/"});
-    CHECK(repository.state().sendingRuns.size() == 1);
+    CHECK(repository.state().serverRuns.size() == 1);
     repository.git({"config", "--unset", "url.../evil.pushInsteadOf"});
     repository.git({"config", "core.sshCommand", "ran"});
     repository.git({"config", "credential.https://example.com.helper", "ran"});
     repository.hook("pre-push");
-    CHECK(repository.state().sendingRuns.size() == 3);
+    CHECK(repository.state().serverRuns.size() == 3);
 
     // Even with consent "ext" is not a way to a server.
     repository.git({"config", "--unset", "core.sshCommand"});

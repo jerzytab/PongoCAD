@@ -195,11 +195,11 @@ QWidget* MergePage::createDone() {
     auto* top = new QHBoxLayout;
     told_ = plainLabel("mergeTold", part);
     top->addWidget(told_, 1);
-    auto* withdraw = new QPushButton{tl("Withdraw the Merge"), part};
-    withdraw->setObjectName(QStringLiteral("mergeWithdraw"));
-    withdraw->setToolTip(tl("The branch and the files will be as before the merge. Possible until you push it."));
-    connect(withdraw, &QPushButton::clicked, this, [this] { actions_.withdraw(); });
-    top->addWidget(withdraw);
+    withdraw_ = new QPushButton{tl("Withdraw the Merge"), part};
+    withdraw_->setObjectName(QStringLiteral("mergeWithdraw"));
+    withdraw_->setToolTip(tl("The branch and the files will be as before the merge. Possible until you push it."));
+    connect(withdraw_, &QPushButton::clicked, this, [this] { actions_.withdraw(); });
+    top->addWidget(withdraw_);
     layout->addLayout(top);
     auto* sides = new QSplitter{Qt::Horizontal, part};
     sides->setChildrenCollapsible(false);
@@ -246,6 +246,7 @@ void MergePage::showDone(std::shared_ptr<const BranchMerge> merge) {
     questions_.clear();
     merge_ = std::move(merge);
     done_ = true;
+    withdraw_->setVisible(!merge_->forward || !merge_->isFromServer()); // else it is on the server already
     busy_ = false;
     came_.clear();
     for (const auto* files : {&merge_->both, &merge_->taken}) {

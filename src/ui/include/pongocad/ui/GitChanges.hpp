@@ -35,9 +35,11 @@ struct RepositoryState {
     QString server{}; ///< the name git has for it; empty when there is none
     QString serverBranch{}; ///< a whole reference; empty before the first sending
     int unsent{0};    ///< commits, as far as is known here
-    /// The same as `runs` for sending. An address on this computer is one of
+    QString upstream{}; ///< the branch on the server as it was last seen, as "origin/main"; empty without a server
+    int waiting{0};     ///< commits there that are not here, as far as is known
+    /// The same as `runs` for sending and getting. An address on this computer is one of
     /// them: the repository there has its own programs.
-    QStringList sendingRuns{};
+    QStringList serverRuns{};
     /// The commit from before a merge that was the last thing done on the branch and is not on the server; else empty.
     QString beforeMerge{};
     QStringList branches{}; ///< on this computer
@@ -63,9 +65,17 @@ struct RepositoryState {
     const RepositoryState& state, const std::vector<ChangedFile>& files, const QString& description, bool trusted
 );
 
+struct SendingTrouble {
+    QString text{};
+    bool behind{false}; ///< the server has commits that are to be merged first
+};
 /// Sends the commits of the current branch, never over those of others. What the
-/// repository names is run, so ask first when there is something in `sendingRuns`.
-[[nodiscard]] std::expected<void, QString> sendCommits(const RepositoryState& state, const std::atomic<bool>* stop = nullptr);
+/// repository names is run, so ask first when there is something in `serverRuns`.
+[[nodiscard]] std::expected<void, SendingTrouble> sendCommits(const RepositoryState& state, const std::atomic<bool>* stop = nullptr);
+
+/// Gets to know the commits of all branches on the server. The branches here and
+/// the files stay as they are. Ask first as with sending.
+[[nodiscard]] std::expected<void, QString> getCommits(const RepositoryState& state, const std::atomic<bool>* stop = nullptr);
 
 /// Why this cannot be the address of a server; empty when it can.
 [[nodiscard]] QString troubleWithAddress(const QString& address);

@@ -35,7 +35,7 @@ QString fateOf(const FileMerge& file) {
 
 class MergeDialog final : public QDialog {
 public:
-    MergeDialog(const RepositoryState& state, bool trusted, QWidget* parent) : QDialog{parent}, state_{state}, trusted_{trusted} {
+    MergeDialog(const RepositoryState& state, bool trusted, const QString& other, QWidget* parent) : QDialog{parent}, state_{state}, trusted_{trusted} {
         setObjectName(QStringLiteral("mergeBranches"));
         setWindowTitle(tl("Merge Changes"));
         pool_.setMaxThreadCount(1);
@@ -48,13 +48,18 @@ public:
             layout->addWidget(out);
             return out;
         };
-        label(tl("You are on the branch %1. It will get the changes from the branch:").arg(state.branch), "mergeInto");
+        label(
+            other.isEmpty() ? tl("You are on the branch %1. It will get the changes from the branch:").arg(state.branch)
+                            : tl("The server has commits that are not on this computer yet. They will be added to your branch %1.").arg(state.branch),
+            "mergeInto"
+        );
         from_ = new QComboBox{this};
         from_->setObjectName(QStringLiteral("mergeFrom"));
         auto names = state.branches;
         names.removeAll(state.branch);
-        from_->addItems(names + state.serverBranches);
+        from_->addItems(other.isEmpty() ? names + state.serverBranches : QStringList{other});
         from_->setCurrentIndex(std::max(0, from_->findText(QStringLiteral("main"))));
+        from_->setVisible(other.isEmpty());
         layout->addWidget(from_);
         about_ = label({}, "mergeAbout");
         files_ = new QTreeWidget{this};
@@ -66,7 +71,10 @@ public:
         files_->header()->setSectionResizeMode(0, QHeaderView::Stretch);
         files_->header()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
         layout->addWidget(files_, 1);
-        label(tl("The other branch stays as it is. You can withdraw the merge until you push it."), "mergeSafe");
+        label(
+            other.isEmpty() ? tl("The other branch stays as it is. You can withdraw the merge until you push it.") : tl("Nothing is pushed yet. Your commits stay, and you can push them afterwards."),
+            "mergeSafe"
+        );
         auto* buttons = new QDialogButtonBox{this};
         merge_ = buttons->addButton(tl("Merge"), QDialogButtonBox::AcceptRole);
         merge_->setObjectName(QStringLiteral("mergeStart"));
@@ -154,8 +162,8 @@ private:
 
 } // namespace
 
-std::shared_ptr<const BranchMerge> askForMerge(const RepositoryState& state, bool trusted, QWidget* parent) {
-    MergeDialog dialog{state, trusted, parent};
+std::shared_ptr<const BranchMerge> askForMerge(const RepositoryState& state, bool trusted, const QString& other, QWidget* parent) {
+    MergeDialog dialog{state, trusted, other, parent};
     return dialog.exec() == QDialog::Accepted ? dialog.plan() : nullptr;
 }
 

@@ -55,8 +55,8 @@ public:
         /// Whether the programs of the repository may run; none: nothing is done. Not
         /// every work can do without them.
         std::function<std::optional<bool>(const RepositoryState&, bool canDoWithout)> allowPrograms;
-        /// The same for sending, where there is no way without them.
-        std::function<bool(const RepositoryState&)> allowSending;
+        /// The same for talking to the server, where there is no way without them.
+        std::function<bool(const RepositoryState&)> allowServer;
         /// False when git does not know the author and the user has not told.
         std::function<bool(const QString& root)> askAuthor;
         std::function<bool(const QStringList& paths)> save; ///< those that are open and modified
@@ -71,8 +71,10 @@ public:
         std::function<std::vector<ChangedFile>(const std::vector<ChangedFile>& files, const QString& chosen)> chooseForRollBack;
         /// Saves the open files of the repository, once the user agrees.
         std::function<bool(const QString& root)> saveAll;
-        /// Which branch to take changes from; null: none.
-        std::function<std::shared_ptr<const BranchMerge>(const RepositoryState&, bool trusted)> chooseMerge;
+        /// Which branch to take changes from, unless it is given; null: none.
+        std::function<std::shared_ptr<const BranchMerge>(const RepositoryState&, bool trusted, const QString& other)> chooseMerge;
+        /// The server has refused the commits, as it has others that are not here.
+        std::function<bool()> mayGetCommits;
         /// There are questions to the user; then finishMerge() is called.
         std::function<void(std::shared_ptr<const BranchMerge>)> askAboutMerge;
         std::function<void(std::shared_ptr<const BranchMerge>)> merged;
@@ -99,6 +101,8 @@ public:
     void forgetChange();
     /// From the menu; when it cannot be done, the panel says why.
     void sendWaiting();
+    /// Those on the server, and then offers to merge them.
+    void getCommits();
     void askForServer();
     void mergeBranches();
     void withdrawMerge();
@@ -109,6 +113,7 @@ public:
 
 private:
     [[nodiscard]] QWidget* createTools();
+    [[nodiscard]] QWidget* createNews();
     [[nodiscard]] QWidget* createFiles();
     [[nodiscard]] QWidget* createDetails();
     [[nodiscard]] QWidget* createMessage();
@@ -150,7 +155,13 @@ private:
     /// Asks for a server; then the repository is read again and `next` done.
     void addServerAnd(std::function<void()> next);
     void send();
-    void sent(const std::expected<void, QString>& done);
+    void sent(const std::expected<void, SendingTrouble>& done);
+    void got(const std::expected<void, QString>& done);
+    void mergeFrom(const QString& other);
+    enum class Talk { None, Sending, Getting };
+    /// False when the user does not want what it would run.
+    [[nodiscard]] bool beginTalk(Talk talk, const QString& text);
+    void endTalk(const QString& text);
     void committed(const std::expected<void, QString>& done, bool andSend);
 
     Actions actions_;
@@ -164,16 +175,19 @@ private:
     bool again_{false}; ///< something has changed while reading
     bool committing_{false}; ///< or doing something else with git
     std::function<void()> next_{}; ///< once the repository is read again
-    bool sending_{false};
+    Talk talk_{Talk::None}; ///< with the server
     QString chosen_{}; ///< the name of the file with details
     std::atomic<bool> stop_{false};
-    std::atomic<bool> stopSending_{false};
+    std::atomic<bool> stopTalking_{false};
     std::atomic<int> askedContents_{0};
     std::shared_ptr<const DrawingDifference> contents_{};
     QTimer* wait_{nullptr};
     QWidget* tools_{nullptr};
     QWidget* main_{nullptr};
     QLabel* about_{nullptr};
+    QWidget* news_{nullptr}; ///< there is something on the server
+    QLabel* newsText_{nullptr};
+    QPushButton* getNews_{nullptr};
     RepositoryHint* hint_{nullptr}; ///< in place of all the rest
     QTreeWidget* files_{nullptr};
     QLabel* summary_{nullptr};
@@ -189,6 +203,7 @@ private:
     QPushButton* commit_{nullptr};
     QPushButton* commitAndSend_{nullptr};
     QToolButton* send_{nullptr}; ///< also gives up sending
+    QToolButton* get_{nullptr};  ///< the same for getting
     QThreadPool pool_; ///< the last one: its work uses the others
 };
 

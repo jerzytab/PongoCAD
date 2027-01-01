@@ -56,7 +56,7 @@ void MainWindow::setupCommit() {
             .showDifference = [this](const QString& root, const ChangedFile& file) { showDifferenceOf(root, file); },
             .isTrusted = [](const QString& root) { return QSettings{}.value(kTrustedKey).toStringList().contains(root); },
             .allowPrograms = [this](const RepositoryState& state, bool canDoWithout) { return allowPrograms(state, canDoWithout); },
-            .allowSending = [this](const RepositoryState& state) { return allowSending(state); },
+            .allowServer = [this](const RepositoryState& state) { return allowServer(state); },
             .askAuthor = [this](const QString& root) { return askAuthor(root); },
             .save = [this](const QStringList& paths) { return saveOpenFiles(paths); },
             .show = [this](const QString& path, PastChange change) {
@@ -71,7 +71,8 @@ void MainWindow::setupCommit() {
             .nameBranch = [this](const RepositoryState& state) { return askForBranch(state); },
             .chooseForRollBack = [this](const std::vector<ChangedFile>& files, const QString& chosen) { return askForRollBack(files, chosen, this); },
             .saveAll = [this](const QString& root) { return saveFilesOf(root); },
-            .chooseMerge = [this](const RepositoryState& state, bool trusted) { return askForMerge(state, trusted, this); },
+            .chooseMerge = [this](const RepositoryState& state, bool trusted, const QString& other) { return askForMerge(state, trusted, other, this); },
+            .mayGetCommits = [this] { return mayGetCommits(); },
             .askAboutMerge = [this](std::shared_ptr<const BranchMerge> merge) { askAboutMerge(std::move(merge)); },
             .merged = [this](std::shared_ptr<const BranchMerge> merge) { showMerged(std::move(merge)); },
             .notMerged = [this](const QString& trouble) {
@@ -158,11 +159,11 @@ std::optional<bool> MainWindow::allowPrograms(const RepositoryState& state, bool
     return without != nullptr && box.clickedButton() == without ? std::optional{false} : std::nullopt;
 }
 
-bool MainWindow::allowSending(const RepositoryState& state) {
-    QMessageBox box{QMessageBox::Question, tl("Pushing Commits"), tl("This repository names programs, or a place on this computer, that pushing makes run. Go on only if you trust where it comes from."), QMessageBox::NoButton, this};
-    box.setObjectName(QStringLiteral("allowSending"));
+bool MainWindow::allowServer(const RepositoryState& state) {
+    QMessageBox box{QMessageBox::Question, tl("Repository on a Server"), tl("This repository names programs, or a place on this computer, that git uses to talk to the server. Go on only if you trust where it comes from."), QMessageBox::NoButton, this};
+    box.setObjectName(QStringLiteral("allowServer"));
     box.setTextFormat(Qt::PlainText);
-    box.setInformativeText(QStringLiteral("%1\n%2").arg(QDir::toNativeSeparators(state.root), state.sendingRuns.join(QStringLiteral(", "))));
+    box.setInformativeText(QStringLiteral("%1\n%2").arg(QDir::toNativeSeparators(state.root), state.serverRuns.join(QStringLiteral(", "))));
     const auto* run = box.addButton(tl("Run Them Always"), QMessageBox::YesRole);
     box.setDefaultButton(box.addButton(tl("Cancel"), QMessageBox::RejectRole));
     box.exec();
@@ -171,6 +172,18 @@ bool MainWindow::allowSending(const RepositoryState& state) {
     }
     trust(state.root);
     return true;
+}
+
+bool MainWindow::mayGetCommits() {
+    QMessageBox box{
+        QMessageBox::Question, tl("Repository on a Server"), tl("Somebody has pushed new commits to the server, so yours were not pushed. Get theirs and merge them with yours? Then you can push again."), QMessageBox::NoButton, this
+    };
+    box.setObjectName(QStringLiteral("mayGetCommits"));
+    auto* get = box.addButton(tl("Get and Merge"), QMessageBox::YesRole);
+    box.addButton(tl("Not Now"), QMessageBox::RejectRole);
+    box.setDefaultButton(get);
+    box.exec();
+    return box.clickedButton() == get;
 }
 
 bool MainWindow::askForServer(const QString& root) {
@@ -313,6 +326,7 @@ void MainWindow::addGitMenu(QMenu* menu) {
         });
     };
     addMenuItem(git, QStringLiteral("Co&mmit"), QStringLiteral("COMMIT"), CadIconId::Commit);
+    add(CadIconId::Fetch, tl("&Get and Merge from the Server..."), [this] { commitPanel_->getCommits(); });
     add(CadIconId::Push, tl("&Push Commits"), [this] { commitPanel_->sendWaiting(); });
     add(CadIconId::Merge, tl("&Merge Changes..."), [this] { commitPanel_->mergeBranches(); });
     add(CadIconId::RollBack, tl("&Withdraw the Merge..."), [this] { commitPanel_->withdrawMerge(); });

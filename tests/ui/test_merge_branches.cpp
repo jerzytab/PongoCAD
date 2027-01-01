@@ -383,3 +383,126 @@ TEST_CASE("Merging without questions shows what has come", "[ui][merge]") {
     REQUIRE(waitFor([&] { return shown.merge->isEnabled(); }));
     shown.merge->click();
 }
+
+namespace {
+
+/// The repository, a server and somebody else with a copy.
+struct Shared : Branches {
+    QTemporaryDir server{};
+    QTemporaryDir other{};
+
+    Shared() {
+        git({"init", "-q", "--bare", "-b", "main", server.path()});
+        git({"remote", "add", "origin", server.path()});
+        git({"push", "-q", "-u", "origin", "main"});
+        git({"clone", "-q", server.path(), other.path()});
+    }
+    void theirs(const char* name, const QByteArray& contents) const {
+        QFile file{other.filePath(QLatin1String{name})};
+        REQUIRE(file.open(QIODevice::WriteOnly));
+        file.write(contents);
+        file.close();
+        git({"-C", other.path(), "add", "-A"});
+        git({"-C", other.path(), "-c", "user.name=B", "-c", "user.email=b@example.com", "commit", "-q", "-m", "Theirs"});
+        git({"-C", other.path(), "push", "-q"});
+    }
+    void mine(const char* name, const QByteArray& contents) const {
+        write(QLatin1String{name}, contents);
+        commit("Mine");
+    }
+    QString onServer() const { return git({"--git-dir", server.path(), "rev-parse", "main"}); }
+};
+
+} // namespace
+
+TEST_CASE("Commits of others are got and merged", "[ui][merge][server]") {
+    const Shared shared;
+    shared.theirs("their.txt", "theirs");
+    shared.theirs("plan.lsp", "(a)\n(b)\n(c)\n(theirs)\n");
+    shared.mine("plan.lsp", "(mine)\n(b)\n(c)\n(d)\n");
+    auto state = shared.state();
+    CHECK(state.upstream == QStringLiteral("origin/main"));
+    CHECK(state.waiting == 0); // not known yet
+    const auto variant = shared.git({"rev-parse", "variant"});
+    // Settings of a repository that would write over a branch here.
+    shared.git({"config", "--add", "remote.origin.fetch", "+refs/heads/main:refs/heads/variant"});
+    REQUIRE(ui::getCommits(state));
+    CHECK(shared.git({"rev-parse", "variant"}) == variant);
+    state = shared.state();
+    CHECK(state.waiting == 2);
+    CHECK(state.unsent == 1);
+    CHECK(shared.git({"status", "--porcelain"}).isEmpty());
+
+    shared.git({"branch", "origin/main"}); // not to be taken for the one of the server
+    auto merge = ui::planMerge(shared.state(), state.upstream, false);
+    REQUIRE(merge);
+    CHECK(merge->isFromServer());
+    CHECK(merge->commits == 2);
+    CHECK(merge->questions() == 0);
+    shared.finish(*merge);
+    CHECK(shared.read("plan.lsp") == "(mine)\n(b)\n(c)\n(theirs)\n");
+    state = shared.state();
+    CHECK(state.waiting == 0);
+    CHECK(state.unsent == 2);
+    CHECK_FALSE(state.beforeMerge.isEmpty());
+    REQUIRE(ui::sendCommits(state));
+    CHECK(shared.onServer() == shared.git({"rev-parse", "HEAD"}));
+}
+
+TEST_CASE("Getting commits needs consent for what it would run", "[ui][merge][server]") {
+    const Repository repository;
+    repository.git({"remote", "add", "origin", "https://example.com/drawings.git"});
+    repository.git({"remote", "set-url", "--push", "origin", "https://example.com/other.git"});
+    CHECK(repository.state().serverRuns.isEmpty());
+    repository.git({"config", "remote.origin.uploadpack", "ran"});
+    repository.git({"config", "core.alternateRefsCommand", "ran"});
+    CHECK(repository.state().serverRuns.size() == 2);
+    repository.git({"config", "remote.origin.url", "ext::sh -c 'echo ran >> ran.txt'"});
+    CHECK(repository.state().serverRuns.size() == 3);
+    CHECK_FALSE(ui::getCommits(repository.state()));
+    CHECK_FALSE(repository.ran());
+}
+
+TEST_CASE("A refused push leads to merging and pushing again", "[ui][merge][server]") {
+    const Shared shared;
+    shared.theirs("plan.lsp", "(a)\n(theirs)\n(c)\n(d)\n");
+    shared.mine("plan.lsp", "(a)\n(mine)\n(c)\n(d)\n");
+    MergeShown shown{shared};
+    auto* push = shown.find<QToolButton>("commitSend");
+    REQUIRE(waitFor([&] { return push->isEnabled(); }));
+    CHECK_FALSE(shown.find<QLabel>("commitNews")->isVisible());
+    shown.pressNext("allowServer", "Uruchamiaj zawsze");
+    shown.pressNext("mayGetCommits", "Pobierz i połącz");
+    shown.pressNext("mergeBranches", "mergeStart");
+    push->click();
+    REQUIRE(waitFor([&] { const auto* one = shown.find<QPushButton>("mergeTheirs"); return one != nullptr && one->isVisible(); }));
+    CHECK(shown.find<QLabel>("commitNews")->text() == QStringLiteral("Nowe commity na serwerze: 1"));
+    CHECK(shown.find<QLabel>("commitNews")->isVisible());
+    shown.press("mergeTheirs");
+    shown.press("mergeFinish");
+    REQUIRE(waitFor([&] { return shown.result->text() == QStringLiteral("Zmiany z origin/main są w main. Teraz możesz wypchnąć swoje."); }));
+    CHECK(shown.find<QPushButton>("mergeWithdraw")->isVisible());
+    REQUIRE(waitFor([&] { return push->isEnabled() && !shown.find<QLabel>("commitNews")->isVisible(); }));
+    push->click();
+    REQUIRE(waitFor([&] { return shown.result->text() == QStringLiteral("Commity są na serwerze."); }));
+    CHECK(shared.onServer() == shared.git({"rev-parse", "HEAD"}));
+}
+
+TEST_CASE("The panel gets what is new on the server", "[ui][merge][server]") {
+    const Shared shared;
+    MergeShown shown{shared};
+    auto* get = shown.find<QToolButton>("commitGet");
+    REQUIRE(waitFor([&] { return get->isEnabled(); }));
+    shown.pressNext("allowServer", "Uruchamiaj zawsze");
+    get->click();
+    REQUIRE(waitFor([&] { return shown.result->text() == QStringLiteral("Na serwerze nie ma nowych commitów."); }));
+
+    shared.theirs("their.txt", "theirs");
+    REQUIRE(waitFor([&] { return get->isEnabled(); }));
+    shown.pressNext("mergeBranches", "mergeStart");
+    get->click();
+    REQUIRE(waitFor([&] { return shown.result->text() == QStringLiteral("Zmiany z origin/main są w main."); }));
+    CHECK(shared.read("their.txt") == "theirs");
+    CHECK(shown.find<QTreeWidget>("mergeCame")->isVisible());
+    CHECK_FALSE(shown.find<QPushButton>("mergeWithdraw")->isVisible()); // it is on the server already
+}

@@ -162,6 +162,7 @@ const char* svgIconName(CadIconId id) {
         case CadIconId::Branch: return "branch";
         case CadIconId::Merge: return "merge";
         case CadIconId::Push: return "push";
+        case CadIconId::Fetch: return "fetch";
         case CadIconId::PreviousChange: return "previous-change";
         case CadIconId::NextChange: return "next-change";
         case CadIconId::ETransmit: return "file-transmit";

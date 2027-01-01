@@ -26,12 +26,12 @@ bool isOnNetwork(const QString& address) {
     return kNetwork.match(address).hasMatch();
 }
 
-/// Settings of the repository itself that name programs run with sending.
-QStringList sendingPrograms(const QString& root, const std::atomic<bool>* stop) {
+/// Settings of the repository itself that name programs run with talking to a server.
+QStringList serverPrograms(const QString& root, const std::atomic<bool>* stop) {
     const auto listed = askGit({
         .folder = root,
         .arguments = words("config -z --show-scope --name-only --get-regexp")
-            << QStringLiteral(R"(^(core\.(sshcommand|askpass|gitproxy)|credential\.(.*\.)?helper|remote\..*\.(receivepack|vcs)|gpg\..*(program|command))$)"),
+            << QStringLiteral(R"(^(core\.(sshcommand|askpass|gitproxy|alternaterefscommand)|credential\.(.*\.)?helper|remote\..*\.(receivepack|uploadpack|vcs)|gpg\..*(program|command))$)"),
         .alsoFine = 1, // there are none
         .stop = stop,
     });
@@ -67,16 +67,21 @@ void readServer(RepositoryState& state, const std::atomic<bool>* stop) {
     if (state.server.isEmpty()) {
         return;
     }
+    const auto name = state.serverBranch.isEmpty() ? state.branch : state.serverBranch.mid(QStringLiteral("refs/heads/").size());
+    state.upstream = state.server + QLatin1Char{'/'} + name;
     if (state.hasCommits) {
+        state.waiting = ask(words("rev-list --count") << QStringLiteral("HEAD..refs/remotes/") + state.upstream << QStringLiteral("--")).toInt(); // none when it was never seen
         // Without a branch there, what is in none of its branches.
         const auto known = !state.serverBranch.isEmpty() ? ask(words("rev-list --count @{upstream}..HEAD")) : QString{};
         state.unsent = (known.isEmpty() ? ask(words("rev-list --count HEAD --not") << QStringLiteral("--remotes=") + state.server) : known).toInt();
     }
-    state.sendingRuns = hooksOf(state.root, {QStringLiteral("pre-push"), QStringLiteral("reference-transaction")}, stop) + sendingPrograms(state.root, stop);
-    const auto addresses = ask(words("remote get-url --push --all") << state.server).split(QLatin1Char{'\n'});
+    state.serverRuns = hooksOf(state.root, {QStringLiteral("pre-push"), QStringLiteral("reference-transaction")}, stop) + serverPrograms(state.root, stop);
+    auto addresses = ask(words("remote get-url --push --all") << state.server).split(QLatin1Char{'\n'})
+        + ask(words("remote get-url --all") << state.server).split(QLatin1Char{'\n'});
+    addresses.removeDuplicates();
     for (const auto& address : addresses) { // an empty one is not known, so ask
         if (!isOnNetwork(address)) {
-            state.sendingRuns << (address.isEmpty() ? state.server : address);
+            state.serverRuns << (address.isEmpty() ? state.server : address);
         }
     }
 }
@@ -256,7 +261,7 @@ std::expected<void, QString> commitFiles(
     return done ? std::expected<void, QString>{} : std::unexpected{done.error()};
 }
 
-std::expected<void, QString> sendCommits(const RepositoryState& state, const std::atomic<bool>* stop) {
+std::expected<void, SendingTrouble> sendCommits(const RepositoryState& state, const std::atomic<bool>* stop) {
     const auto here = QStringLiteral("refs/heads/") + state.branch;
     auto arguments = words("push --quiet --no-follow-tags --recurse-submodules=no");
     if (state.serverBranch.isEmpty()) {
@@ -270,9 +275,18 @@ std::expected<void, QString> sendCommits(const RepositoryState& state, const std
     }
     const auto& trouble = done.error();
     if (trouble.contains(QStringLiteral("fetch first")) || trouble.contains(QStringLiteral("non-fast-forward"))) {
-        return std::unexpected{tl("The server has commits that are not on this computer yet, so nothing was pushed. Get them in a program for git first.")};
+        return std::unexpected{SendingTrouble{tl("The server has commits that are not on this computer yet, so nothing was pushed. Get and merge them first."), true}};
     }
-    return std::unexpected{trouble};
+    return std::unexpected{SendingTrouble{trouble}};
+}
+
+std::expected<void, QString> getCommits(const RepositoryState& state, const std::atomic<bool>* stop) {
+    // Not what the settings of the repository say: that could write over the branches here.
+    auto arguments = words("-c gc.auto=0 -c maintenance.auto=false fetch --quiet --no-recurse-submodules --no-write-fetch-head --refmap= --") << state.server;
+    arguments << QStringLiteral("+refs/heads/*:refs/remotes/%1/*").arg(state.server);
+    constexpr int kTenMinutes = 600'000; // the user may be asked to log in
+    const auto done = askGit({.folder = state.root, .arguments = arguments, .network = true, .longest = kTenMinutes, .stop = stop});
+    return done ? std::expected<void, QString>{} : std::unexpected{done.error()};
 }
 
 QString troubleWithAddress(const QString& address) {

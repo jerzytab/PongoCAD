@@ -101,6 +101,7 @@ private:
     QToolButton* rest_{nullptr};
     QPushButton* giveUp_{nullptr};
     QPushButton* finish_{nullptr};
+    QPushButton* withdraw_{nullptr};
     QLabel* told_{nullptr};
     QTreeWidget* files_{nullptr};
     DifferencePage* difference_{nullptr};

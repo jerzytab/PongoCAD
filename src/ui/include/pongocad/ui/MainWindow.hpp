@@ -476,7 +476,8 @@ private:
     void followRepository();
     [[nodiscard]] QStringList unsavedFiles() const;
     [[nodiscard]] std::optional<bool> allowPrograms(const RepositoryState& state, bool canDoWithout);
-    [[nodiscard]] bool allowSending(const RepositoryState& state);
+    [[nodiscard]] bool allowServer(const RepositoryState& state);
+    [[nodiscard]] bool mayGetCommits();
     bool askForServer(const QString& root);
     [[nodiscard]] std::optional<QString> askForBranch(const RepositoryState& state);
     [[nodiscard]] bool saveFilesOf(const QString& root);

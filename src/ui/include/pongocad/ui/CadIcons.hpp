@@ -33,6 +33,7 @@ enum class CadIconId {
     Branch,
     Merge,
     Push,
+    Fetch,
     PreviousChange,
     NextChange,
     PlotPrint,

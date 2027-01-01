@@ -30,11 +30,13 @@ struct BranchMerge {
     QStringList inTheWay{}; ///< files with changes that are not committed
 
     [[nodiscard]] std::size_t questions() const;
+    /// Commits that others have sent to the same branch.
+    [[nodiscard]] bool isFromServer() const { return other == state.upstream; }
 };
 /// Of each file in `both`, one for each of its questions.
 using MergeAnswers = std::vector<std::vector<Keep>>;
 
-/// `other` is one of `branches` or `serverBranches`. Like the next one it may be called in any thread and takes a while.
+/// `other` is `upstream` or one of `branches` or `serverBranches`. Like the next one it may be called in any thread and takes a while.
 /// Errors are messages for the user.
 [[nodiscard]] std::expected<BranchMerge, QString> planMerge(
     const RepositoryState& state, const QString& other, bool trusted, const std::atomic<bool>* stop = nullptr
