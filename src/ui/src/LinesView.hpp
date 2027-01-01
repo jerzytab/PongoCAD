@@ -8,6 +8,7 @@
 
 #include <memory>
 #include <optional>
+#include <span>
 #include <vector>
 
 namespace pongocad::ui {
@@ -42,5 +43,8 @@ private:
     std::vector<int> rows_{};
     std::unique_ptr<CodeColors> colors_{};
 };
+
+/// Scrolls all of them with the one that is scrolled, each as far as it goes.
+void scrollTogether(std::span<LinesView* const> views);
 
 } // namespace pongocad::ui

@@ -1,6 +1,7 @@
 // Merging a branch into another one: in git, and what the user sees.
 
 #include "../../src/ui/src/GitMerge.hpp"
+#include "../../src/ui/src/MergeSides.hpp"
 #include "git_repository.hpp"
 
 #include <pongocad/ui/CanvasWidget.hpp>
@@ -18,15 +19,19 @@
 #include <QMessageBox>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QScrollBar>
 #include <QSettings>
 #include <QTabBar>
 #include <QTimer>
 #include <QToolButton>
 #include <QTreeWidget>
 
+#include <algorithm>
+#include <array>
 #include <atomic>
 #include <cstdint>
 #include <functional>
+#include <iostream>
 
 using namespace pongocad;
 using namespace pongocad::test;
@@ -269,9 +274,22 @@ struct MergeShown {
     }
     /// Presses a button of the next window, once it can be pressed.
     void pressNext(const char* dialog, const char* button) {
+        tell(button);
         auto* timer = new QTimer{&window};
-        QObject::connect(timer, &QTimer::timeout, timer, [=] {
+        QObject::connect(timer, &QTimer::timeout, timer, [=, polls = 0]() mutable {
             auto* shown = QApplication::activeModalWidget();
+            constexpr int kTooMany = 1500; // half a minute
+            if (shown != nullptr && ++polls > kTooMany) { // else the test would never end
+                QString text = shown->objectName();
+                for (const auto* label : shown->findChildren<QLabel*>()) {
+                    text += QLatin1Char{'|'} + label->text();
+                }
+                tell(text.toUtf8().constData());
+                FAIL_CHECK(text.toStdString());
+                timer->deleteLater();
+                qobject_cast<QDialog*>(shown)->reject();
+                return;
+            }
             if (shown == nullptr || shown->objectName() != QLatin1String{dialog}) {
                 return;
             }
@@ -286,7 +304,10 @@ struct MergeShown {
         timer->start(20);
     }
     template <typename Widget> Widget* find(const char* name) const { return window.findChild<Widget*>(QLatin1String{name}); }
+    /// The last words, should the test hang on a computer that we cannot see.
+    static void tell(const char* step) { std::cerr << "step: " << step << std::endl; }
     void press(const char* name) const {
+        tell(name);
         auto* button = find<QPushButton>(name);
         REQUIRE(button != nullptr);
         REQUIRE(button->isEnabled());
@@ -593,4 +614,26 @@ TEST_CASE("A project is cloned into a new folder", "[ui][clone][server]") {
     CHECK(ui::folderForAddress(QStringLiteral("git@example.com:name/my plan.git/")) == QStringLiteral("my-plan"));
     CHECK(ui::folderForAddress(QStringLiteral("https://github.com/name/drawings")) == QStringLiteral("drawings"));
     CHECK(ui::folderForAddress(QStringLiteral("https://example.com/..")) == QStringLiteral("-"));
+}
+
+TEST_CASE("Versions with lines of different lengths scroll together", "[ui][merge]") {
+    const QString longLine(300, QLatin1Char{'x'});
+    const std::vector<ui::TextPiece> pieces{{.clash = true, .mine = {QStringLiteral("mine")}, .theirs = {longLine + longLine}}, {.mine = {longLine}}};
+    ui::MergeLines lines;
+    lines.resize(600, 200);
+    lines.show();
+    lines.fill(pieces, {}, std::nullopt);
+    std::array<QScrollBar*, 3> bars{};
+    std::ranges::transform(std::array{"mergeLinesMine", "mergeLinesResult", "mergeLinesTheirs"}, bars.begin(), [&](const char* name) {
+        return lines.findChild<QPlainTextEdit*>(QLatin1String{name})->horizontalScrollBar();
+    });
+    REQUIRE(bars[0]->maximum() > 0);
+    REQUIRE(bars[2]->maximum() > bars[0]->maximum());
+    for (auto* moved : bars) {
+        for (const int to : {moved->maximum(), 10, moved->maximum(), 0}) { // ends, however long the others are
+            moved->setValue(to);
+            CHECK(moved->value() == to);
+            CHECK(std::ranges::all_of(bars, [to](const auto* bar) { return bar->value() == std::min(to, bar->maximum()); }));
+        }
+    }
 }

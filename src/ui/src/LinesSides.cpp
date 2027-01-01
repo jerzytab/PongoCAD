@@ -5,9 +5,9 @@
 #include <pongocad/ui/Theme.hpp>
 
 #include <QHBoxLayout>
-#include <QScrollBar>
 
 #include <algorithm>
+#include <array>
 #include <limits>
 #include <utility>
 
@@ -21,10 +21,7 @@ LinesSides::LinesSides(QWidget* parent) : QWidget{parent} {
     now_ = new LinesView{"linesNow", CadPalette::kGreen, this};
     layout->addWidget(before_, 1);
     layout->addWidget(now_, 1);
-    for (const auto& [from, to] : {std::pair{before_, now_}, std::pair{now_, before_}}) {
-        connect(from->verticalScrollBar(), &QScrollBar::valueChanged, to->verticalScrollBar(), &QScrollBar::setValue);
-        connect(from->horizontalScrollBar(), &QScrollBar::valueChanged, to->horizontalScrollBar(), &QScrollBar::setValue);
-    }
+    scrollTogether(std::array{before_, now_});
 }
 
 void LinesSides::fill(const LinesDifference& difference, std::optional<CodeLanguage> language) {

@@ -3,6 +3,7 @@
 #include <pongocad/ui/Theme.hpp>
 
 #include <QPainter>
+#include <QScrollBar>
 #include <QTextBlock>
 
 #include <algorithm>
@@ -13,6 +14,7 @@ namespace pongocad::ui {
 namespace {
 
 constexpr int kAround = 6;
+constexpr auto kFollows = "followsAnother"; ///< a scroll bar moved by another one
 
 QColor seenThrough(QColor color) { // fits both themes
     constexpr int kAlpha = 60;
@@ -99,6 +101,28 @@ void LinesView::paintNumbers() {
         }
         if (rows_[row] > 0) {
             p.drawText(QRectF{0.0, area.top(), numbers_->width() - kAround * 1.0, area.height()}, static_cast<int>(Qt::AlignRight | Qt::AlignVCenter), QString::number(rows_[row]));
+        }
+    }
+}
+
+void scrollTogether(std::span<LinesView* const> views) {
+    const auto tie = [](QScrollBar* from, QScrollBar* to) {
+        // A shorter one stops at its end, and must not pull the others back there.
+        QObject::connect(from, &QScrollBar::valueChanged, to, [from, to](int value) {
+            if (from->property(kFollows).toBool()) {
+                return;
+            }
+            to->setProperty(kFollows, true);
+            to->setValue(value);
+            to->setProperty(kFollows, false);
+        });
+    };
+    for (auto* from : views) {
+        for (auto* to : views) {
+            if (from != to) {
+                tie(from->verticalScrollBar(), to->verticalScrollBar());
+                tie(from->horizontalScrollBar(), to->horizontalScrollBar());
+            }
         }
     }
 }

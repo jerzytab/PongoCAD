@@ -8,7 +8,6 @@
 #include <pongocad/ui/Theme.hpp>
 
 #include <QHBoxLayout>
-#include <QScrollBar>
 
 #include <algorithm>
 #include <set>
@@ -199,15 +198,10 @@ MergeLines::MergeLines(QWidget* parent) : QWidget{parent} {
         new LinesView{"mergeLinesMine", CadPalette::kBlueLight, this}, new LinesView{"mergeLinesResult", ComparedLook::colors(true).changed, this},
         new LinesView{"mergeLinesTheirs", CadPalette::kGreen, this}
     };
-    for (auto* from : views_) {
-        layout->addWidget(from, 1);
-        for (auto* to : views_) {
-            if (from != to) {
-                connect(from->verticalScrollBar(), &QScrollBar::valueChanged, to->verticalScrollBar(), &QScrollBar::setValue);
-                connect(from->horizontalScrollBar(), &QScrollBar::valueChanged, to->horizontalScrollBar(), &QScrollBar::setValue);
-            }
-        }
+    for (auto* view : views_) {
+        layout->addWidget(view, 1);
     }
+    scrollTogether(views_);
 }
 
 void MergeLines::fill(const std::vector<TextPiece>& pieces, std::span<const Keep> answers, std::optional<CodeLanguage> language) {

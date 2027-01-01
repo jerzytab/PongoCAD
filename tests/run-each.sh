@@ -24,7 +24,7 @@ run() {
     if grep -q "^All tests passed\|^test cases:" one.log; then
         if [ $code != 0 ] && [ $code != 4 ]; then # 4: all were skipped
             grep -v "^[0-9.]* s: " one.log
-            while read -r line; do report "$name: $line"; done < <(grep -A 1 "FAILED:" one.log | grep -v "^--" | head -n 8)
+            while read -r line; do report "$name: $line"; done < <(grep -A 3 "FAILED:" one.log | grep -v "^--" | head -n 8)
             failed=1
         fi
         return 0
@@ -34,8 +34,9 @@ run() {
     grep "^[0-9.]* s: " one.log | sort -rn | head -n 10
     ended=$(grep -c "^[0-9.]* s: " one.log)
     last=$(grep "^[0-9.]* s: " one.log | tail -n 1 | tr -d '\r')
+    words=$(grep "^step: " one.log | tail -n 3 | tr -d '\r' | tr '\n' ' ')
     [ "$SECONDS" -ge "$limit" ] && code="stopped after $limit s"
-    report "$name does not get to its end ($code). Parts that ended: $ended, the last: \"$last\""
+    report "$name does not get to its end ($code). Parts that ended: $ended, the last: \"$last\" $words"
     return 1
 }
 
