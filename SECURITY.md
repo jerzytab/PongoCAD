@@ -2,12 +2,14 @@
 
 ## Reporting a problem
 
-Please do not describe a security problem in a public issue. An e-mail address for such reports is being set up. Until
-then, open an [issue](https://github.com/jerzytab/PongoCAD/issues) that only asks for contact, without
-any details. Later say what version you use, what to do to see the problem and what it allows. A file that shows it helps.
+Please do not describe a security problem in a public issue. Use the
+[private form on GitHub](https://github.com/jerzytab/PongoCAD/security/advisories/new) instead: only you and the maintainer
+see what you write there. It needs a GitHub account. Without one, wait for the e-mail address that is being set up.
 
-You should get an answer within 7 days. When the problem is confirmed, it is fixed on the `main` branch, and you are
-named in the description of the change if you wish.
+Say what version you use, what to do to see the problem and what it allows. A file that shows it helps.
+
+You should get an answer within 7 days. A confirmed problem is fixed as soon as possible, one of medium or higher severity
+within 60 days at the latest. The notes of the release name it, and you too if you wish.
 
 ## Supported versions
 
@@ -31,3 +33,13 @@ PongoCAD is at version 0.1.0 and still being built. Only the newest state of the
 - **Lists saved as CSV** have texts that look like formulas made harmless ([ADR 0104](docs/adr/0104-data-extraction.md)).
 
 Drawings are compressed, not encrypted.
+
+## How PongoCAD is checked
+
+- **CodeQL** reads the code after every push and once a week.
+- **Fuzzing** feeds the readers of files with damaged data after every push, and longer once a week
+  ([ADR 0135](docs/adr/0135-fuzzing.md)).
+- **The tests** also run with AddressSanitizer, UndefinedBehaviorSanitizer and the assertions of the standard library.
+- **Warnings of the compiler** are errors.
+
+What these find is repaired before the next release ([ADR 0134](docs/adr/0134-checks-on-github.md)).

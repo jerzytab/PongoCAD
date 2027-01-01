@@ -19,5 +19,5 @@ on GitHub, and [OpenSSF Scorecard](https://scorecard.dev) rates projects there.
 
 ## Consequences
 
-- A result comes only after a push to `main`.
+- A result comes only after a push to `main` or `development`.
 - Actions, images and Catch2 have to be updated by hand.

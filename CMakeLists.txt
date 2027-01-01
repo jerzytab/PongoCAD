@@ -22,6 +22,7 @@ if(PONGOCAD_BUILD_FUZZERS)
     # For everything, also libdxfrw: it reads the file first.
     add_compile_options(-fsanitize=fuzzer-no-link,address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer)
     add_link_options(-fsanitize=address,undefined)
+    add_compile_definitions(_GLIBCXX_ASSERTIONS)
 endif()
 
 # Common compiler warnings target
@@ -60,6 +61,7 @@ if(PONGOCAD_ENABLE_SANITIZERS)
     else()
         target_compile_options(pongocad_sanitizers INTERFACE -fsanitize=address,undefined -fno-omit-frame-pointer)
         target_link_options(pongocad_sanitizers INTERFACE -fsanitize=address,undefined)
+        target_compile_definitions(pongocad_sanitizers INTERFACE _GLIBCXX_ASSERTIONS)
     endif()
 endif()
 
