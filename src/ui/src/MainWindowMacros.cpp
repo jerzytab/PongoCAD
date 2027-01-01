@@ -4,7 +4,7 @@
 #include <pongocad/automation/ScriptLibrary.hpp>
 #include <pongocad/ui/MacroDialog.hpp>
 #include <pongocad/ui/MainWindow.hpp>
-#include <pongocad/ui/ScriptEditorPanel.hpp>
+#include <pongocad/ui/ScriptEditorPage.hpp>
 
 #include "LispDesk.hpp"
 #include "ShortcutsPage.hpp"
@@ -92,9 +92,9 @@ void MainWindow::showMacros() {
                 useShortcuts(std::move(shortcuts));
             },
             .openAsProgram = [this](const QString& name) {
-                showPanel(*scriptEditor_);
-                scriptEditor_->giveKeyboard();
+                scriptEditor_->prepare();
                 scriptEditor_->openFile(macroPath(name));
+                switchToScript(scriptEditor_->current());
             },
         },
         this

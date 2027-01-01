@@ -165,10 +165,15 @@ void LispDesk::end(const QString& value, const lisp::Failure* failure) {
     } else if (showsValue_ && !value.isEmpty()) {
         window_.say(value);
     }
-    if (!path_.isEmpty()) {
-        const bool failed = failure != nullptr && failure->kind != lisp::Failure::Kind::Quit;
-        const bool stopped = failed && failure->kind == lisp::Failure::Kind::Stopped;
-        window_.ended(std::exchange(path_, {}), failed ? automation::lispFailureText(*failure) : QString{}, failed && !stopped ? failure->line : 0);
+    const auto path = std::exchange(path_, {});
+    if (path.isEmpty()) {
+        // not from a file
+    } else if (failure == nullptr || failure->kind == lisp::Failure::Kind::Quit) {
+        window_.ended(path, {}, 0);
+    } else if (failure->kind == lisp::Failure::Kind::Stopped) {
+        window_.stopped(path);
+    } else {
+        window_.ended(path, automation::lispFailureText(*failure), failure->line);
     }
     window_.canvas.update();
 }

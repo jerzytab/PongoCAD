@@ -9,7 +9,6 @@
 #include <pongocad/ui/DocumentFile.hpp>
 #include <pongocad/ui/MainWindow.hpp>
 #include <pongocad/ui/Plot.hpp>
-#include <pongocad/ui/ScriptEditorPanel.hpp>
 
 #include "LispDesk.hpp"
 #include "MainWindowShared.hpp"
@@ -99,7 +98,8 @@ void MainWindow::setupScripts() {
                 }
             },
             .chooseFile = [this](const lisp::FileQuestion& question) { return fileForLisp(question); },
-            .ended = [this](const QString& path, const QString& problem, int line) { scriptEditor_->showEnd(path, problem, line); },
+            .ended = [this](const QString& path, const QString& problem, int line) { endScript(path, problem, line); },
+            .stopped = [this](const QString& path) { endScript(path, {}, 0, true); },
         },
         scripts_->folder(), this
     };
@@ -387,7 +387,7 @@ void MainWindow::runScript(const automation::ScriptSource& source, const QString
     });
     connect(run, &ScriptRun::finished, this, [this, run, path = source.path, revision = document_.revision()] {
         finishScript(*run, revision);
-        scriptEditor_->showEnd(path, {}, 0);
+        endScript(path, {}, 0);
     });
     const auto keptFiles = [](const ScriptRun& ending) {
         return tl("Files saved by the script before were kept (%1).").arg(ending.written().size());
@@ -400,7 +400,7 @@ void MainWindow::runScript(const automation::ScriptSource& source, const QString
         if (!kept.isEmpty()) {
             appendHistory(kept);
         }
-        scriptEditor_->showEnd(path, why, line);
+        endScript(path, why, line);
     });
 
     // The run lives as long as its tool: Esc, another command or another
@@ -417,10 +417,10 @@ void MainWindow::runScript(const automation::ScriptSource& source, const QString
                 guarded->answer(value);
             }
         },
-        [guarded, keptFiles, path = source.path, editor = QPointer<ScriptEditorPanel>{scriptEditor_}, dock = QPointer<CommandLineDock>{commandDock_}] {
+        [guarded, keptFiles, path = source.path, window = QPointer<MainWindow>{this}, dock = QPointer<CommandLineDock>{commandDock_}] {
             if (guarded) {
-                if (editor && !guarded->hasEnded()) {
-                    editor->showEnd(path, tl("The program was stopped."), 0);
+                if (window && !guarded->hasEnded()) {
+                    window->endScript(path, {}, 0, true);
                 }
                 if (dock && !guarded->hasEnded() && !guarded->written().isEmpty()) {
                     dock->appendHistory(keptFiles(*guarded));

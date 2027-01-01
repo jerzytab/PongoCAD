@@ -90,7 +90,7 @@ class MapPanel;
 struct FoundFeature;
 struct RepositoryState;
 class HistoryPanel;
-class ScriptEditorPanel;
+class ScriptEditorPage;
 class LibraryPanel;
 class LispDesk;
 class PropertiesPanel;
@@ -538,7 +538,17 @@ private:
 
     // Script editor (MainWindowScriptEditor.cpp)
     void setupScriptEditor();
+    /// Opens it, or goes back to the drawing.
     void toggleScriptEditor();
+    void switchToScript(int index);
+    void leaveScripts();
+    [[nodiscard]] bool isScriptShown() const;
+    /// The tabs have changed; when no script is left, the drawing is shown.
+    void followScripts();
+    /// The first tab that is not of a drawing.
+    [[nodiscard]] int scriptTab(int index) const noexcept { return static_cast<int>(drawings_.size()) + 1 + index; }
+    /// Of a script that was run, by its file.
+    void endScript(const QString& path, const QString& problem, int line, bool stopped = false);
     /// `isOwn`: begun in the editor, so nobody has to be asked whether to trust it.
     void runFromEditor(const automation::ScriptSource& source, bool isOwn);
     [[nodiscard]] bool mayRun(const automation::ScriptFile& file);
@@ -843,7 +853,7 @@ private:
     QByteArray arrangement_{};        ///< of all the parts, while some are hidden
     QByteArray defaultArrangement_{};
     QList<QWidget*> hiddenPalettes_{};
-    QTabBar* drawingTabs_{nullptr}; ///< the start page, then the drawings, then the settings
+    QTabBar* drawingTabs_{nullptr}; ///< the start page, then the drawings, the scripts and the settings
     int activeDocTabIndex_{-1}; ///< -1 with no drawing open
     int activeLayoutTabIndex_{0};
     std::vector<QToolButton*> layoutTabButtons_{};
@@ -928,7 +938,8 @@ private:
     LibraryPanel* libraryPanel_{nullptr};
     CalculatorPanel* calculatorPanel_{nullptr};
     HistoryPanel* historyPanel_{nullptr};
-    ScriptEditorPanel* scriptEditor_{nullptr};
+    ScriptEditorPage* scriptEditor_{nullptr};
+    QString editorRun_{};          ///< the file that runs because of the editor
     QStringList trustedScripts_{}; ///< files that may be run from the editor until the program closes
     CommitPanel* commitPanel_{nullptr};
     MapPanel* mapPanel_{nullptr};

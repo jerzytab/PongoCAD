@@ -37,6 +37,7 @@
 
 #include "LispDesk.hpp"
 
+#include <pongocad/ui/ScriptEditorPage.hpp>
 #include <QColorDialog>
 #include <QFileDialog>
 #include <QPlainTextEdit>
@@ -47,6 +48,8 @@
 #include <QAction>
 #include <QActionGroup>
 #include <QApplication>
+#include <QAbstractSpinBox>
+#include <QTextEdit>
 #include <QComboBox>
 #include <QDesktopServices>
 #include <QDialog>
@@ -172,6 +175,17 @@ protected:
 private:
     QPointer<const QWidget> button_;
 };
+
+/// Keys typed there are its own, and not for the drawing.
+bool isWrittenIn(const QWidget* field) {
+    if (const auto* text = qobject_cast<const QPlainTextEdit*>(field)) {
+        return !text->isReadOnly();
+    }
+    if (const auto* text = qobject_cast<const QTextEdit*>(field)) {
+        return !text->isReadOnly();
+    }
+    return qobject_cast<const QLineEdit*>(field) != nullptr || qobject_cast<const QAbstractSpinBox*>(field) != nullptr;
+}
 
 } // namespace
 
@@ -931,7 +945,7 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
             const bool inChat = focused != nullptr && chatPanel_ != nullptr && chatPanel_->isAncestorOf(focused);
             auto* target = qobject_cast<QWidget*>(watched);
             const bool inQuick = target != nullptr && (target == quickProperties_ || quickProperties_->isAncestorOf(target));
-            if (!inChat && !inQuick && qobject_cast<QLineEdit*>(focused) == nullptr && watched != canvasWidget_) {
+            if (!inChat && !inQuick && !isWrittenIn(focused) && watched != canvasWidget_) {
                 if (canvasWidget_->handleDynamicKeyPress(keyEvent)) {
                     return true;
                 }
@@ -1658,6 +1672,10 @@ void MainWindow::registerCommandHandlers() {
     on("FILTER", [this] { openObjectFilter(); });
 
     on("UNDO", [this] {
+        if (isScriptShown() && editorRun_.isEmpty()) { // not in a drawing that is out of sight
+            scriptEditor_->undo();
+            return;
+        }
         canvasWidget_->leaveSheetView();
         if (!undoStack_.canUndo()) {
             appendHistory(tl("There is nothing to undo."));
@@ -1668,6 +1686,10 @@ void MainWindow::registerCommandHandlers() {
         appendHistory(tl("Undone: %1").arg(desc.isEmpty() ? tl("operation") : tl(desc)));
     });
     on("REDO", [this] {
+        if (isScriptShown() && editorRun_.isEmpty()) {
+            scriptEditor_->redo();
+            return;
+        }
         if (!undoStack_.canRedo()) {
             appendHistory(tl("There is nothing to redo."));
             return;

@@ -40,13 +40,14 @@
 #include <utility>
 
 #include "LispDesk.hpp"
+#include <pongocad/ui/ScriptEditorPage.hpp>
 
 namespace pongocad::ui {
 
 namespace {
 
 /// The tabs of drawings can be dragged to another place, but only among
-/// themselves: the start page stays the first and the settings the last.
+/// themselves: the start page stays the first, and scripts and the settings the last.
 class DrawingTabBar final : public QTabBar {
 public:
     using QTabBar::QTabBar;
@@ -144,8 +145,10 @@ QWidget* MainWindow::createDrawingTabs(QWidget* parent) {
     connect(drawingTabs_, &QTabBar::currentChanged, this, [this](int tab) {
         if (tab == 0) {
             switchToStartTab();
-        } else if (tab > static_cast<int>(drawings_.size())) {
+        } else if (tab >= scriptTab(scriptEditor_->count())) {
             switchToSettingsTab();
+        } else if (tab >= scriptTab(0)) {
+            switchToScript(tab - scriptTab(0));
         } else if (tab > 0) {
             switchToDrawingTab(tab - 1);
         }
@@ -186,7 +189,9 @@ void MainWindow::refreshDrawingTabs() {
     }
     const QSignalBlocker blocker{drawingTabs_};
     const int count = static_cast<int>(drawings_.size());
-    const int all = count + 1 + (settingsOpen_ ? 1 : 0);
+    const int scripts = scriptEditor_ != nullptr ? scriptEditor_->count() : 0;
+    const int settingsTab = scriptTab(scripts);
+    const int all = settingsTab + (settingsOpen_ ? 1 : 0);
     while (drawingTabs_->count() > all) {
         drawingTabs_->removeTab(drawingTabs_->count() - 1);
     }
@@ -203,7 +208,13 @@ void MainWindow::refreshDrawingTabs() {
         connect(close, &QToolButton::clicked, this, [this, close] {
             for (int i = 1; i < drawingTabs_->count(); ++i) {
                 if (drawingTabs_->tabButton(i, QTabBar::RightSide) == close) {
-                    i > static_cast<int>(drawings_.size()) ? closeSettings() : void(closeDrawing(i - 1));
+                    if (i >= scriptTab(scriptEditor_->count())) {
+                        closeSettings();
+                    } else if (i >= scriptTab(0)) {
+                        scriptEditor_->closeFile(i - scriptTab(0));
+                    } else {
+                        (void)closeDrawing(i - 1);
+                    }
                     return;
                 }
             }
@@ -220,13 +231,17 @@ void MainWindow::refreshDrawingTabs() {
             i + 1, path ? QDir::toNativeSeparators(toQString(*path)) : tl("The drawing is not saved")
         );
     }
+    for (int i = 0; i < scripts; ++i) {
+        drawingTabs_->setTabText(scriptTab(i), withoutMnemonics(scriptEditor_->name(i)) + (scriptEditor_->isModified(i) ? QStringLiteral(" •") : QString{}));
+        drawingTabs_->setTabToolTip(scriptTab(i), scriptEditor_->tip(i));
+    }
     if (settingsOpen_) {
-        drawingTabs_->setTabText(count + 1, tl("Settings"));
-        drawingTabs_->setTabToolTip(count + 1, tl("Program settings"));
+        drawingTabs_->setTabText(settingsTab, tl("Settings"));
+        drawingTabs_->setTabToolTip(settingsTab, tl("Program settings"));
     }
     showPaneTitles();
     const bool onStart = centralStack_ == nullptr || centralStack_->currentWidget() == startPageWidget_;
-    drawingTabs_->setCurrentIndex(onStart ? 0 : isSettingsShown() ? count + 1 : activeDocTabIndex_ + 1);
+    drawingTabs_->setCurrentIndex(onStart ? 0 : isSettingsShown() ? settingsTab : isScriptShown() ? scriptTab(scriptEditor_->current()) : activeDocTabIndex_ + 1);
 }
 
 void MainWindow::moveDrawing(int from, int to) {
@@ -263,8 +278,11 @@ void MainWindow::fillDrawingList(QMenu* menu) {
     for (int i = 0; i < static_cast<int>(drawings_.size()); ++i) {
         add(withoutMnemonics(drawingName(i)) + (isDrawingModified(i) ? QStringLiteral("*") : QString{}), i + 1);
     }
+    for (int i = 0; i < scriptEditor_->count(); ++i) {
+        add(withoutMnemonics(scriptEditor_->name(i)) + (scriptEditor_->isModified(i) ? QStringLiteral(" •") : QString{}), scriptTab(i));
+    }
     if (settingsOpen_) {
-        add(tl("Settings"), static_cast<int>(drawings_.size()) + 1);
+        add(tl("Settings"), scriptTab(scriptEditor_->count()));
     }
 }
 
@@ -439,6 +457,7 @@ bool MainWindow::closeDrawing(int docIndex) {
     }
     const bool onStart = centralStack_->currentWidget() == startPageWidget_;
     const bool onSettings = isSettingsShown();
+    const bool onScript = isScriptShown();
     int back = activeDocTabIndex_;
     if (docIndex == activeDocTabIndex_) {
         canvasWidget_->finishTextEditing(); // may be a change
@@ -486,6 +505,8 @@ bool MainWindow::closeDrawing(int docIndex) {
         switchToStartTab();
     } else if (onSettings) {
         switchToSettingsTab();
+    } else if (onScript) {
+        switchToScript(scriptEditor_->current());
     }
     appendHistory(tl("Drawing closed: %1").arg(name));
     return true;
@@ -521,6 +542,7 @@ bool MainWindow::isCommandUsable(const QString& commandName) const {
     }
     const auto* info = tools::findCommand(tools::standardCommands(), commandName.trimmed().toUpper().toStdString());
     return info != nullptr && (info->name == "NEW" || info->name == "OPEN" || info->name == "ABOUT" || info->name == "SCRIPT"
+                               || info->name == "SCRIPTEDITOR"
                                || info->name == "MARKETPLACE" || info->name == "OPTIONS" || info->name == "HELP" || info->name == "SEARCH"
                                || info->name == "SHORTCUTS" || info->name == "REPORTBUG" || info->name == "DRAWINGRECOVERY"
                                || info->name == "QUIT");

@@ -34,6 +34,7 @@ public:
         std::function<std::optional<QString>(const lisp::FileQuestion& question)> chooseFile;
         /// Of a file that was run; `problem` is empty when it went well.
         std::function<void(const QString& path, const QString& problem, int line)> ended;
+        std::function<void(const QString& path)> stopped; ///< by the user
     };
     /// Files are also sought in `folder`.
     LispDesk(Window window, const QString& folder, QObject* parent = nullptr);

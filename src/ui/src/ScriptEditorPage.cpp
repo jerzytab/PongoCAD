@@ -1,7 +1,6 @@
-#include <pongocad/ui/ScriptEditorPanel.hpp>
+#include <pongocad/ui/ScriptEditorPage.hpp>
 
 #include "CodeEdit.hpp"
-#include "DockTitle.hpp"
 #include "Translated.hpp"
 
 #include <pongocad/ui/CadIcons.hpp>
@@ -20,11 +19,9 @@
 #include <QSaveFile>
 #include <QSettings>
 #include <QShortcut>
-#include <QSignalBlocker>
 #include <QStackedWidget>
 #include <QStringDecoder>
 #include <QStringEncoder>
-#include <QTabBar>
 #include <QTextBlock>
 #include <QToolButton>
 #include <QVBoxLayout>
@@ -74,12 +71,9 @@ bool samePath(const QString& a, const QString& b) {
 
 } // namespace
 
-ScriptEditorPanel::ScriptEditorPanel(Actions actions, QString folder, QWidget* parent)
-    : QDockWidget{tl("Script Editor"), parent}, actions_{std::move(actions)}, folder_{std::move(folder)} {
-    setObjectName(QStringLiteral("ScriptEditorPanel"));
-    setTitleBarWidget(new DockTitle{*this});
-    setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea | Qt::BottomDockWidgetArea);
-    setMinimumWidth(260);
+ScriptEditorPage::ScriptEditorPage(Actions actions, QString folder, QWidget* parent)
+    : QWidget{parent}, actions_{std::move(actions)}, folder_{std::move(folder)} {
+    setObjectName(QStringLiteral("ScriptEditorPage"));
     questions_ = {
         .open = [this] { return QFileDialog::getOpenFileNames(this, tl("Open Script"), folder_, tl("Scripts (*.py *.lsp)")); },
         .save = [this](const QString& proposed) { return QFileDialog::getSaveFileName(this, tl("Save Script"), proposed, tl("Scripts (*.py *.lsp)")); },
@@ -102,32 +96,24 @@ ScriptEditorPanel::ScriptEditorPanel(Actions actions, QString folder, QWidget* p
         .tell = [this](const QString& text) { QMessageBox::warning(this, tl("Script Editor"), text); },
     };
 
-    auto* inside = new QWidget{this};
-    auto* layout = new QVBoxLayout{inside};
+    auto* layout = new QVBoxLayout{this};
     layout->setContentsMargins(0, 4, 0, 0);
     layout->setSpacing(2);
     layout->addWidget(createTop());
-    edits_ = new QStackedWidget{inside};
+    edits_ = new QStackedWidget{this};
     layout->addWidget(edits_, 1);
     layout->addWidget(createFind());
-    state_ = new QLabel{inside};
+    state_ = new QLabel{this};
     state_->setObjectName(QStringLiteral("scriptState"));
     state_->setContentsMargins(8, 2, 8, 4);
     state_->setTextInteractionFlags(Qt::TextSelectableByMouse);
     state_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     layout->addWidget(state_);
-    setWidget(inside);
-
-    connect(this, &QDockWidget::visibilityChanged, this, [this](bool visible) {
-        if (visible && !std::exchange(restored_, true)) {
-            restoreFiles();
-        }
-    });
 }
 
-ScriptEditorPanel::~ScriptEditorPanel() = default;
+ScriptEditorPage::~ScriptEditorPage() = default;
 
-QWidget* ScriptEditorPanel::createTop() {
+QWidget* ScriptEditorPage::createTop() {
     auto* top = new QWidget{this};
     auto* layout = new QHBoxLayout{top};
     layout->setContentsMargins(6, 0, 6, 0);
@@ -151,31 +137,17 @@ QWidget* ScriptEditorPanel::createTop() {
     fresh->setMenu(kinds);
     fresh->setPopupMode(QToolButton::InstantPopup);
     button(CadIconId::OpenFile, tl("Open a script (Ctrl+O)"), "scriptOpen", [this] { openChosen(); });
-    button(CadIconId::SaveFile, tl("Save the script (Ctrl+S)"), "scriptSave", [this] { (void)save(tabs_->currentIndex(), false); });
+    button(CadIconId::SaveFile, tl("Save the script (Ctrl+S)"), "scriptSave", [this] { (void)save(current_, false); });
     button(CadIconId::ScriptStart, tl("Run on the open drawing (F5)"), "scriptStart", [this] { run(); });
     button(CadIconId::ChatStop, tl("Stop the running script"), "scriptStop", [this] { actions_.stop(); });
     button(CadIconId::SearchMagnifier, tl("Find in the script (Ctrl+F)"), "scriptFind", [this] { showFind(); });
     button(CadIconId::PackageInstalled, tl("Keep the commands of the script after PongoCAD is closed"), "scriptInstall", [this] { install(); });
 
-    tabs_ = new QTabBar{top};
-    tabs_->setObjectName(QStringLiteral("scriptTabs"));
-    tabs_->setMovable(true);
-    tabs_->setExpanding(false);
-    tabs_->setDrawBase(false);
-    tabs_->setFocusPolicy(Qt::NoFocus);
-    connect(tabs_, &QTabBar::currentChanged, this, &ScriptEditorPanel::showPage);
-    connect(tabs_, &QTabBar::tabMoved, this, [this](int from, int to) {
-        auto page = std::move(pages_[static_cast<std::size_t>(from)]);
-        pages_.erase(pages_.begin() + from);
-        pages_.insert(pages_.begin() + to, std::move(page));
-        showPage();
-    });
-    layout->addSpacing(6);
-    layout->addWidget(tabs_, 1);
+    layout->addStretch();
     return top;
 }
 
-QWidget* ScriptEditorPanel::createFind() {
+QWidget* ScriptEditorPage::createFind() {
     find_ = new QWidget{this};
     auto* layout = new QHBoxLayout{find_};
     layout->setContentsMargins(8, 2, 8, 2);
@@ -199,20 +171,33 @@ QWidget* ScriptEditorPanel::createFind() {
     return find_;
 }
 
-ScriptEditorPanel::Page* ScriptEditorPanel::current() {
-    const auto index = tabs_->currentIndex();
-    return index >= 0 && index < static_cast<int>(pages_.size()) ? &pages_[static_cast<std::size_t>(index)] : nullptr;
+ScriptEditorPage::Page* ScriptEditorPage::page() {
+    return current_ >= 0 && current_ < count() ? &pages_[static_cast<std::size_t>(current_)] : nullptr;
 }
 
-void ScriptEditorPanel::addPage(Page page, const QString& text) {
+QString ScriptEditorPage::name(int index) const { return QFileInfo{pages_[static_cast<std::size_t>(index)].path}.fileName(); }
+bool ScriptEditorPage::isModified(int index) const { return pages_[static_cast<std::size_t>(index)].edit->document()->isModified(); }
+QString ScriptEditorPage::tip(int index) const {
+    const auto& page = pages_[static_cast<std::size_t>(index)];
+    return page.saved ? QDir::toNativeSeparators(page.path) : tl("Not saved yet");
+}
+
+void ScriptEditorPage::setCurrent(int index) {
+    if (index < 0 || index >= count()) {
+        return;
+    }
+    current_ = index;
+    showPage();
+    actions_.changed();
+}
+
+void ScriptEditorPage::addPage(Page page, const QString& text) {
     page.edit = new CodeEdit{codeLanguageOf(page.path), edits_};
     page.edit->setPlainText(text);
     page.edit->document()->setModified(false);
     edits_->addWidget(page.edit);
     auto* edit = page.edit;
-    connect(edit->document(), &QTextDocument::modificationChanged, this, [this, edit] {
-        nameTab(static_cast<int>(std::ranges::find(pages_, edit, &Page::edit) - pages_.begin()));
-    });
+    connect(edit->document(), &QTextDocument::modificationChanged, this, [this] { actions_.changed(); });
     connect(edit, &CodeEdit::cursorPositionChanged, this, [this, edit] {
         if (edit->errorLine() == 0) {
             const auto cursor = edit->textCursor();
@@ -223,11 +208,11 @@ void ScriptEditorPanel::addPage(Page page, const QString& text) {
     connect(edit, &CodeEdit::wished, this, [this](CodeEdit::Wish wish) {
         using Wish = CodeEdit::Wish;
         switch (wish) {
-            case Wish::New: newFile(current() != nullptr && current()->edit->language() == CodeLanguage::Python); break;
+            case Wish::New: newFile(this->page() != nullptr && this->page()->edit->language() == CodeLanguage::Python); break;
             case Wish::Open: openChosen(); break;
-            case Wish::Save: (void)save(tabs_->currentIndex(), false); break;
-            case Wish::SaveAs: (void)save(tabs_->currentIndex(), true); break;
-            case Wish::Close: closePage(tabs_->currentIndex()); break;
+            case Wish::Save: (void)save(current_, false); break;
+            case Wish::SaveAs: (void)save(current_, true); break;
+            case Wish::Close: closeFile(current_); break;
             case Wish::Run: run(); break;
             case Wish::Find: showFind(); break;
             case Wish::FindNext: find(false); break;
@@ -236,60 +221,39 @@ void ScriptEditorPanel::addPage(Page page, const QString& text) {
         }
     }, Qt::QueuedConnection); // closing deletes the one that asks for it
     pages_.push_back(std::move(page));
-    int index = 0;
-    {
-        const QSignalBlocker quiet{tabs_};
-        index = tabs_->addTab({});
-    }
-    auto* close = new QToolButton{tabs_};
-    close->setObjectName(QStringLiteral("scriptClose"));
-    close->setIcon(CadIcons::icon(CadIconId::PanelClose, 16));
-    close->setIconSize({12, 12});
-    close->setAutoRaise(true);
-    close->setFocusPolicy(Qt::NoFocus);
-    close->setToolTip(tl("Close"));
-    connect(close, &QToolButton::clicked, this, [this, edit] {
-        closePage(static_cast<int>(std::ranges::find(pages_, edit, &Page::edit) - pages_.begin()));
-    }, Qt::QueuedConnection); // it goes away with its tab
-    tabs_->setTabButton(index, QTabBar::RightSide, close);
-    nameTab(index);
-    tabs_->setCurrentIndex(index);
-    showPage();
+    setCurrent(count() - 1);
 }
 
-void ScriptEditorPanel::nameTab(int index) {
-    if (index < 0 || index >= static_cast<int>(pages_.size())) {
-        return;
-    }
-    const auto& page = pages_[static_cast<std::size_t>(index)];
-    const auto name = QFileInfo{page.path}.fileName();
-    tabs_->setTabText(index, page.edit->document()->isModified() ? name + QStringLiteral(" •") : name);
-    tabs_->setTabToolTip(index, page.saved ? QDir::toNativeSeparators(page.path) : tl("Not saved yet"));
-}
-
-void ScriptEditorPanel::showPage() {
-    const auto* page = current();
-    if (page == nullptr) {
+void ScriptEditorPage::showPage() {
+    const auto* shown = page();
+    if (shown == nullptr) {
         state_->clear();
         return;
     }
-    edits_->setCurrentWidget(page->edit);
-    emit page->edit->cursorPositionChanged(); // for the line below
+    edits_->setCurrentWidget(shown->edit);
+    state_->setToolTip({});
+    emit shown->edit->cursorPositionChanged(); // for the line below
 }
 
-void ScriptEditorPanel::giveKeyboard() {
+void ScriptEditorPage::giveKeyboard() {
+    if (const auto* shown = page()) {
+        shown->edit->setFocus();
+    }
+}
+
+void ScriptEditorPage::prepare() {
     if (!std::exchange(restored_, true)) {
         restoreFiles();
     }
-    if (const auto* page = current()) {
-        page->edit->setFocus();
+    if (pages_.empty()) {
+        newFile(false);
     }
 }
 
-void ScriptEditorPanel::newFile(bool python) {
+void ScriptEditorPage::newFile(bool python) {
     restored_ = true;
     QString path;
-    for (int number = 1; path.isEmpty() || std::ranges::any_of(pages_, [&](const auto& page) { return samePath(page.path, path); }) || QFileInfo::exists(path); ++number) {
+    for (int number = 1; path.isEmpty() || std::ranges::any_of(pages_, [&](const auto& one) { return samePath(one.path, path); }) || QFileInfo::exists(path); ++number) {
         path = QDir{folder_}.filePath(QStringLiteral("%1%2.%3").arg(tl("script")).arg(number).arg(python ? QStringLiteral("py") : QStringLiteral("lsp")));
     }
     const auto text = python ? QStringLiteral(
@@ -298,20 +262,20 @@ void ScriptEditorPanel::newFile(bool python) {
         "(defun c:MYCOMMAND ( / center)\n  (setq center (getpoint \"\\n%2: \"))\n  (command \"_.CIRCLE\" center 10)\n  (princ)\n)\n"
     );
     addPage({.path = path, .isOwn = true}, python ? text.arg(tl("My command"), tl("Center point")) : QString{text}.replace(QStringLiteral("%2"), tl("Center point")));
-    giveKeyboard();
+    actions_.show();
 }
 
-void ScriptEditorPanel::openChosen() {
+void ScriptEditorPage::openChosen() {
     for (const auto& path : questions_.open()) {
         openFile(path);
     }
-    giveKeyboard();
+    actions_.show();
 }
 
-void ScriptEditorPanel::openFile(const QString& path) {
+void ScriptEditorPage::openFile(const QString& path) {
     const auto open = std::ranges::find_if(pages_, [&](const auto& page) { return page.saved && samePath(page.path, path); });
     if (open != pages_.end()) {
-        tabs_->setCurrentIndex(static_cast<int>(open - pages_.begin()));
+        setCurrent(static_cast<int>(open - pages_.begin()));
         return;
     }
     constexpr qint64 kLargest = 5'000'000;
@@ -329,7 +293,7 @@ void ScriptEditorPanel::openFile(const QString& path) {
     addPage({.path = QFileInfo{path}.absoluteFilePath(), .saved = true, .onDisk = bytes, .utf8 = utf8, .crlf = bytes.contains("\r\n")}, text);
 }
 
-bool ScriptEditorPanel::save(int index, bool elsewhere) {
+bool ScriptEditorPage::save(int index, bool elsewhere) {
     if (index < 0 || index >= static_cast<int>(pages_.size())) {
         return false;
     }
@@ -358,43 +322,54 @@ bool ScriptEditorPanel::save(int index, bool elsewhere) {
     page.onDisk = bytes;
     page.edit->setLanguage(codeLanguageOf(path));
     page.edit->document()->setModified(false);
-    nameTab(index);
+    actions_.changed();
     rememberFiles();
     return true;
 }
 
-void ScriptEditorPanel::closePage(int index) {
+void ScriptEditorPage::closeFile(int index) {
     if (index < 0 || index >= static_cast<int>(pages_.size())) {
         return;
     }
     const auto& page = pages_[static_cast<std::size_t>(index)];
     if (page.edit->document()->isModified()) {
-        const auto answer = questions_.unsaved(QFileInfo{page.path}.fileName());
+        setCurrent(index);
+        actions_.show(); // to see what the question is about
+        const auto answer = questions_.unsaved(name(index));
         if (answer == Unsaved::Cancel || (answer == Unsaved::Save && !save(index, false))) {
             return;
         }
     }
     auto* edit = page.edit;
     pages_.erase(pages_.begin() + index);
-    {
-        const QSignalBlocker quiet{tabs_};
-        tabs_->removeTab(index);
-    }
     edits_->removeWidget(edit);
     edit->deleteLater();
+    current_ = std::min(current_ > index ? current_ - 1 : current_, count() - 1);
     showPage();
     rememberFiles();
+    actions_.changed();
 }
 
-bool ScriptEditorPanel::mayClose() {
+void ScriptEditorPage::undo() {
+    if (const auto* shown = page()) {
+        shown->edit->undo();
+    }
+}
+
+void ScriptEditorPage::redo() {
+    if (const auto* shown = page()) {
+        shown->edit->redo();
+    }
+}
+
+bool ScriptEditorPage::mayClose() {
     for (int i = 0; i < static_cast<int>(pages_.size()); ++i) {
         const auto& page = pages_[static_cast<std::size_t>(i)];
         if (!page.edit->document()->isModified()) {
             continue;
         }
-        show();
-        raise();
-        tabs_->setCurrentIndex(i); // to see what the question is about
+        setCurrent(i);
+        actions_.show(); // to see what the question is about
         const auto answer = questions_.unsaved(QFileInfo{page.path}.fileName());
         if (answer == Unsaved::Cancel || (answer == Unsaved::Save && !save(i, false))) {
             return false;
@@ -406,7 +381,7 @@ bool ScriptEditorPanel::mayClose() {
     return true;
 }
 
-void ScriptEditorPanel::rememberFiles() const {
+void ScriptEditorPage::rememberFiles() const {
     QStringList paths;
     for (const auto& page : pages_) {
         if (page.saved) {
@@ -416,61 +391,60 @@ void ScriptEditorPanel::rememberFiles() const {
     QSettings{}.setValue(kFilesKey, paths);
 }
 
-void ScriptEditorPanel::restoreFiles() {
-    for (const auto& path : QSettings{}.value(kFilesKey).toStringList()) {
+void ScriptEditorPage::restoreFiles() {
+    const auto paths = QSettings{}.value(kFilesKey).toStringList();
+    for (const auto& path : paths) {
         if (QFileInfo::exists(path)) {
             openFile(path);
         }
     }
-    if (pages_.empty()) {
-        newFile(false);
-    }
 }
 
-void ScriptEditorPanel::run() {
-    auto* page = current();
-    if (page == nullptr) {
+void ScriptEditorPage::run() {
+    const auto* shown = page();
+    if (shown == nullptr) {
         return;
     }
-    page->edit->markError(0);
+    shown->edit->markError(0);
     showMessage(tl("Running..."));
-    actions_.run({page->path, page->edit->toPlainText().toUtf8()}, page->isOwn);
+    actions_.run({shown->path, shown->edit->toPlainText().toUtf8()}, shown->isOwn);
 }
 
-void ScriptEditorPanel::install() {
-    const int index = tabs_->currentIndex();
-    auto* page = current();
-    if (page != nullptr && ((page->saved && !page->edit->document()->isModified()) || save(index, false))) {
+void ScriptEditorPage::install() {
+    const int index = current_;
+    const auto* shown = page();
+    if (shown != nullptr && ((shown->saved && !shown->edit->document()->isModified()) || save(index, false))) {
         actions_.install(pages_[static_cast<std::size_t>(index)].path);
     }
 }
 
-void ScriptEditorPanel::showMessage(const QString& text) {
+void ScriptEditorPage::showMessage(const QString& text) {
     state_->setStyleSheet({});
     state_->setText(text);
 }
 
-void ScriptEditorPanel::showEnd(const QString& path, const QString& problem, int line) {
-    const auto at = std::ranges::find_if(pages_, [&](const auto& page) { return samePath(page.path, path); });
+void ScriptEditorPage::showEnd(const QString& path, End end, const QString& problem, int line) {
+    const auto at = std::ranges::find_if(pages_, [&](const auto& one) { return samePath(one.path, path); });
     if (at == pages_.end()) {
         return;
     }
-    if (problem.isEmpty()) {
-        if (current() == &*at) {
-            showMessage(tl("The script has ended."));
+    const auto index = static_cast<int>(at - pages_.begin());
+    if (end != End::Failed) {
+        if (index == current_) {
+            showMessage(end == End::Done ? tl("The script has ended.") : tl("The program was stopped."));
         }
         return;
     }
-    tabs_->setCurrentIndex(static_cast<int>(at - pages_.begin()));
+    setCurrent(index);
     at->edit->markError(line);
     state_->setStyleSheet(Theme::css(QStringLiteral("color: #db5c5c;")));
     state_->setText(problem.section(QLatin1Char{'\n'}, 0, 0));
     state_->setToolTip(problem);
 }
 
-void ScriptEditorPanel::showFind() {
-    if (const auto* page = current()) {
-        if (const auto chosen = page->edit->textCursor().selectedText(); !chosen.isEmpty() && !chosen.contains(QChar::ParagraphSeparator)) {
+void ScriptEditorPage::showFind() {
+    if (const auto* shown = page()) {
+        if (const auto chosen = shown->edit->textCursor().selectedText(); !chosen.isEmpty() && !chosen.contains(QChar::ParagraphSeparator)) {
             wanted_->setText(chosen);
         }
     }
@@ -479,19 +453,19 @@ void ScriptEditorPanel::showFind() {
     wanted_->selectAll();
 }
 
-void ScriptEditorPanel::find(bool backwards) {
-    auto* page = current();
-    if (page == nullptr || wanted_->text().isEmpty()) {
+void ScriptEditorPage::find(bool backwards) {
+    const auto* shown = page();
+    if (shown == nullptr || wanted_->text().isEmpty()) {
         return;
     }
     const auto flags = backwards ? QTextDocument::FindFlags{QTextDocument::FindBackward} : QTextDocument::FindFlags{};
-    if (page->edit->find(wanted_->text(), flags)) {
+    if (shown->edit->find(wanted_->text(), flags)) {
         return;
     }
-    const auto before = page->edit->textCursor();
-    page->edit->moveCursor(backwards ? QTextCursor::End : QTextCursor::Start); // and round again
-    if (!page->edit->find(wanted_->text(), flags)) {
-        page->edit->setTextCursor(before);
+    const auto before = shown->edit->textCursor();
+    shown->edit->moveCursor(backwards ? QTextCursor::End : QTextCursor::Start); // and round again
+    if (!shown->edit->find(wanted_->text(), flags)) {
+        shown->edit->setTextCursor(before);
         showMessage(tl("“%1” is not there.").arg(wanted_->text()));
     }
 }

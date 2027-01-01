@@ -6,7 +6,7 @@
 #include <pongocad/core/model/Document.hpp>
 #include <pongocad/ui/CanvasWidget.hpp>
 #include <pongocad/ui/MainWindow.hpp>
-#include <pongocad/ui/ScriptEditorPanel.hpp>
+#include <pongocad/ui/ScriptEditorPage.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -28,7 +28,7 @@ using pongocad::ui::CodeEdit;
 using pongocad::ui::CodeLanguage;
 using pongocad::ui::CodePart;
 using pongocad::ui::MainWindow;
-using pongocad::ui::ScriptEditorPanel;
+using pongocad::ui::ScriptEditorPage;
 
 namespace {
 
@@ -64,12 +64,12 @@ struct Desk {
     int consents{0};
     MainWindow::ScriptConsent consent{MainWindow::ScriptConsent::Once};
     QString saveAs;
-    ScriptEditorPanel::Unsaved unsaved{ScriptEditorPanel::Unsaved::Cancel};
+    ScriptEditorPage::Unsaved unsaved{ScriptEditorPage::Unsaved::Cancel};
     bool overwrite{false};
     QStringList told;
     MainWindow window;
     CanvasWidget* canvas{window.findChild<CanvasWidget*>()};
-    ScriptEditorPanel* panel{window.findChild<ScriptEditorPanel*>()};
+    ScriptEditorPage* panel{window.findChild<ScriptEditorPage*>()};
 
     Desk() {
         QSettings{}.remove(QStringLiteral("scriptEditor"));
@@ -86,12 +86,15 @@ struct Desk {
     }
     ~Desk() { QSettings{}.remove(QStringLiteral("scriptEditor")); }
     void command(const char* text) { QMetaObject::invokeMethod(&window, "onCommandSubmitted", Qt::DirectConnection, Q_ARG(QString, QString::fromUtf8(text))); }
-    [[nodiscard]] QTabBar* tabs() const { return panel->findChild<QTabBar*>(QStringLiteral("scriptTabs")); }
+    [[nodiscard]] QTabBar* tabs() const { return window.findChild<QTabBar*>(QStringLiteral("drawingTabs")); }
+    /// Scripts come after the start page and the one drawing.
+    [[nodiscard]] QString tab(int script) const { return tabs()->tabText(2 + script); }
+    [[nodiscard]] bool isShown() const { return tabs()->currentIndex() >= 2; }
     [[nodiscard]] QString state() const { return panel->findChild<QLabel*>(QStringLiteral("scriptState"))->text(); }
     [[nodiscard]] CodeEdit* edit() const {
         const auto all = panel->findChildren<CodeEdit*>();
         for (auto* one : all) {
-            if (one->isVisibleTo(panel->widget())) {
+            if (one->isVisibleTo(panel)) {
                 return one;
             }
         }
@@ -180,12 +183,13 @@ TEST_CASE("Brackets, indents and comments help in writing", "[ui][scripteditor]"
 TEST_CASE("A new script runs at once from the editor", "[ui][scripteditor]") {
     Desk desk;
     desk.command("_SCRIPTEDITOR");
-    CHECK_FALSE(desk.panel->isHidden());
-    REQUIRE(desk.tabs()->count() == 1); // an example to begin with
+    CHECK(desk.isShown());
+    REQUIRE(desk.panel->count() == 1); // an example to begin with
     CHECK(desk.panel->mayClose());      // untouched, it is no loss
     desk.edit()->setPlainText(QStringLiteral("(defun c:KOLO ()\n  (entmake '((0 . \"CIRCLE\") (10 0 0) (40 . 5)))\n  (princ)\n)"));
     desk.press("scriptStart");
     CHECK(desk.wait([&] { return desk.state() == QStringLiteral("Skrypt zakończył działanie."); }));
+    CHECK_FALSE(desk.isShown()); // the result is in the drawing
     CHECK(desk.objects() == 1);
     CHECK(desk.consents == 0);
     desk.command("_U");
@@ -194,12 +198,78 @@ TEST_CASE("A new script runs at once from the editor", "[ui][scripteditor]") {
     desk.edit()->setPlainText(QStringLiteral("(setq a 1)\n\n(car a)"));
     desk.press("scriptStart");
     CHECK(desk.wait([&] { return desk.edit()->errorLine() == 3; }));
+    CHECK(desk.isShown()); // back, to mend it
     desk.edit()->setPlainText(QStringLiteral("(setq a 1)\n(foo"));
     desk.press("scriptStart");
     CHECK(desk.wait([&] { return desk.edit()->errorLine() > 0; }));
 
     desk.command("_SCRIPTEDITOR");
-    CHECK(desk.panel->isHidden());
+    CHECK_FALSE(desk.isShown());
+    CHECK(desk.panel->count() == 1);
+}
+
+TEST_CASE("Scripts have tabs between the drawings and the settings", "[ui][scripteditor]") {
+    Desk desk;
+    desk.command("_OPTIONS");
+    desk.command("_SCRIPTEDITOR");
+    desk.panel->newFile(true);
+    REQUIRE(desk.tabs()->count() == 5);
+    CHECK(desk.tab(1) == QStringLiteral("skrypt1.py"));
+    CHECK(desk.tabs()->currentIndex() == 3);
+    CHECK(desk.window.windowTitle().contains(QStringLiteral("skrypt1.py")));
+    desk.edit()->insertPlainText(QStringLiteral("x"));
+    desk.command("_UNDO"); // in the script, and not in the drawing
+    CHECK(desk.edit()->toPlainText().startsWith(QStringLiteral("import")));
+    desk.tabs()->setCurrentIndex(2);
+    CHECK(desk.edit()->language() == CodeLanguage::Lisp);
+    desk.tabs()->setCurrentIndex(4);
+    CHECK_FALSE(desk.panel->isVisibleTo(&desk.window));
+
+    desk.tabs()->setCurrentIndex(3);
+    desk.command("_NEW"); // the scripts move by one
+    CHECK(desk.tabs()->count() == 6);
+    CHECK(desk.tabs()->currentIndex() == 2);
+    desk.tabs()->setCurrentIndex(4);
+    CHECK(desk.edit()->language() == CodeLanguage::Python);
+    qobject_cast<QToolButton*>(desk.tabs()->tabButton(1, QTabBar::RightSide))->click(); // a drawing; the script stays in view
+    CHECK(desk.tabs()->currentIndex() == 3);
+    desk.command("_CLOSE"); // what is shown: the script
+    CHECK(desk.panel->count() == 1);
+    CHECK(desk.tabs()->currentIndex() == 2);
+    desk.command("_CLOSE");
+    CHECK(desk.panel->count() == 0);
+    CHECK(desk.tabs()->currentIndex() == 1); // the drawing
+}
+
+TEST_CASE("The editor opens without a drawing", "[ui][scripteditor]") {
+    Desk desk;
+    desk.command("_CLOSE");
+    desk.command("_SCRIPTEDITOR");
+    REQUIRE(desk.tabs()->count() == 2);
+    CHECK(desk.tabs()->currentIndex() == 1);
+    desk.press("scriptStart");
+    CHECK(desk.state() == QStringLiteral("Najpierw otwórz rysunek."));
+    desk.command("_SCRIPTEDITOR");
+    CHECK(desk.tabs()->currentIndex() == 0);
+}
+
+TEST_CASE("What is typed in the editor does not go to the drawing", "[ui][scripteditor]") {
+    Desk desk;
+    desk.window.show();
+    desk.window.activateWindow();
+    desk.command("_LINE");
+    desk.canvas->cancelActiveTool(); // Enter in the drawing would start it again
+    desk.command("_SCRIPTEDITOR");
+    desk.edit()->setPlainText({});
+    desk.edit()->setFocus();
+    QApplication::processEvents();
+    REQUIRE(QApplication::focusWidget() == desk.edit());
+    key(*desk.edit(), Qt::Key_L, Qt::NoModifier, QStringLiteral("l"));
+    key(*desk.edit(), Qt::Key_Return, Qt::NoModifier, QStringLiteral("\r"));
+    key(*desk.edit(), Qt::Key_5, Qt::NoModifier, QStringLiteral("5"));
+    key(*desk.edit(), Qt::Key_Space, Qt::NoModifier, QStringLiteral(" "));
+    CHECK(desk.edit()->toPlainText() == QStringLiteral("l\n5 "));
+    CHECK(desk.canvas->activeDrawTool() == pongocad::tools::ToolKind::None);
 }
 
 TEST_CASE("An error in Python is shown at its line", "[ui][scripteditor]") {
@@ -248,17 +318,17 @@ TEST_CASE("Scripts are saved as they were written, and not lost", "[ui][scripted
     desk.command("_SCRIPTEDITOR");
     desk.panel->openFile(path);
     desk.panel->openFile(path);
-    REQUIRE(desk.tabs()->count() == 2); // the example and the file, once
+    REQUIRE(desk.panel->count() == 2); // the example and the file, once
     auto* edit = desk.edit();
     edit->moveCursor(QTextCursor::End);
     edit->insertPlainText(QStringLiteral("(ż)"));
-    CHECK(desk.tabs()->tabText(1) == QStringLiteral("a.lsp •"));
+    CHECK(desk.tab(1) == QStringLiteral("a.lsp •"));
     CHECK_FALSE(desk.panel->mayClose());
     CHECK(read(path) == "(a)\r\n(b)\r\n");
     key(*edit, Qt::Key_S, Qt::ControlModifier);
     QApplication::processEvents();
     CHECK(read(path) == "(a)\r\n(b)\r\n(\xC5\xBC)");
-    CHECK(desk.tabs()->tabText(1) == QStringLiteral("a.lsp"));
+    CHECK(desk.tab(1) == QStringLiteral("a.lsp"));
     CHECK(desk.panel->mayClose());
 
     // Changed by another program in the meantime.
@@ -275,20 +345,20 @@ TEST_CASE("Scripts are saved as they were written, and not lost", "[ui][scripted
     key(*edit, Qt::Key_S, Qt::ControlModifier | Qt::ShiftModifier);
     QApplication::processEvents();
     CHECK(QFile::exists(desk.folder.filePath(QStringLiteral("b.lsp"))));
-    CHECK(desk.tabs()->tabText(1) == QStringLiteral("b.lsp"));
+    CHECK(desk.tab(1) == QStringLiteral("b.lsp"));
 
     // Closing asks.
     edit->insertPlainText(QStringLiteral("x"));
     key(*edit, Qt::Key_W, Qt::ControlModifier);
     QApplication::processEvents();
-    CHECK(desk.tabs()->count() == 2);
-    desk.unsaved = ScriptEditorPanel::Unsaved::Discard;
+    CHECK(desk.panel->count() == 2);
+    desk.unsaved = ScriptEditorPage::Unsaved::Discard;
     key(*edit, Qt::Key_W, Qt::ControlModifier);
     QApplication::processEvents();
-    CHECK(desk.tabs()->count() == 1);
-    qobject_cast<QToolButton*>(desk.tabs()->tabButton(0, QTabBar::RightSide))->click();
+    CHECK(desk.panel->count() == 1);
+    qobject_cast<QToolButton*>(desk.tabs()->tabButton(2, QTabBar::RightSide))->click();
     QApplication::processEvents();
-    CHECK(desk.tabs()->count() == 0);
+    CHECK(desk.panel->count() == 0);
     desk.panel->openFile(desk.folder.filePath(QStringLiteral("missing.lsp")));
     CHECK(desk.told.size() == 1);
 }
@@ -302,13 +372,12 @@ TEST_CASE("Files of the editor come back the next time", "[ui][scripteditor]") {
     first.panel->openFile(path);
     CHECK(first.panel->mayClose());
     MainWindow second;
-    auto* panel = second.findChild<ScriptEditorPanel*>();
+    auto* panel = second.findChild<ScriptEditorPage*>();
     CHECK(panel->mayClose()); // never opened, it forgets nothing
     QMetaObject::invokeMethod(&second, "onCommandSubmitted", Qt::DirectConnection, Q_ARG(QString, QStringLiteral("_NEW")));
-    second.show();
     QMetaObject::invokeMethod(&second, "onCommandSubmitted", Qt::DirectConnection, Q_ARG(QString, QStringLiteral("_SCRIPTEDITOR")));
     QApplication::processEvents();
-    const auto* tabs = panel->findChild<QTabBar*>(QStringLiteral("scriptTabs"));
-    REQUIRE(tabs->count() == 1);
-    CHECK(tabs->tabText(0) == QStringLiteral("a.py"));
+    const auto* tabs = second.findChild<QTabBar*>(QStringLiteral("drawingTabs"));
+    REQUIRE(tabs->count() == 3);
+    CHECK(tabs->tabText(2) == QStringLiteral("a.py"));
 }

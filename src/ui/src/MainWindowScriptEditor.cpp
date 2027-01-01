@@ -3,14 +3,14 @@
 #include <pongocad/automation/ScriptLibrary.hpp>
 #include <pongocad/ui/CanvasWidget.hpp>
 #include <pongocad/ui/CommandLineDock.hpp>
-#include <pongocad/ui/HistoryPanel.hpp>
 #include <pongocad/ui/MainWindow.hpp>
-#include <pongocad/ui/ScriptEditorPanel.hpp>
+#include <pongocad/ui/ScriptEditorPage.hpp>
 
 #include "Translated.hpp"
 
 #include <QCursor>
 #include <QMenu>
+#include <QStackedWidget>
 #include <QStandardPaths>
 
 #include <utility>
@@ -18,27 +18,64 @@
 namespace pongocad::ui {
 
 void MainWindow::setupScriptEditor() {
-    scriptEditor_ = new ScriptEditorPanel{
+    scriptEditor_ = new ScriptEditorPage{
         {
             .run = [this](const automation::ScriptSource& source, bool isOwn) { runFromEditor(source, isOwn); },
             .stop = [this] { canvasWidget_->cancelActiveTool(); },
             .install = [this](const QString& path) { loadScripts({path}); },
-            .leave = [this] { giveKeyboardToDrawing(); },
+            .leave = [this] { leaveScripts(); },
+            .show = [this] { switchToScript(scriptEditor_->current()); },
+            .changed = [this] { followScripts(); },
         },
-        QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + QStringLiteral("/PongoCAD"), this
+        QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + QStringLiteral("/PongoCAD"), centralStack_
     };
-    addDockWidget(Qt::BottomDockWidgetArea, scriptEditor_);
-    tabifyDockWidget(historyPanel_, scriptEditor_);
-    scriptEditor_->hide();
+    centralStack_->addWidget(scriptEditor_);
 }
 
 void MainWindow::toggleScriptEditor() {
-    if (scriptEditor_->isHidden() || isBehindTab(scriptEditor_)) {
-        showPanel(*scriptEditor_);
-        scriptEditor_->giveKeyboard();
+    if (isScriptShown()) {
+        leaveScripts();
+        return;
+    }
+    scriptEditor_->prepare();
+    switchToScript(scriptEditor_->current());
+}
+
+void MainWindow::switchToScript(int index) {
+    if (index < 0 || index >= scriptEditor_->count()) {
+        return;
+    }
+    canvasWidget_->finishTextEditing();
+    centralStack_->setCurrentWidget(scriptEditor_);
+    showDrawingControls(false);
+    scriptEditor_->setCurrent(index); // brings the tabs and the title in step
+    scriptEditor_->giveKeyboard();
+}
+
+bool MainWindow::isScriptShown() const { return scriptEditor_ != nullptr && centralStack_->currentWidget() == scriptEditor_; }
+
+void MainWindow::followScripts() {
+    if (!isScriptShown() || scriptEditor_->count() > 0) {
+        updateDocumentTitle();
     } else {
-        scriptEditor_->hide();
-        giveKeyboardToDrawing();
+        leaveScripts();
+    }
+}
+
+void MainWindow::leaveScripts() {
+    if (activeDocTabIndex_ >= 0) {
+        switchToDrawingTab(activeDocTabIndex_);
+    } else {
+        switchToStartTab();
+    }
+}
+
+void MainWindow::endScript(const QString& path, const QString& problem, int line, bool stopped) {
+    using End = ScriptEditorPage::End;
+    const bool fromEditor = std::exchange(editorRun_, {}) == path;
+    scriptEditor_->showEnd(path, stopped ? End::Stopped : problem.isEmpty() ? End::Done : End::Failed, problem, line);
+    if (fromEditor && !stopped && !problem.isEmpty()) {
+        switchToScript(scriptEditor_->current());
     }
 }
 
@@ -76,7 +113,7 @@ void MainWindow::runFromEditor(const automation::ScriptSource& source, bool isOw
         const auto& file = files.front();
         if (!file.error.isEmpty()) {
             appendHistory(file.error);
-            scriptEditor_->showEnd(file.source.path, file.error, file.errorLine);
+            scriptEditor_->showEnd(file.source.path, ScriptEditorPage::End::Failed, file.error, file.errorLine);
             return;
         }
         if (activeDocTabIndex_ < 0) {
@@ -86,12 +123,13 @@ void MainWindow::runFromEditor(const automation::ScriptSource& source, bool isOw
             scriptEditor_->showMessage({});
             return;
         }
+        switchToDrawingTab(activeDocTabIndex_); // for the questions of the script, and its result
         const auto command = file.commands.empty() ? std::optional{QString{}} : chosenCommand(file);
         if (!command) {
             scriptEditor_->showMessage({});
             return;
         }
-        giveKeyboardToDrawing(); // for the questions of the script
+        editorRun_ = file.source.path;
         runScript(file.source, *command);
     });
 }

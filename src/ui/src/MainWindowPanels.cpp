@@ -10,7 +10,6 @@
 #include <pongocad/ui/HistoryPanel.hpp>
 #include <pongocad/ui/LibraryPanel.hpp>
 #include <pongocad/ui/MainWindow.hpp>
-#include <pongocad/ui/ScriptEditorPanel.hpp>
 #include <pongocad/ui/PropertiesPanel.hpp>
 
 #include <QScreen>
@@ -26,7 +25,7 @@ namespace {
 constexpr int kPanelWidth = 360; ///< the names of all tabs fit; one for all, so that changing the tab does not move the drawing
 
 /// To be raised when toolbars or panels are added: an older arrangement would put them anywhere.
-constexpr int kArrangementVersion = 5;
+constexpr int kArrangementVersion = 4;
 
 const QString kGeometryKey = QStringLiteral("window/geometry");
 const QString kArrangementKey = QStringLiteral("window/arrangement");
@@ -90,7 +89,7 @@ void MainWindow::showParts() {
     for (auto* bar : findChildren<QToolBar*>(Qt::FindDirectChildrenOnly)) {
         bar->hide();
     }
-    for (QDockWidget* panel : std::initializer_list<QDockWidget*>{propertiesPanel_, libraryPanel_, calculatorPanel_, chatPanel_, historyPanel_, scriptEditor_, commitPanel_, mapPanel_}) {
+    for (QDockWidget* panel : std::initializer_list<QDockWidget*>{propertiesPanel_, libraryPanel_, calculatorPanel_, chatPanel_, historyPanel_, commitPanel_, mapPanel_}) {
         panel->hide();
     }
     if (wanted == Parts::NoDrawing) {

@@ -1,7 +1,6 @@
 // MainWindow: what the keys start, and where they are shown.
 
 #include <pongocad/ui/MainWindow.hpp>
-#include <pongocad/ui/ScriptEditorPanel.hpp>
 
 #include <pongocad/ui/CanvasWidget.hpp>
 #include <pongocad/ui/CommandLineDock.hpp>
@@ -40,7 +39,7 @@ const char* const kCommandProperty = "pongoCommand";
 bool worksEverywhere(const QString& action) {
     static constexpr std::array kNames{
         "NEW", "OPEN", "QSAVE", "SAVEAS", "CLOSE", "CLOSEALL", "PRINT", "EXPORTPDF", "PAGESETUP", "DWGPROPS",
-        "QUIT", "ABOUT", "SCRIPT", "MARKETPLACE", "OPTIONS", "HELP", "SEARCH", "go.nextDrawing", "go.previousDrawing"
+        "QUIT", "ABOUT", "SCRIPT", "SCRIPTEDITOR", "MARKETPLACE", "OPTIONS", "HELP", "SEARCH", "go.nextDrawing", "go.previousDrawing"
     };
     return std::ranges::any_of(kNames, [&](const char* name) { return action == QLatin1String{name}; });
 }
@@ -181,7 +180,7 @@ void MainWindow::toggleCleanScreen() {
 }
 
 void MainWindow::togglePalettes() {
-    QList<QWidget*> shown{propertiesPanel_, libraryPanel_, calculatorPanel_, chatPanel_, historyPanel_, scriptEditor_, commitPanel_, mapPanel_};
+    QList<QWidget*> shown{propertiesPanel_, libraryPanel_, calculatorPanel_, chatPanel_, historyPanel_, commitPanel_, mapPanel_};
     shown.removeIf([](const QWidget* widget) { return widget->isHidden(); });
     if (shown.isEmpty()) {
         for (auto* widget : std::exchange(hiddenPalettes_, {})) {

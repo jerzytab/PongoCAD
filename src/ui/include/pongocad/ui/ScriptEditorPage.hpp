@@ -2,8 +2,8 @@
 
 #include <pongocad/automation/ScriptRun.hpp>
 
-#include <QDockWidget>
 #include <QStringList>
+#include <QWidget>
 
 #include <functional>
 #include <memory>
@@ -13,15 +13,14 @@
 class QLabel;
 class QLineEdit;
 class QStackedWidget;
-class QTabBar;
-class QToolButton;
 
 namespace pongocad::ui {
 
 class CodeEdit;
 
-/// SCRIPTEDITOR: writing programs in AutoLISP and Python, and running them on the open drawing.
-class ScriptEditorPanel final : public QDockWidget {
+/// SCRIPTEDITOR: writing programs in AutoLISP and Python, and running them on the open drawing. One script is shown at a
+/// time; the window has a tab for each, beside those of the drawings.
+class ScriptEditorPage final : public QWidget {
     Q_OBJECT
 
 public:
@@ -33,7 +32,10 @@ public:
         std::function<void()> stop;
         /// Makes the commands of the file stay.
         std::function<void(const QString& path)> install;
-        std::function<void()> leave; ///< the keyboard goes back to the drawing
+        std::function<void()> leave; ///< back to the drawing
+        std::function<void()> show;  ///< the script at hand has to be seen
+        /// The number of scripts, their names, or which one is at hand.
+        std::function<void()> changed;
     };
     enum class Unsaved { Save, Discard, Cancel };
     /// In place of windows, for tests.
@@ -46,19 +48,34 @@ public:
     };
 
     /// New programs are proposed to be saved in `folder`.
-    ScriptEditorPanel(Actions actions, QString folder, QWidget* parent = nullptr);
-    ~ScriptEditorPanel() override;
+    ScriptEditorPage(Actions actions, QString folder, QWidget* parent = nullptr);
+    ~ScriptEditorPage() override;
     void setQuestions(Questions questions) { questions_ = std::move(questions); }
 
+    [[nodiscard]] int count() const noexcept { return static_cast<int>(pages_.size()); }
+    [[nodiscard]] int current() const noexcept { return current_; } ///< -1 when there is none
+    void setCurrent(int index);
+    [[nodiscard]] QString name(int index) const;
+    [[nodiscard]] bool isModified(int index) const;
+    [[nodiscard]] QString tip(int index) const;
+
+    /// Brings back what was open the last time, or begins a new script; so that there is something to show.
+    void prepare();
     void newFile(bool python);
     void openFile(const QString& path);
+    bool save(int index, bool elsewhere);
+    void closeFile(int index);
+    void undo();
+    void redo();
     /// Asks what to do with what was not saved. False: the user wants to stay.
     [[nodiscard]] bool mayClose();
     void giveKeyboard();
 
     void showMessage(const QString& text);
-    /// A program has ended; `problem` is empty when it went well. Does nothing when the file is not open here.
-    void showEnd(const QString& path, const QString& problem, int line);
+    void run();
+    enum class End { Done, Failed, Stopped };
+    /// A program has ended. Does nothing when the file is not open here. After a failure its `line` is marked.
+    void showEnd(const QString& path, End end, const QString& problem = {}, int line = 0);
 
 private:
     struct Page {
@@ -74,13 +91,9 @@ private:
     [[nodiscard]] QWidget* createTop();
     [[nodiscard]] QWidget* createFind();
     void addPage(Page page, const QString& text);
-    [[nodiscard]] Page* current();
+    [[nodiscard]] Page* page();
     void showPage();
-    void nameTab(int index);
     void openChosen();
-    bool save(int index, bool elsewhere);
-    void closePage(int index);
-    void run();
     void install();
     void showFind();
     void find(bool backwards);
@@ -91,8 +104,8 @@ private:
     Questions questions_;
     QString folder_;
     std::vector<Page> pages_{}; ///< in the order of the tabs
+    int current_{-1};
     bool restored_{false};
-    QTabBar* tabs_{nullptr};
     QStackedWidget* edits_{nullptr};
     QWidget* find_{nullptr};
     QLineEdit* wanted_{nullptr};

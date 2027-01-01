@@ -4,7 +4,7 @@
 #include <pongocad/ui/CommitPanel.hpp>
 #include <pongocad/ui/HistoryPanel.hpp>
 #include <pongocad/ui/MainWindow.hpp>
-#include <pongocad/ui/ScriptEditorPanel.hpp>
+#include <pongocad/ui/ScriptEditorPage.hpp>
 #include <pongocad/ui/MapPanel.hpp>
 
 #include <pongocad/core/commands/Paste.hpp>
@@ -122,9 +122,17 @@ void MainWindow::registerFileCommands() {
     };
     on("NEW", [this] { newDrawing(); });
     on("OPEN", [this] { openDrawing(); });
-    on("QSAVE", [this] { (void)saveDrawing(); });
-    on("SAVEAS", [this] { (void)saveDrawingAs(); });
-    on("CLOSE", [this] { isSettingsShown() ? closeSettings() : void(closeDrawing(activeDocTabIndex_)); });
+    on("QSAVE", [this] { isScriptShown() ? scriptEditor_->save(scriptEditor_->current(), false) : saveDrawing(); });
+    on("SAVEAS", [this] { isScriptShown() ? scriptEditor_->save(scriptEditor_->current(), true) : saveDrawingAs(); });
+    on("CLOSE", [this] {
+        if (isSettingsShown()) {
+            closeSettings();
+        } else if (isScriptShown()) {
+            scriptEditor_->closeFile(scriptEditor_->current());
+        } else {
+            (void)closeDrawing(activeDocTabIndex_);
+        }
+    });
     on("QUIT", [this] { close(); });
     on("IMPORT", [this] { askForImport(); });
     on("EXPORT", [this] { askForExport(); });
@@ -168,6 +176,12 @@ void MainWindow::updateDocumentTitle() {
     }
     if (historyPanel_ != nullptr) {
         historyPanel_->setDrawing(activeDocTabIndex_ >= 0 && filePath_ ? toQString(*filePath_) : QString{});
+    }
+    if (isScriptShown() && scriptEditor_->current() >= 0) {
+        setWindowTitle(QStringLiteral("PongoCAD - %1[*]").arg(scriptEditor_->name(scriptEditor_->current())));
+        setWindowModified(scriptEditor_->isModified(scriptEditor_->current()));
+        refreshDrawingTabs();
+        return;
     }
     if (activeDocTabIndex_ < 0) {
         setWindowTitle(QStringLiteral("PongoCAD"));
