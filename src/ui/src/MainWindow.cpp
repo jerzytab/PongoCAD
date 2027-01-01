@@ -1620,6 +1620,7 @@ void MainWindow::registerCommandHandlers() {
     on("QUICKCALC", [this] { toggleCalculator(); });
     on("HISTORY", [this] { toggleHistory(); });
     on("SCRIPTEDITOR", [this] { toggleScriptEditor(); });
+    on("MACRO", [this] { showMacros(); });
     on("COMMIT", [this] { toggleCommit(); });
     on("AICHAT", [this] { toggleChat(); });
     on("PACKAGE", [this] { makePackage(); });

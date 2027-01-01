@@ -187,6 +187,7 @@ if(TARGET PongoCAD::ui)
         ui/test_insert.cpp
         ui/test_scripts_ui.cpp
         ui/test_lisp_ui.cpp
+        ui/test_macros.cpp
         ui/test_script_editor.cpp
         ui/test_text_editor.cpp
         ui/test_layer_commands_ui.cpp
@@ -313,6 +314,7 @@ if(TARGET PongoCAD::io_native)
     add_executable(pongocad_automation_tests
         automation/main.cpp
         automation/test_lisp_run.cpp
+        automation/test_macro.cpp
         automation/test_scripts.cpp
     )
     target_link_libraries(pongocad_automation_tests

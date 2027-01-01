@@ -59,6 +59,9 @@ public:
     /// Copies the file to the user's folder and adds it from there.
     [[nodiscard]] bool install(const ScriptFile& file);
 
+    /// Its commands do not work any more; the file is left alone.
+    void drop(const QString& path);
+
     struct Found {
         ScriptCommand command;
         ScriptSource source; ///< as agreed to; the file may have changed since

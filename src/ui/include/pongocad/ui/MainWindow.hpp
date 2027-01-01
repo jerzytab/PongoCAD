@@ -1,5 +1,6 @@
 #pragma once
 
+#include <pongocad/automation/Macro.hpp>
 #include <pongocad/automation/ScriptLibrary.hpp>
 #include <pongocad/core/commands/Command.hpp>
 #include <pongocad/core/commands/FindText.hpp>
@@ -525,6 +526,15 @@ private:
     [[nodiscard]] bool closeBlockEditor();
     /// The drawing itself, also while a block is edited.
     [[nodiscard]] const core::model::Document& drawing() const noexcept { return blockEdit_ ? blockEdit_->drawing : document_; }
+
+    // Macros (MainWindowMacros.cpp)
+    void showMacros();
+    [[nodiscard]] QString macroPath(const QString& name) const;
+    [[nodiscard]] std::vector<automation::Macro> macros() const;
+    /// Gives why it could not be saved, or nothing.
+    [[nodiscard]] QString saveMacro(const automation::Macro& macro, const QString& before, const QKeySequence& keys);
+    void forgetMacro(const QString& name);
+    void useShortcuts(Shortcuts shortcuts);
 
     // Script editor (MainWindowScriptEditor.cpp)
     void setupScriptEditor();

@@ -53,6 +53,8 @@ public:
     [[nodiscard]] bool isRunning() const noexcept { return worker_ != nullptr; }
     /// Never while it runs.
     [[nodiscard]] bool defines(const QString& command) const;
+    /// The command is not there any more; unless a program runs.
+    void forget(const QString& command);
 
     /// To asked(), commandGiven(); either may be refused.
     void answer(const lisp::Answer& answer);

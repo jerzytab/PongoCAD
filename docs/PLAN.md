@@ -89,8 +89,8 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - Objects from the internet: WFS, and finding a plot by its number (ULDK). The same applies to them. Done.
   - Left out: GDAL, which reads nearly everything but is large; editing data on a server; services of ArcGIS.
 - Own automation, beside the scripts in Python that there already are:
-  - AutoLISP: running `.lsp` files made for AutoCAD, as far as they use what a 2D drawing has.
-  - Macros: a series of commands under one name.
+  - AutoLISP: running `.lsp` files made for AutoCAD, as far as they use what a 2D drawing has. Done.
+  - Macros: a series of commands under one name. Done.
   - An editor of scripts in the program. Done.
 
 **0.3 Lingua**
@@ -268,3 +268,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - AutoLISP ([ADR 0156](adr/0156-autolisp.md))
   - objects of the drawing in AutoLISP ([ADR 0157](adr/0157-objects-in-autolisp.md))
   - the script editor ([ADR 0158](adr/0158-script-editor.md))
+  - macros ([ADR 0159](adr/0159-macros.md))

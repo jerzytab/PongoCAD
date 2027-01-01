@@ -102,6 +102,7 @@ enum class CadIconId {
     ScriptRun,
     ScriptEditor,
     ScriptStart,
+    Macro,
     NamedUcs,
     UcsNew,
     UcsPlan,

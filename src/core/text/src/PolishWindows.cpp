@@ -2904,6 +2904,18 @@ constexpr auto kWindows = std::to_array<Translation>({
     {"Running...", "Działa..."},
     {"The script has ended.", "Skrypt zakończył działanie."},
     {"“%1” is not there.", "Nie ma tu „%1”."},
+    {"&Macros...", "&Makra..."},
+    {"Macros", "Makra"},
+    {"Save changes to the macro?", "Zapisać zmiany w makrze?"},
+    {"Delete the macro %1?", "Usunąć makro %1?"},
+    {"The word that starts the macro", "Słowo, które uruchamia makro"},
+    {"One command in each line, with its answers after spaces, as in the command line.\n?  waits for you to pick or type      \"\"  is Enter      \"two words\"  is one answer\nP \"\"  takes the objects selected before the macro. A command left unfinished is finished by you.", "W każdym wierszu jedno polecenie, a po spacjach odpowiedzi, jak w linii poleceń.\n?  czeka, aż wskażesz lub wpiszesz      \"\"  to Enter      \"dwa słowa\"  to jedna odpowiedź\nP \"\"  bierze obiekty wybrane przed makrem. Niedokończone polecenie kończysz Ty."},
+    {"Commands:", "Polecenia:"},
+    {"Shortcut:", "Skrót:"},
+    {"Open in Script Editor", "Otwórz w edytorze skryptów"},
+    {"Saved. %1 typed in the command line starts the macro.", "Zapisano. Makro uruchamia %1 wpisane w linii poleceń."},
+    {"%1 now starts “%2”. After Save it will be taken from there.", "%1 uruchamia teraz „%2”. Po zapisaniu zostanie stamtąd zabrany."},
+    {"There already is a macro with this name.", "Jest już makro o tej nazwie."},
 });
 
 } // namespace

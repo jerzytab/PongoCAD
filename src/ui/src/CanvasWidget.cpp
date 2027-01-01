@@ -74,6 +74,7 @@ CadIconId commandIcon(std::string_view name) noexcept {
         {"SAVEVERSION", CadIconId::FileVersion},
         {"HISTORY", CadIconId::History},
         {"SCRIPTEDITOR", CadIconId::ScriptEditor},
+        {"MACRO", CadIconId::Macro},
         {"COMMIT", CadIconId::Commit},
         {"FIND", CadIconId::FindText},
         {"ETRANSMIT", CadIconId::ETransmit},

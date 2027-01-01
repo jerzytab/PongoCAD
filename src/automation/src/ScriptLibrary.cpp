@@ -250,6 +250,11 @@ bool ScriptLibrary::install(const ScriptFile& file) {
     return true;
 }
 
+void ScriptLibrary::drop(const QString& path) {
+    std::erase_if(files_, [&](const auto& file) { return samePath(file.source.path, path); });
+    emit commandsChanged();
+}
+
 std::optional<ScriptLibrary::Found> ScriptLibrary::find(const QString& name) const {
     for (const auto& file : files_) {
         const auto at = std::ranges::find(file.commands, name, &ScriptCommand::name);

@@ -93,6 +93,7 @@ QMenu* MainWindow::addToolsMenu(QMenuBar* bar) {
     menu->addSeparator();
     addMenuItem(menu, tl("Run Sc&ript..."), QStringLiteral("SCRIPT"), CadIconId::ScriptRun);
     addMenuItem(menu, tl("Script &Editor"), QStringLiteral("SCRIPTEDITOR"), CadIconId::ScriptEditor);
+    addMenuItem(menu, tl("&Macros..."), QStringLiteral("MACRO"), CadIconId::Macro);
     menu->addSeparator();
     fillUcsMenu(menu->addMenu(tl("New &UCS")), false);
     addMenuItem(menu, tl("N&amed UCS..."), QStringLiteral("UCSMAN"), CadIconId::NamedUcs);

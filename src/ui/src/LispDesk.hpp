@@ -42,6 +42,7 @@ public:
     void evaluate(const QString& expression);
     void call(const QString& command);
     [[nodiscard]] bool defines(const QString& command) const { return run_.defines(command); }
+    void forget(const QString& command) { run_.forget(command); }
 
     [[nodiscard]] bool isRunning() const noexcept { return run_.isRunning(); }
     /// Whether the command that starts now is given by the program, not by the user.

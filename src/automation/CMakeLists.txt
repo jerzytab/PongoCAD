@@ -1,5 +1,6 @@
 add_library(pongocad_automation STATIC
     include/pongocad/automation/LispRun.hpp
+    include/pongocad/automation/Macro.hpp
     include/pongocad/automation/LispTool.hpp
     include/pongocad/automation/PythonFinder.hpp
     include/pongocad/automation/ScriptDocument.hpp
@@ -8,6 +9,7 @@ add_library(pongocad_automation STATIC
     include/pongocad/automation/ScriptRun.hpp
     include/pongocad/automation/ScriptTool.hpp
     src/LispRun.cpp
+    src/Macro.cpp
     src/LispTool.cpp
     src/PythonFinder.cpp
     src/ScriptDocument.cpp

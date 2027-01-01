@@ -307,6 +307,13 @@ void LispRun::call(const QString& command) {
 
 bool LispRun::defines(const QString& command) const { return worker_ == nullptr && interpreter_->hasCommand(command.toStdString()); }
 
+void LispRun::forget(const QString& command) {
+    if (defines(command)) {
+        interpreter_->ready(); // the last program may have been stopped
+        (void)interpreter_->run("(setq c:" + command.toStdString() + " nil)");
+    }
+}
+
 void LispRun::answer(const lisp::Answer& answer) { host_->reply(answer); }
 void LispRun::commandDone() { host_->reply(lisp::Answer{}); }
 void LispRun::refuse(const QString& why) { host_->reply(lisp::Refused{why.toStdString()}); }

@@ -300,6 +300,9 @@ constexpr auto kMessages = std::to_array<Translation>({
     {"%1: unknown multiline style \"%2\"", "%1: nieznany styl multilinii \"%2\""},
     {"%1: invalid gap of a multiline", "%1: nieprawidłowa przerwa w multilinii"},
     {"%1: a multiline style needs a name and 1 to 16 lines", "%1: styl multilinii wymaga nazwy i od 1 do 16 linii"},
+    {"a quotation mark is missing at the end of a text.", "na końcu tekstu brakuje cudzysłowu."},
+    {"Line %1: %2", "Wiersz %1: %2"},
+    {"Write at least one command.", "Wpisz co najmniej jedno polecenie."},
 });
 
 } // namespace
