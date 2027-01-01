@@ -17,6 +17,7 @@
 [![CI](https://github.com/jerzytab/PongoCAD/actions/workflows/ci.yml/badge.svg)](https://github.com/jerzytab/PongoCAD/actions/workflows/ci.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/jerzytab/PongoCAD/badge)](https://scorecard.dev/viewer/?uri=github.com/jerzytab/PongoCAD)
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18817/badge)](https://www.bestpractices.dev/projects/18817)
+[![OpenSSF Baseline](https://www.bestpractices.dev/projects/18817/baseline)](https://www.bestpractices.dev/projects/18817)
 
 ![A flat drawn in PongoCAD: walls, doors, dimensions and a table of rooms](docs/images/pongocad.png)
 
@@ -162,6 +163,7 @@ Please report security problems [privately](SECURITY.md).
 ## For developers
 
 - [Building the program](docs/BUILDING.md)
+- [Repositories of the project](CONTRIBUTING.md#repositories): the primary one is on Gitea, GitHub has a copy
 - [Results of the automatic tests](https://github.com/jerzytab/PongoCAD/actions)
 - [How the code is organized](docs/architecture.md)
 - [Plan of the project](docs/PLAN.md) and [the reasons behind decisions](docs/adr)

@@ -38,11 +38,22 @@ the project.
 
 Everybody follows the [code of conduct](CODE_OF_CONDUCT.md).
 
+## Repositories
+
+| Repository | What it holds |
+| --- | --- |
+| [PongoCAD](https://gitea.jerzytab.pl/jerzytab/PongoCAD) | The program. This is the primary repository |
+| [PongoCAD on GitHub](https://github.com/jerzytab/PongoCAD) | A copy made automatically, with the issues, pull requests, automatic tests and releases |
+| [PongoCAD-Marketplace](https://gitea.jerzytab.pl/jerzytab/PongoCAD-Marketplace) | Packages of symbols, which the program downloads when asked. Not part of a release |
+| [PongoCAD-Website](https://gitea.jerzytab.pl/jerzytab/PongoCAD-Website) | The website. Not part of a release |
+
+Accepted pull requests are merged in the primary repository and come back to GitHub with the next copy.
+
 ## Branches
 
 The repository follows git flow:
 
-- `main` holds released versions only, each with a tag such as `v0.1.0`. It is empty until the first one
+- `main` holds released versions only, each with a tag such as `v0.1.0`
 - `development` is where work goes on; send changes here
 - `feature/<name>` starts from `development` and returns to it
 - `release/<version>` starts from `development` and ends in `main` and `development`

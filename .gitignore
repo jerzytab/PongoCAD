@@ -34,5 +34,12 @@ Thumbs.db
 # Crash reports that Autodesk programs leave in the current folder
 ErrorReports/
 
+# Keys and passwords
+.env
+*.pem
+*.key
+*.pfx
+*.p12
+
 # Files that break the program, left by tests/fuzz/run.sh
 found/
