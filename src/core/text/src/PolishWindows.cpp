@@ -2621,6 +2621,8 @@ constexpr auto kWindows = std::to_array<Translation>({
     {"This file is in a git repository already.", "Ten plik jest już w repozytorium git."},
     {"The drawing does not have this layout any more: %1", "Na rysunku nie ma już tego układu: %1"},
     {"Commit and Push", "Commit i wypchnij"},
+    {"Sign off", "Podpisz (Signed-off-by)"},
+    {"Adds a line with your name and e-mail address to the description. With it you say that you may share what you commit. Many open source projects ask for it. Remembered for this repository.", "Dodaje do opisu wiersz z Twoim imieniem i adresem e-mail. Potwierdzasz nim, że możesz udostępnić to, co commitujesz. Prosi o to wiele otwartych projektów. Program pamięta to dla tego repozytorium."},
     {"The same, and then the commits go to the server.", "To samo, a potem commity trafiają na serwer."},
     {"Push: sends the commits that are not on the server yet.", "Wypchnij: wysyła commity, których nie ma jeszcze na serwerze."},
     {"Push: sends the commits that are not on the server yet. There are: %1", "Wypchnij: wysyła commity, których nie ma jeszcze na serwerze. Jest ich: %1"},

@@ -22,6 +22,8 @@ namespace {
 
 using Kind = ChangedFile::Kind;
 
+const auto kSignsOff = QStringLiteral("pongocad.signoff"); ///< a setting of git
+
 bool isOnNetwork(const QString& address) {
     static const QRegularExpression kNetwork{QStringLiteral(R"(^(https?://|ssh://|\w[\w.-]*@\w[\w.-]*:)[^\s-])"), QRegularExpression::CaseInsensitiveOption};
     return kNetwork.match(address).hasMatch();
@@ -97,7 +99,8 @@ void readServer(RepositoryState& state, const std::atomic<bool>* stop) {
     if (state.hasCommits) {
         state.waiting = ask(words("rev-list --count") << QStringLiteral("HEAD..refs/remotes/") + state.upstream << QStringLiteral("--")).toInt(); // none when it was never seen
         // Without a branch there, what is in none of its branches.
-        const auto known = !state.serverBranch.isEmpty() ? ask(words("rev-list --count @{upstream}..HEAD")) : QString{};
+        const auto followedHere = ask(words("for-each-ref --format=%(upstream)") << QStringLiteral("refs/heads/") + state.branch);
+        const auto known = !state.serverBranch.isEmpty() && !followedHere.isEmpty() ? ask(words("rev-list --count") << followedHere + QStringLiteral("..HEAD") << QStringLiteral("--")) : QString{};
         state.unsent = (known.isEmpty() ? ask(words("rev-list --count HEAD --not") << QStringLiteral("--remotes=") + state.server) : known).toInt();
     }
     state.serverRuns = hooksOf(state.root, {QStringLiteral("pre-push"), QStringLiteral("reference-transaction")}, stop) + serverPrograms(state.root, stop);
@@ -140,7 +143,7 @@ void readLastMerge(RepositoryState& state, const std::atomic<bool>* stop) {
     if (!state.hasCommits || !ask(words("log -g -1 --no-show-signature --format=%gs") << branch << QStringLiteral("--"), 0).startsWith(QStringLiteral("merge "))) {
         return;
     }
-    const auto before = ask(words("rev-parse --verify --quiet") << branch + QStringLiteral("@{1}"), 1);
+    const auto before = ask(words("log -g -2 --no-show-signature --format=%H") << branch << QStringLiteral("--"), 0).section(QLatin1Char{'\n'}, 1, 1);
     const bool sent = !state.serverBranch.isEmpty() && state.unsent == 0;
     state.beforeMerge = sent ? QString{} : before;
 }
@@ -236,6 +239,8 @@ std::expected<RepositoryState, QString> readRepository(
     readServer(state, stop);
     readBranches(state, stop);
     readLastMerge(state, stop);
+    const auto signsOff = askGit({.folder = state.root, .arguments = words("config --type=bool --get") << kSignsOff, .alsoFine = 1, .stop = stop});
+    state.signsOff = signsOff && signsOff->trimmed() == "true";
     return state;
 }
 
@@ -282,7 +287,15 @@ std::expected<void, QString> commitFiles(
     if (!trusted && programs->signs) {
         arguments << QStringLiteral("--no-gpg-sign");
     }
+    if (state.signsOff) {
+        arguments << QStringLiteral("--signoff");
+    }
     const auto done = run(arguments, namesOf([](const ChangedFile&) { return true; }));
+    return done ? std::expected<void, QString>{} : std::unexpected{done.error()};
+}
+
+std::expected<void, QString> setSignsOff(const QString& root, bool on) {
+    const auto done = askGit({.folder = root, .arguments = words("config --local") << kSignsOff << (on ? QStringLiteral("true") : QStringLiteral("false"))});
     return done ? std::expected<void, QString>{} : std::unexpected{done.error()};
 }
 

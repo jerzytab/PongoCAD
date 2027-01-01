@@ -275,3 +275,5 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - merging branches, with questions where they clash ([ADR 0164](adr/0164-merging-branches-in-a-tab.md))
   - getting commits from the server and merging them ([ADR 0165](adr/0165-getting-commits-from-the-server.md))
   - cloning, and merging repositories that began separately ([ADR 0166](adr/0166-cloning-and-separate-beginnings.md))
+  - commits signed off by their authors, and releases with a signed list of sums
+    ([ADR 0167](adr/0167-signed-off-commits-and-signed-releases.md))

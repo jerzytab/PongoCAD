@@ -24,15 +24,16 @@ PongoCAD is at version 0.1.0 and still being built. Only the newest state of the
   takes over the whole Marketplace ([ADR 0055](docs/adr/0055-marketplace.md)).
 - **Git repositories** may come from anybody. Hooks, filters and other programs that a repository names run only after the
   user allows them in that repository. Git handles passwords; the program does not see them.
-- **The network** is used over HTTPS, without cookies and without redirects to other servers. A model running on the same
-  computer is the exception.
+- **The network** is used over HTTPS and without cookies. There are two exceptions: a model running on the same computer,
+  and a map service whose address begins with `http://`. Every server of maps needs your consent first.
 - **API keys** are in Windows Credential Manager, never in settings or drawings
   ([ADR 0083](docs/adr/0083-ai-chat.md)).
 - **The AI chat** has tools for drawing only, not for files or scripts. What it draws is a proposal until you accept it
   ([ADR 0085](docs/adr/0085-drawing-from-the-chat.md)).
 - **Lists saved as CSV** have texts that look like formulas made harmless ([ADR 0104](docs/adr/0104-data-extraction.md)).
 
-Drawings are compressed, not encrypted.
+Drawings are compressed, not encrypted. What could go wrong and what remains is in the
+[assessment of threats](docs/THREATS.md).
 
 ## How PongoCAD is checked
 

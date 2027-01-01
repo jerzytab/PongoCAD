@@ -42,6 +42,7 @@ struct RepositoryState {
     QStringList serverRuns{};
     /// The commit from before a merge that was the last thing done on the branch and is not on the server; else empty.
     QString beforeMerge{};
+    bool signsOff{false}; ///< the author says in each commit that they may share it
     QStringList branches{}; ///< on this computer
     /// Those of servers that are not on this computer yet, as "origin/name", as far as is known here.
     QStringList serverBranches{};
@@ -64,6 +65,9 @@ struct RepositoryState {
 [[nodiscard]] std::expected<void, QString> commitFiles(
     const RepositoryState& state, const std::vector<ChangedFile>& files, const QString& description, bool trusted
 );
+
+/// Whether commits of this repository get the line "Signed-off-by".
+[[nodiscard]] std::expected<void, QString> setSignsOff(const QString& root, bool on);
 
 struct SendingTrouble {
     QString text{};

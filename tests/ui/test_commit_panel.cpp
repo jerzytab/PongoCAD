@@ -946,3 +946,27 @@ TEST_CASE("Pushing asks for a server when there is none", "[ui][commit][send]") 
     CHECK(waitFor([&] { return shown.result->text().startsWith(QStringLiteral("Nie udało się połączyć z serwerem")); }));
     CHECK(repository.state().server == QStringLiteral("origin"));
 }
+
+TEST_CASE("Commits are signed off where the user wants it", "[ui][commit][signoff]") {
+    const Repository repository;
+    repository.save(lines(2), QStringLiteral("plan.pongo"));
+    CHECK_FALSE(repository.state().signsOff);
+    Shown shown{repository};
+    REQUIRE(waitFor([&] { return shown.row("plan.pongo") != nullptr; }));
+    auto* box = shown.panel->findChild<QCheckBox*>(QStringLiteral("commitSignOff"));
+    CHECK_FALSE(box->isChecked());
+    box->click();
+    CHECK(repository.state().signsOff);
+    shown.message->setPlainText(QStringLiteral("Okna"));
+    REQUIRE(shown.button->isEnabled());
+    shown.button->click();
+    REQUIRE(waitFor([&] { return repository.git({"log", "-1", "--format=%s"}) == QStringLiteral("Okna"); }));
+    CHECK(repository.git({"log", "-1", "--format=%B"}) == QStringLiteral("Okna\n\nSigned-off-by: Łucja <somebody@example.com>"));
+
+    REQUIRE(waitFor([&] { return shown.row("plan.pongo") == nullptr; }));
+    CHECK(box->isChecked()); // for the next one
+    Shown again{repository};
+    CHECK(waitFor([&] { return again.panel->findChild<QCheckBox*>(QStringLiteral("commitSignOff"))->isChecked(); }));
+    REQUIRE(ui::setSignsOff(repository.folder.path(), false));
+    CHECK_FALSE(repository.state().signsOff);
+}

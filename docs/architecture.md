@@ -22,6 +22,20 @@ app
 
 None of the `core_*` modules nor `tools` depends on Qt, which keeps unit tests fast and separates the domain logic from the presentation layer completely.
 
+## Who does what
+
+| Who | What they do | How it reaches the drawing |
+| --- | --- | --- |
+| The user | draws, types commands, opens and saves files | tools and commands, each a `Command` that can be undone |
+| A file or a package | is read by a module of `io` | a new `Document`, or blocks put into the open one |
+| A script in Python | runs in a process of its own after consent | messages to `automation`, one undo for the whole script |
+| A program in AutoLISP or a macro | runs inside after consent | the same commands that the user has |
+| An AI model | answers questions and calls the tools for drawing | a proposal, which the user accepts |
+| Git | keeps the history, sends and gets commits | files on the disk, which are then read again |
+| Servers of maps and the Marketplace | answer requests | pictures and objects under the drawing, packages in the library |
+
+Formats, programs and services are listed in [interfaces](INTERFACES.md), what they could do wrong in the [assessment of threats](THREATS.md).
+
 ## Key principles
 
 1. **World units and screen pixels**:

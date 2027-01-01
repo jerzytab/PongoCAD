@@ -22,6 +22,18 @@ Security problems go [a different way](SECURITY.md).
 5. Decisions that shape the program are written down in [docs/adr](docs/adr).
 6. Name commits as in [Conventional Commits](https://www.conventionalcommits.org), such as `fix: ...` or `feat: ...`.
 
+### Signing off
+
+Each commit ends with a line that says you may share it under the license of the project, as the
+[Developer Certificate of Origin](https://developercertificate.org) puts it:
+
+```
+Signed-off-by: Your Name <your@address>
+```
+
+`git commit -s` adds it, and so does *Sign off* in the COMMIT panel of PongoCAD. It is a statement and not a cryptographic signature. To
+add it to the last commit, use `git commit --amend -s`. GitHub checks it; commits that only merge branches do not need it.
+
 Only add what you have the right to share. Icons, fonts, patterns, linetypes and drawings taken from AutoCAD or other
 closed programs cannot be accepted.
 
@@ -33,8 +45,7 @@ You keep the copyright to what you add, and you share it under the license of th
 ## Who decides
 
 PongoCAD is owned and maintained by Krzysztof Łągiewczyk, who accepts changes and decides on the direction. Reasons are
-given in the pull request or the issue. The license lets anybody continue the program on their own, whatever happens to
-the project.
+given in the pull request or the issue. [Roles and access](GOVERNANCE.md) are described apart.
 
 Everybody follows the [code of conduct](CODE_OF_CONDUCT.md).
 
@@ -53,7 +64,8 @@ Accepted pull requests are merged in the primary repository and come back to Git
 
 The repository follows git flow:
 
-- `main` holds released versions only, each with a tag such as `v0.1.0`
+- `main` holds released versions only, each with a tag such as `v0.1.0`. It takes only commits that
+  [passed all the tests](docs/RELEASING.md)
 - `development` is where work goes on; send changes here
 - `feature/<name>` starts from `development` and returns to it
 - `release/<version>` starts from `development` and ends in `main` and `development`

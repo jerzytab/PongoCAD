@@ -167,6 +167,9 @@ Please report security problems [privately](SECURITY.md).
 - [Results of the automatic tests](https://github.com/jerzytab/PongoCAD/actions)
 - [How the code is organized](docs/architecture.md)
 - [Plan of the project](docs/PLAN.md) and [the reasons behind decisions](docs/adr)
+- [Files, scripts and services PongoCAD works with](docs/INTERFACES.md)
+- [Security](SECURITY.md), [threats](docs/THREATS.md) and [the parts used](docs/DEPENDENCIES.md)
+- [Who runs the project](GOVERNANCE.md) and [how releases are made and checked](docs/RELEASING.md)
 - [PongoCAD and the Digital Public Goods Standard](docs/DIGITAL_PUBLIC_GOOD.md)
 - [Example scripts](docs/skrypty) and [example packages of symbols](docs/paczki)
 

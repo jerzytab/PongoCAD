@@ -48,7 +48,8 @@ Do not give anybody `PongoCAD.exe` alone, nor one built in CLion for work: it ne
 The user chooses the languages of the program in the installer. Without windows, for example in a school, it can be done with
 `PongoCAD-<version>-win64.exe /VERYSILENT /CURRENTUSER /PROGRAMLANGUAGES=pl,en`.
 
-The files are not signed, so Windows may warn that the publisher is unknown.
+The files are not signed, so Windows may warn that the publisher is unknown. A signed list of their sums is made by
+`release.cmd sign` ([RELEASING](RELEASING.md)).
 
 ### Step by step
 

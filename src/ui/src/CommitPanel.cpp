@@ -17,6 +17,7 @@
 #include <QApplication>
 #include <QDir>
 #include <QFileInfo>
+#include <QCheckBox>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QMenu>
@@ -248,6 +249,11 @@ QWidget* CommitPanel::createMessage() {
     message_->setTabChangesFocus(true);
     message_->setMinimumHeight(message_->fontMetrics().lineSpacing() * 3);
     layout->addWidget(message_, 1);
+    signOff_ = new QCheckBox{tl("Sign off"), part};
+    signOff_->setObjectName(QStringLiteral("commitSignOff"));
+    signOff_->setToolTip(tl("Adds a line with your name and e-mail address to the description. With it you say that you may share what you commit. Many open source projects ask for it. Remembered for this repository."));
+    connect(signOff_, &QCheckBox::toggled, this, &CommitPanel::setSignsOff);
+    layout->addWidget(signOff_);
     result_ = plainLabel("commitResult", part);
     layout->addWidget(result_);
     showResult({});
@@ -339,6 +345,8 @@ void CommitPanel::showRepository(RepositoryState state) {
         }
         state_ = std::move(state);
         fillFiles();
+        const QSignalBlocker quiet{signOff_};
+        signOff_->setChecked(state_.signsOff);
     }
     showState();
     actions_.waiting(std::ranges::any_of(state_.files, [](const auto& file) { return isDrawing(file) || isScript(file); }));
@@ -557,6 +565,17 @@ void CommitPanel::begin(const std::function<bool()>& work) {
 std::optional<bool> CommitPanel::askForPrograms(bool canDoWithout) {
     const bool trusted = actions_.isTrusted(state_.root);
     return trusted || state_.runs.isEmpty() ? std::optional{trusted} : actions_.allowPrograms(RepositoryState{state_}, canDoWithout);
+}
+
+void CommitPanel::setSignsOff(bool on) {
+    if (const auto done = ui::setSignsOff(state_.root, on); !done) {
+        showResult(done.error());
+        const QSignalBlocker quiet{signOff_};
+        signOff_->setChecked(state_.signsOff);
+        return;
+    }
+    state_.signsOff = on;
+    refresh(); // what is being read now may still have the old answer
 }
 
 void CommitPanel::commit(bool andSend) {

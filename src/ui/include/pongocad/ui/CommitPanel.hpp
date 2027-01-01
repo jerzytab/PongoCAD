@@ -18,6 +18,7 @@
 #include <optional>
 #include <vector>
 
+class QCheckBox;
 class QLabel;
 class QPlainTextEdit;
 class QPushButton;
@@ -139,6 +140,7 @@ private:
     /// The questions let other events in, so the panel is busy already while
     /// `work` asks. False from it: nothing was begun.
     void begin(const std::function<bool()>& work);
+    void setSignsOff(bool on);
     void commit(bool andSend);
     [[nodiscard]] bool beginCommit(bool andSend);
     void rollBack();
@@ -196,6 +198,7 @@ private:
     PastDifferences* changes_{nullptr};
     DifferenceText* lines_{nullptr};
     QPlainTextEdit* message_{nullptr};
+    QCheckBox* signOff_{nullptr};
     QLabel* result_{nullptr};
     QToolButton* rollBack_{nullptr};
     QToolButton* difference_{nullptr};
