@@ -4,6 +4,7 @@
 #include "DifferenceList.hpp"
 #include "DifferenceText.hpp"
 #include "DockTitle.hpp"
+#include "RepositoryHint.hpp"
 #include "Translated.hpp"
 
 #include <pongocad/ui/CadIcons.hpp>
@@ -89,9 +90,11 @@ CommitPanel::CommitPanel(Actions actions, QWidget* parent) : QDockWidget{QString
     layout->setSpacing(6);
     about_ = plainLabel("commitAbout", body);
     layout->addWidget(about_);
-    create_ = new QPushButton{tl("Create Repository..."), body};
-    create_->setObjectName(QStringLiteral("commitCreate"));
-    layout->addWidget(create_, 0, Qt::AlignLeft);
+    hint_ = new RepositoryHint{
+        QStringLiteral("commit"), RepositoryHint::Look::Centred,
+        {.save = [this] { actions_.saveFile(); }, .saveVersion = [] {}, .create = [this] { actions_.create(); }, .share = [] {}, .help = [this] { actions_.help(); }}, body
+    };
+    layout->addWidget(hint_, 1);
     auto* parts = new QSplitter{Qt::Vertical, body};
     parts->setChildrenCollapsible(false);
     parts->addWidget(createFiles());
@@ -110,7 +113,6 @@ CommitPanel::CommitPanel(Actions actions, QWidget* parent) : QDockWidget{QString
     wait_->setSingleShot(true);
     wait_->setInterval(std::chrono::milliseconds{300});
     connect(wait_, &QTimer::timeout, this, &CommitPanel::readContents);
-    connect(create_, &QPushButton::clicked, this, [this] { actions_.create(); });
     connect(this, &QDockWidget::visibilityChanged, this, [this](bool visible) {
         if (visible) {
             refresh();
@@ -340,14 +342,14 @@ void CommitPanel::fillFiles() {
 void CommitPanel::showState() {
     const bool ready = !state_.root.isEmpty();
     QString text = trouble_;
-    bool canCreate = false;
+    using Link = RepositoryHint::Link;
+    const bool hinted = path_.isEmpty() || !canHaveVersions(path_);
     if (path_.isEmpty()) {
-        text = tl("Save the file first: a commit is made of files.");
+        hint_->ask(tl("Save the file first: a commit is made of files."), {Link::Save, Link::Help});
     } else if (!hasGit()) {
-        text = tl("Git is not installed on this computer. HISTORY can keep versions of the drawing without it.");
-    } else if (!canHaveVersions(path_)) {
-        canCreate = true;
-        text = tl("This file is not in a git repository. A repository keeps the history of all files of a folder.");
+        hint_->ask(tl("Git is not installed on this computer. HISTORY can keep versions of the drawing without it."), {Link::Download, Link::Help});
+    } else if (hinted) {
+        hint_->ask(tl("This file is not in a git repository. A repository keeps the history of all files of a folder."), {Link::Create, Link::Help});
     } else if (!ready && text.isEmpty()) {
         text = tl("Looking for changes...");
     } else if (state_.merging) {
@@ -356,8 +358,8 @@ void CommitPanel::showState() {
         text = tl("Nothing has changed since the last commit.");
     }
     about_->setText(text);
-    about_->setVisible(!text.isEmpty());
-    create_->setVisible(canCreate);
+    about_->setVisible(!hinted && !text.isEmpty());
+    hint_->setVisible(hinted);
     main_->setVisible(ready);
     QStringList branch{tl("Branch: %1").arg(state_.branch)};
     if (state_.unsent > 0) {
@@ -496,20 +498,19 @@ void CommitPanel::readText(const ChangedFile& file) {
         if (asked != askedContents_) {
             return;
         }
-        constexpr qint64 kLargest = 5'000'000;
         auto out = std::make_shared<TextContents>();
         const auto take = [&](const QByteArray& bytes, QStringList& lines) {
-            if (bytes.size() > kLargest || bytes.contains('\0')) {
-                out->trouble = tl("The changes of this file cannot be shown: it is not a text, or it is too large.");
+            if (auto read = shownLines(bytes)) {
+                lines = std::move(*read);
             } else {
-                lines = linesOf(decodedText(bytes).text);
+                out->trouble = read.error();
             }
         };
         if (open) {
             out->now = linesOf(*open);
         } else if (kind != Kind::Deleted) {
             if (QFile now{path}; now.open(QIODevice::ReadOnly)) {
-                take(now.read(kLargest + 1), out->now);
+                take(now.read(kLargestShown + 1), out->now);
             } else {
                 out->trouble = now.errorString();
             }
@@ -538,12 +539,7 @@ void CommitPanel::showText(const TextContents& contents) {
         summary_->setText(contents.trouble);
         return;
     }
-    int added = 0;
-    int removed = 0;
-    for (const auto& change : contents.changes) {
-        added += change.added;
-        removed += change.removed;
-    }
+    const auto [added, removed] = countLines(contents.changes);
     summary_->setText(contents.changes.empty() ? tl("No lines have changed since the last commit.") : tl("Lines added: %1, removed: %2").arg(added).arg(removed));
 }
 

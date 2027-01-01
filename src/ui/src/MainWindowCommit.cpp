@@ -3,6 +3,7 @@
 #include <pongocad/ui/CommitPanel.hpp>
 #include <pongocad/ui/GitVersions.hpp>
 #include <pongocad/ui/HistoryPanel.hpp>
+#include <pongocad/ui/HelpView.hpp>
 #include <pongocad/ui/MainWindow.hpp>
 #include <pongocad/ui/ScriptEditorPage.hpp>
 
@@ -72,7 +73,9 @@ void MainWindow::setupCommit() {
                 }
             },
             .hide = [this] { hidePastChange(); },
+            .saveFile = [this] { saveFileInView(); },
             .create = [this] { createRepositoryHere(); },
+            .help = [this] { helpWithGit(); },
             .addServer = [this](const QString& root) { askForServer(root); },
             .committed = [this] {
                 historyPanel_->refresh();
@@ -285,25 +288,48 @@ void MainWindow::compareWithCommitted() {
     showComparison(std::move(loaded), tl("the last commit"), false);
 }
 
-void MainWindow::createRepositoryHere() {
+void MainWindow::saveFileInView() {
+    if (isScriptShown()) {
+        (void)scriptEditor_->save(scriptEditor_->current(), false);
+    } else if (activeDocTabIndex_ >= 0) {
+        saveDrawing();
+    }
+}
+
+void MainWindow::helpWithGit() {
+    helpView_->showCommand(QStringLiteral("COMMIT"));
+    showHelpPanel();
+}
+
+void MainWindow::shareRepositoryHere() {
+    const QString folder = QFileInfo{fileInView()}.absolutePath();
+    if (createRepositoryHere()) {
+        showPanel(*commitPanel_);
+        askForServer(folder);
+    }
+}
+
+bool MainWindow::createRepositoryHere() {
     const QString path = fileInView();
     if (path.isEmpty()) {
-        return;
+        return false;
     }
     if (canHaveVersions(path)) {
         QMessageBox::information(this, tl("Create Repository"), tl("This file is in a git repository already."));
-        return;
+        return false;
     }
     const QString folder = QFileInfo{path}.absolutePath();
     const QString question = tl("Make a git repository of this folder?\n\n%1\n\nGit adds a hidden folder .git to it. Your files stay as they are.").arg(QDir::toNativeSeparators(folder));
     if (QMessageBox::question(this, tl("Create Repository"), question) != QMessageBox::Yes) {
-        return;
+        return false;
     }
-    if (const auto done = createRepository(folder); !done) {
+    const auto done = createRepository(folder);
+    if (!done) {
         QMessageBox::warning(this, tl("Create Repository"), done.error());
     }
     commitPanel_->refresh();
     historyPanel_->refresh();
+    return done.has_value();
 }
 
 } // namespace pongocad::ui

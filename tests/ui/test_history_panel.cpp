@@ -15,6 +15,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QPlainTextEdit>
+#include <QPushButton>
 #include <QSplitter>
 #include <QTemporaryDir>
 #include <QTreeWidget>
@@ -104,6 +105,7 @@ TEST_CASE("HISTORY lists the versions and what each of them changed", "[ui][hist
 
     // What that version added is seen in its colour, and goes with the choice.
     const auto* canvas = shown.window.findChild<ui::CanvasWidget*>();
+    shown.changes->clearSelection(); // keys left down by another test would add to it
     shown.changes->setCurrentItem(shown.changes->topLevelItem(0)->child(1));
     REQUIRE(canvas->showsPastChange());
     CHECK(canvas->comparedLook()->onlyThere.size() == 1);
@@ -127,7 +129,7 @@ TEST_CASE("A version is compared with the drawing and opened as a copy", "[ui][h
     shown.action("historyOpen")->trigger();
     CHECK(shown.window.windowTitle().contains(QStringLiteral("plan (")));
     CHECK(waitFor([&] { return shown.versions->topLevelItemCount() == 0; })); // the copy has no file, so no versions
-    CHECK(shown.state->isVisible());
+    CHECK(shown.panel->findChild<QPushButton*>(QStringLiteral("historySaveFile"))->isVisible());
     CHECK_FALSE(shown.action("historySave")->isEnabled());
 }
 

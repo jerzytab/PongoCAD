@@ -1,5 +1,7 @@
 #include <pongocad/ui/DrawingVersion.hpp>
 
+#include "CodeColors.hpp"
+
 #include <pongocad/ui/DrawingHistory.hpp>
 #include <pongocad/ui/GitVersions.hpp>
 
@@ -18,7 +20,9 @@ VersionList allVersions(const QString& path) {
             out.troubles << some.error();
         }
     };
-    add(DrawingHistory{path}.versions());
+    if (!isScriptFile(path)) {
+        add(DrawingHistory{path}.versions());
+    }
     if (canHaveVersions(path)) {
         add(drawingVersions(path));
     }

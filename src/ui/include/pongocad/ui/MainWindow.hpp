@@ -470,7 +470,11 @@ private:
     [[nodiscard]] bool saveOpenFiles(const QStringList& paths);
     void compareWithCommitted();
     void addGitMenu(QMenu* menu);
-    void createRepositoryHere();
+    bool createRepositoryHere();
+    void shareRepositoryHere();
+    void saveFileInView();
+    void helpWithGit();
+    bool openScriptVersion(const DrawingVersion& version);
 
     /// Of drawings: `name` is what the user knows the other one by.
     bool showComparison(std::expected<LoadedDrawing, QString> loaded, const QString& name, bool newer);
@@ -867,6 +871,7 @@ private:
     enum class Parts { All, CleanScreen, Script, NoDrawing };
     Parts parts_{Parts::All};
     bool commitWithScripts_{false}; ///< the panel was open beside them
+    bool historyWithScripts_{false};
     bool drawingShown_{true};
     QByteArray arrangement_{};        ///< of all the parts, while some are hidden
     QByteArray defaultArrangement_{};

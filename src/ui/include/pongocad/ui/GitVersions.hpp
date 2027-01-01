@@ -21,6 +21,9 @@ namespace pongocad::ui {
 /// `path` is where the drawing is now: what it points at is looked for there.
 [[nodiscard]] std::expected<LoadedDrawing, QString> loadVersion(const QString& path, const DrawingVersion& version);
 
+/// The same for any file.
+[[nodiscard]] std::expected<QByteArray, QString> versionOfFile(const QString& path, const DrawingVersion& version);
+
 /// As it is in the last commit.
 [[nodiscard]] std::expected<LoadedDrawing, QString> loadCommitted(const QString& path);
 /// The same for any file.

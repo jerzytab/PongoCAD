@@ -26,6 +26,7 @@ namespace pongocad::ui {
 
 class DifferenceText;
 class PastDifferences;
+class RepositoryHint;
 
 /// COMMIT: the files that have changed in the repository of the drawing or
 /// script at hand, what has changed in each of them, and a commit of the chosen
@@ -51,7 +52,9 @@ public:
         std::function<bool(const QStringList& paths)> save; ///< those that are open and modified
         std::function<void(const QString& path, PastChange)> show;
         std::function<void()> hide;
-        std::function<void()> create; ///< a repository in the folder of the file
+        std::function<void()> saveFile; ///< the one at hand, which has no file yet
+        std::function<void()> create;   ///< a repository in the folder of the file
+        std::function<void()> help;
         std::function<void(const QString& root)> addServer;
         std::function<void()> committed;
         std::function<void(bool any)> waiting; ///< drawings or scripts that could be committed
@@ -120,7 +123,7 @@ private:
     QTimer* wait_{nullptr};
     QWidget* main_{nullptr};
     QLabel* about_{nullptr};
-    QPushButton* create_{nullptr};
+    RepositoryHint* hint_{nullptr}; ///< in place of all the rest
     QTreeWidget* files_{nullptr};
     QLabel* summary_{nullptr};
     QStackedWidget* details_{nullptr}; ///< of a drawing or of a text

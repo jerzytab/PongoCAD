@@ -157,6 +157,7 @@ QWidget* ScriptEditorPage::createTop() {
     button(CadIconId::SearchMagnifier, tl("Find in the script (Ctrl+F)"), "scriptFind", [this] { showFind(); });
     button(CadIconId::PackageInstalled, tl("Keep the commands of the script after PongoCAD is closed"), "scriptInstall", [this] { install(); });
     button(CadIconId::Commit, tl("Changes in the repository, and a commit"), "scriptCommit", [this] { actions_.showChanges(); });
+    button(CadIconId::History, tl("History of the script: its commits in git"), "scriptHistory", [this] { actions_.showHistory(); });
     button(CadIconId::Terminal, tl("Terminal (Alt+F12)"), "scriptTerminal", [this] { toggleTerminal(); });
 
     layout->addStretch();
@@ -308,6 +309,12 @@ void ScriptEditorPage::openFile(const QString& path) {
     const auto bytes = file.readAll();
     const auto [text, utf8] = decodedText(bytes);
     addPage({.path = QFileInfo{path}.absoluteFilePath(), .saved = true, .onDisk = bytes, .utf8 = utf8, .crlf = bytes.contains("\r\n")}, text);
+}
+
+void ScriptEditorPage::openCopy(const QString& path, const QByteArray& bytes) {
+    const auto [text, utf8] = decodedText(bytes);
+    addPage({.path = path, .utf8 = utf8, .crlf = bytes.contains("\r\n")}, text);
+    actions_.show();
 }
 
 bool ScriptEditorPage::save(int index, bool elsewhere) {

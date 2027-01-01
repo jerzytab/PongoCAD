@@ -38,6 +38,7 @@ public:
         std::function<void()> leave; ///< back to the drawing
         std::function<void()> show;  ///< the script at hand has to be seen
         std::function<void()> showChanges; ///< the panel COMMIT
+        std::function<void()> showHistory;
         std::function<void(int index)> closed;
         /// The number of scripts, their names, or which one is at hand.
         std::function<void()> changed;
@@ -73,6 +74,8 @@ public:
     void prepare();
     void newFile(bool python);
     void openFile(const QString& path);
+    /// A script that is not in a file yet; `path` is where it would be.
+    void openCopy(const QString& path, const QByteArray& bytes);
     bool save(int index, bool elsewhere);
     void closeFile(int index);
     void moveFile(int from, int to);

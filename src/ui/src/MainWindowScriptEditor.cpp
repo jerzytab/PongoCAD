@@ -3,13 +3,17 @@
 #include <pongocad/automation/ScriptLibrary.hpp>
 #include <pongocad/ui/CanvasWidget.hpp>
 #include <pongocad/ui/CommandLineDock.hpp>
+#include <pongocad/ui/GitVersions.hpp>
 #include <pongocad/ui/MainWindow.hpp>
 #include <pongocad/ui/ScriptEditorPage.hpp>
 
 #include "Translated.hpp"
 
 #include <QCursor>
+#include <QDir>
+#include <QFileInfo>
 #include <QMenu>
+#include <QMessageBox>
 #include <QStackedWidget>
 #include <QStandardPaths>
 
@@ -26,6 +30,7 @@ void MainWindow::setupScriptEditor() {
             .leave = [this] { leaveScripts(); },
             .show = [this] { switchToScript(scriptEditor_->current()); },
             .showChanges = [this] { toggleCommit(); },
+            .showHistory = [this] { toggleHistory(); },
             .closed = [this](int index) { tabOrder_.erase(tabOrder_.begin() + tabFor(TabKind::Script, index) - 1); },
             .changed = [this] { followScripts(); },
         },
@@ -85,6 +90,20 @@ void MainWindow::openScript(const QString& path) {
     scriptEditor_->prepare();
     scriptEditor_->openFile(path);
     switchToScript(scriptEditor_->current());
+}
+
+bool MainWindow::openScriptVersion(const DrawingVersion& version) {
+    const QString path = fileInView();
+    const auto bytes = versionOfFile(path, version);
+    if (!bytes) {
+        QMessageBox::warning(this, tl("The script cannot be opened"), bytes.error());
+        return false;
+    }
+    const QFileInfo file{path};
+    // Under another name: saving must not write an old version over the script.
+    const QString name = QStringLiteral("%1 (%2).%3").arg(file.completeBaseName(), version.date.toString(QStringLiteral("yyyy-MM-dd HH.mm")), file.suffix());
+    scriptEditor_->openCopy(file.dir().filePath(name), *bytes);
+    return true;
 }
 
 QString MainWindow::fileInView() const {

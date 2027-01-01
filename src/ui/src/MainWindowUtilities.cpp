@@ -1,6 +1,7 @@
 // MainWindow: sending a drawing with its files and looking for faults and texts in it.
 
 #include <pongocad/ui/MainWindow.hpp>
+#include <pongocad/ui/ScriptEditorPage.hpp>
 
 #include <pongocad/core/commands/Audit.hpp>
 #include <pongocad/core/commands/Command.hpp>
@@ -12,6 +13,7 @@
 #include <pongocad/ui/DocumentFile.hpp>
 #include <pongocad/ui/DrawingHistory.hpp>
 #include <pongocad/ui/FindDialog.hpp>
+#include <pongocad/ui/CommitPanel.hpp>
 #include <pongocad/ui/HistoryPanel.hpp>
 #include <pongocad/ui/TransmitDialog.hpp>
 
@@ -222,12 +224,24 @@ void MainWindow::setupHistory() {
             .save = [this] { askForVersion(); },
             .compare = [this](const DrawingVersion& version) { compareWithVersion(version); },
             .compareBoth = [this](const DrawingVersion& older, const DrawingVersion& newer) { compareVersions(older, newer); },
-            .open = [this](const DrawingVersion& version) { openVersion(version); },
+            .open = [this](const DrawingVersion& version) { isScriptShown() ? openScriptVersion(version) : openVersion(version); },
             .remove = [this](const DrawingVersion& version) { removeVersion(version); },
             .show = [this](PastChange change) {
                 showPastChange(std::move(change));
             },
             .hide = [this] { hidePastChange(); },
+            .text = [this](const QString& path) {
+                const int open = scriptEditor_->find(path);
+                return open >= 0 ? std::optional{scriptEditor_->text(open)} : std::nullopt;
+            },
+            .saveFile = [this] { saveFileInView(); },
+            .create = [this] {
+                if (createRepositoryHere()) {
+                    showPanel(*commitPanel_); // the first commit is made there
+                }
+            },
+            .share = [this] { shareRepositoryHere(); },
+            .help = [this] { helpWithGit(); },
         },
         this
     };
@@ -282,7 +296,11 @@ void MainWindow::toggleHistory() {
         showPanel(*historyPanel_);
     } else {
         historyPanel_->hide();
-        giveKeyboardToDrawing();
+        if (isScriptShown()) {
+            scriptEditor_->giveKeyboard();
+        } else {
+            giveKeyboardToDrawing();
+        }
     }
 }
 

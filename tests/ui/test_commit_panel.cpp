@@ -8,6 +8,7 @@
 #include <pongocad/ui/CompareDialog.hpp>
 #include <pongocad/ui/GitChanges.hpp>
 #include <pongocad/ui/GitVersions.hpp>
+#include <pongocad/ui/HistoryPanel.hpp>
 #include <pongocad/ui/MainWindow.hpp>
 #include <pongocad/ui/ScriptEditorPage.hpp>
 
@@ -20,6 +21,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QKeyEvent>
+#include <QInputDialog>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMessageBox>
@@ -545,7 +547,8 @@ TEST_CASE("A drawing outside a repository can get one", "[ui][commit]") {
     CHECK_FALSE(create->isVisible());
     shown.run("NOWY");
     CHECK(shown.row("plan.pongo") == nullptr);
-    CHECK_FALSE(shown.about->text().isEmpty());
+    CHECK(shown.panel->findChild<QPushButton*>(QStringLiteral("commitSaveFile"))->isVisible());
+    CHECK_FALSE(create->isVisible());
 }
 
 TEST_CASE("Changes of scripts are shown line by line and committed", "[ui][commit][scripteditor]") {
@@ -585,5 +588,80 @@ TEST_CASE("Changes of scripts are shown line by line and committed", "[ui][commi
     CHECK_FALSE(shown.panel->isVisible());
     shown.run("_SCRIPTEDITOR");
     CHECK(shown.panel->isVisible()); // as it was left
+    QSettings{}.remove(QStringLiteral("scriptEditor"));
+}
+
+TEST_CASE("HISTORY offers a repository where there is none", "[ui][commit][history]") {
+    const Repository settings; // where git looks for the author
+    const QTemporaryDir folder;
+    const auto plan = folder.filePath(QStringLiteral("plan.pongo"));
+    REQUIRE(io::native::saveFile(lines(1), ui::toPath(plan)));
+    Shown shown{settings};
+    REQUIRE(shown.window.openDrawingFile(plan));
+    shown.run("COMMIT"); // closes it
+    shown.run("_HISTORY");
+    const auto* history = shown.window.findChild<ui::HistoryPanel*>();
+    const auto link = [&](const char* name) { return history->findChild<QPushButton*>(QLatin1String{name}); };
+    REQUIRE(waitFor([&] { return link("historyCreate")->isVisible(); }));
+    CHECK(link("historyShare")->isVisible());
+    CHECK(link("historySaveVersion")->isVisible());
+    CHECK_FALSE(link("historySaveFile")->isVisible());
+    CHECK_FALSE(history->findChild<QTreeWidget*>(QStringLiteral("versions"))->isVisible());
+    link("historyAboutGit")->click();
+    CHECK(shown.window.findChild<QDockWidget*>(QStringLiteral("HelpPanel"))->isVisible());
+
+    QTimer::singleShot(100, [] {
+        QTimer::singleShot(100, [] {
+            auto* address = qobject_cast<QInputDialog*>(QApplication::activeModalWidget());
+            address->setTextValue(QStringLiteral("https://example.com/plan.git"));
+            address->accept();
+        });
+        qobject_cast<QMessageBox*>(QApplication::activeModalWidget())->button(QMessageBox::Yes)->click();
+    });
+    link("historyShare")->click();
+    CHECK(shown.panel->isVisible()); // for the first commit
+    CHECK(waitFor([&] { return shown.row("plan.pongo") != nullptr; }));
+    CHECK(waitFor([&] { return !link("historyCreate")->isVisible(); }));
+    QFile config{folder.filePath(QStringLiteral(".git/config"))};
+    REQUIRE(config.open(QIODevice::ReadOnly));
+    CHECK(config.readAll().contains("https://example.com/plan.git"));
+}
+
+TEST_CASE("HISTORY shows the commits of a script", "[ui][commit][history][scripteditor]") {
+    const Repository repository;
+    const auto file = repository.folder.filePath(QStringLiteral("plan.lsp"));
+    repository.write(QStringLiteral("plan.lsp"), "(a)\n(b)\n");
+    repository.git({"add", "plan.lsp"});
+    repository.git({"commit", "-q", "-m", "First"});
+    repository.write(QStringLiteral("plan.lsp"), "(a)\n(x)\n");
+    repository.git({"commit", "-q", "-a", "-m", "Second"});
+    QSettings{}.remove(QStringLiteral("scriptEditor"));
+    Shown shown{repository};
+    auto* page = shown.window.findChild<ui::ScriptEditorPage*>();
+    shown.run("_SCRIPTEDITOR");
+    page->openFile(file);
+    page->findChild<QToolButton*>(QStringLiteral("scriptHistory"))->click();
+    auto* history = shown.window.findChild<ui::HistoryPanel*>();
+    REQUIRE(history->isVisible());
+    auto* versions = history->findChild<QTreeWidget*>(QStringLiteral("versions"));
+    REQUIRE(waitFor([&] { return versions->topLevelItemCount() == 2; }));
+    CHECK_FALSE(history->findChild<QAction*>(QStringLiteral("historySave"))->isVisible());
+
+    const auto* changed = history->findChild<QPlainTextEdit*>(QStringLiteral("historyLines"));
+    const auto shows = [&](const QString& text) { return waitFor([&] { return changed->toPlainText() == text; }); };
+    versions->topLevelItem(0)->setSelected(true);
+    CHECK(shows(QStringLiteral("Wiersz 1\n  (a)\n- (b)\n+ (x)")));
+    versions->clearSelection();
+    versions->topLevelItem(1)->setSelected(true);
+    CHECK(shows(QStringLiteral("Wiersz 1\n+ (a)\n+ (b)")));
+    page->findChildren<ui::CodeEdit*>().constLast()->setPlainText(QStringLiteral("(a)\n(b)\n(c)"));
+    emit versions->itemDoubleClicked(versions->topLevelItem(1), 0);
+    CHECK(shows(QStringLiteral("Wiersz 1\n  (a)\n  (b)\n+ (c)"))); // as it is in the editor
+
+    const int open = page->count();
+    history->findChild<QAction*>(QStringLiteral("historyOpen"))->trigger();
+    REQUIRE(page->count() == open + 1);
+    CHECK(page->text(open) == QStringLiteral("(a)\n(b)\n"));
+    CHECK(page->path(open).isEmpty()); // not over the script
     QSettings{}.remove(QStringLiteral("scriptEditor"));
 }

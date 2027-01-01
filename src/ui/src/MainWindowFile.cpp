@@ -175,7 +175,7 @@ void MainWindow::updateDocumentTitle() {
         }
     }
     if (historyPanel_ != nullptr) {
-        historyPanel_->setDrawing(activeDocTabIndex_ >= 0 && filePath_ ? toQString(*filePath_) : QString{});
+        historyPanel_->setFile(fileInView());
     }
     if (isScriptShown() && scriptEditor_->current() >= 0) {
         setWindowTitle(QStringLiteral("PongoCAD - %1[*]").arg(scriptEditor_->name(scriptEditor_->current())));

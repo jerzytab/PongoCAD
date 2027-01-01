@@ -4,6 +4,8 @@
 #include <QString>
 #include <QStringList>
 
+#include <expected>
+#include <utility>
 #include <vector>
 
 namespace pongocad::ui {
@@ -31,5 +33,15 @@ struct DecodedText {
 
 /// Whatever ends them.
 [[nodiscard]] QStringList linesOf(QString text);
+
+/// Of a larger file the changes are not shown.
+inline constexpr qint64 kLargestShown = 5'000'000;
+/// The error is a message for the user.
+[[nodiscard]] std::expected<QStringList, QString> shownLines(const QByteArray& bytes);
+struct LineCount {
+    int added{0};
+    int removed{0};
+};
+[[nodiscard]] LineCount countLines(const std::vector<LineChange>& changes);
 
 } // namespace pongocad::ui

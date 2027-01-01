@@ -1,5 +1,7 @@
 #include "TextDifference.hpp"
 
+#include "Translated.hpp"
+
 #include <QHash>
 #include <QStringDecoder>
 
@@ -124,6 +126,22 @@ QStringList linesOf(QString text) {
         out.removeLast(); // the end of the last line, and not one more
     } else if (text.isEmpty()) {
         out.clear();
+    }
+    return out;
+}
+
+std::expected<QStringList, QString> shownLines(const QByteArray& bytes) {
+    if (bytes.size() > kLargestShown || bytes.contains('\0')) {
+        return std::unexpected{tl("The changes of this file cannot be shown: it is not a text, or it is too large.")};
+    }
+    return linesOf(decodedText(bytes).text);
+}
+
+LineCount countLines(const std::vector<LineChange>& changes) {
+    LineCount out;
+    for (const auto& change : changes) {
+        out.added += change.added;
+        out.removed += change.removed;
     }
     return out;
 }

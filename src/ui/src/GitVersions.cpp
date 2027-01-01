@@ -101,6 +101,10 @@ std::expected<LoadedDrawing, QString> loadVersion(const QString& path, const Dra
     return loadFrom(path, version.commit, version.file);
 }
 
+std::expected<QByteArray, QString> versionOfFile(const QString& path, const DrawingVersion& version) {
+    return bytesFrom(path, version.commit, version.file);
+}
+
 std::expected<LoadedDrawing, QString> loadCommitted(const QString& path) {
     return loadFrom(path, QStringLiteral("HEAD"), QStringLiteral("./") + QFileInfo{path}.fileName());
 }

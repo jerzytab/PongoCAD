@@ -77,6 +77,7 @@ void MainWindow::showParts() {
     }
     if (parts_ == Parts::Script) {
         commitWithScripts_ = !commitPanel_->isHidden();
+        historyWithScripts_ = !historyPanel_->isHidden();
     }
     if (std::exchange(parts_, wanted) == Parts::All) {
         arrangement_ = saveState(kArrangementVersion);
@@ -100,6 +101,9 @@ void MainWindow::showParts() {
     }
     if (wanted == Parts::Script && commitWithScripts_) {
         showPanel(*commitPanel_);
+    }
+    if (wanted == Parts::Script && historyWithScripts_) {
+        showPanel(*historyPanel_);
     }
 }
 

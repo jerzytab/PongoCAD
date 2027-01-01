@@ -32,7 +32,7 @@ struct VersionList {
     bool operator==(const VersionList&) const = default;
 };
 
-/// From git and from the history of the drawing, together. Like the next one it
+/// From git and from the history of the drawing, together; of a script from git alone. Like the next one it
 /// may be called in any thread.
 [[nodiscard]] VersionList allVersions(const QString& path);
 /// `path` is where the drawing is now. Errors are messages for the user.

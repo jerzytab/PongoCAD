@@ -22,9 +22,11 @@ terminal below the text. Scripts also lie in the same repositories as drawings, 
 - All keys belong to the program in the terminal, except for Alt+F12, which hides it, and Ctrl+Tab.
 - COMMIT follows the script in view just as it follows a drawing. Scripts have a group of their own, and the changes of any text are shown
   line by line. Lines that differ from the last commit are marked at their numbers in the editor, with the old text as a tooltip.
+- HISTORY follows the script too and lists its commits. Versions saved without git stay for drawings: a script is compared line by line,
+  which needs no history of its own.
+- Without a repository both panels say why they are empty and offer what can be done: save the file, make a repository, give it a server.
 - Differences of lines are found here (Myers) and not by git, because the text in the editor need not be saved.
 
 ## Consequences
 
 - One terminal at a time, no clicks for programs in it, and lines already written are not wrapped anew when its width changes.
-- HISTORY still shows versions of drawings only.
