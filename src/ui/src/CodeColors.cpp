@@ -101,6 +101,10 @@ void eachBracket(const QTextDocument& document, CodeLanguage language, Found fou
 
 } // namespace
 
+bool isScriptFile(const QString& path) {
+    return path.endsWith(QStringLiteral(".lsp"), Qt::CaseInsensitive) || path.endsWith(QStringLiteral(".py"), Qt::CaseInsensitive);
+}
+
 CodeLanguage codeLanguageOf(const QString& path) { return automation::isLispFile(path) ? CodeLanguage::Lisp : CodeLanguage::Python; }
 
 int readCodeLine(const QString& line, int state, CodeLanguage language, const std::function<void(qsizetype, qsizetype, CodePart)>& found) {

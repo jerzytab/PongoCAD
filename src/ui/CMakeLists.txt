@@ -235,6 +235,15 @@ add_library(pongocad_ui STATIC
     src/CodeColors.cpp
     src/CodeColors.hpp
     src/CodeEdit.cpp
+    src/DifferenceText.cpp
+    src/TerminalPanel.cpp
+    src/TerminalPanel.hpp
+    src/TerminalProcess.hpp
+    $<IF:$<BOOL:${WIN32}>,src/TerminalProcessWindows.cpp,src/TerminalProcessUnix.cpp>
+    src/TerminalScreen.cpp
+    src/TerminalView.cpp
+    src/TerminalView.hpp
+    src/TextDifference.cpp
     src/CodeEdit.hpp
     src/MacroDialog.cpp
     src/MainWindowMacros.cpp

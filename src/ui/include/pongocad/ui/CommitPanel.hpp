@@ -17,17 +17,19 @@
 class QLabel;
 class QPlainTextEdit;
 class QPushButton;
+class QStackedWidget;
 class QTimer;
 class QTreeWidget;
 class QTreeWidgetItem;
 
 namespace pongocad::ui {
 
+class DifferenceText;
 class PastDifferences;
 
-/// COMMIT: the files of the repository of the drawing that have changed, what
-/// has changed in each drawing, and a commit of the chosen ones. Git works in
-/// the background.
+/// COMMIT: the files that have changed in the repository of the drawing or
+/// script at hand, what has changed in each of them, and a commit of the chosen
+/// ones. Git works in the background.
 class CommitPanel final : public QDockWidget {
     Q_OBJECT
 
@@ -36,6 +38,9 @@ public:
     struct Actions {
         /// The drawing as it is in the program; none when it is not open.
         std::function<std::optional<core::model::Document>(const QString& path)> document;
+        /// The same for a script.
+        std::function<std::optional<QString>(const QString& path)> text;
+        std::function<void(const QString& path)> openScript;
         std::function<bool(const QString& root)> isTrusted;
         /// Whether the programs of the repository may run; none: no commit.
         std::function<std::optional<bool>(const RepositoryState&)> allowPrograms;
@@ -46,18 +51,18 @@ public:
         std::function<bool(const QStringList& paths)> save; ///< those that are open and modified
         std::function<void(const QString& path, PastChange)> show;
         std::function<void()> hide;
-        std::function<void()> create; ///< a repository in the folder of the drawing
+        std::function<void()> create; ///< a repository in the folder of the file
         std::function<void(const QString& root)> addServer;
         std::function<void()> committed;
-        std::function<void(bool any)> waiting; ///< drawings that could be committed
+        std::function<void(bool any)> waiting; ///< drawings or scripts that could be committed
     };
 
     explicit CommitPanel(Actions actions, QWidget* parent = nullptr);
     ~CommitPanel() override;
 
-    /// `path` is empty for a drawing without a file; `unsaved` are the open ones
-    /// with changes. Nothing happens when both are as before.
-    void setDrawing(const QString& path, const QStringList& unsaved);
+    /// The drawing or script at hand. `path` is empty when it has no file;
+    /// `unsaved` are the open ones with changes. Nothing happens when both are as before.
+    void setFile(const QString& path, const QStringList& unsaved);
     /// Something may have changed in the files.
     void refresh();
     /// The drawing does not show the chosen change any more.
@@ -70,6 +75,7 @@ public:
 
 private:
     struct Contents;
+    struct TextContents;
 
     [[nodiscard]] QWidget* createFiles();
     [[nodiscard]] QWidget* createDetails();
@@ -87,6 +93,8 @@ private:
     void choiceChanged();
     void readContents();
     void showContents(std::shared_ptr<const Contents> contents);
+    void readText(const ChangedFile& file);
+    void showText(const TextContents& contents);
     void showResult(const QString& text);
     void commit(bool andSend);
     [[nodiscard]] bool beginCommit(bool andSend);
@@ -115,7 +123,9 @@ private:
     QPushButton* create_{nullptr};
     QTreeWidget* files_{nullptr};
     QLabel* summary_{nullptr};
+    QStackedWidget* details_{nullptr}; ///< of a drawing or of a text
     PastDifferences* changes_{nullptr};
+    DifferenceText* lines_{nullptr};
     QPlainTextEdit* message_{nullptr};
     QLabel* result_{nullptr};
     QLabel* branch_{nullptr};

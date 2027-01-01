@@ -1,12 +1,15 @@
 // COMMIT: changes in the repository of the drawing and commits of them.
 
 #include <pongocad/io/native/NativeSerializer.hpp>
+#include "../../src/ui/src/CodeEdit.hpp"
+
 #include <pongocad/ui/CanvasWidget.hpp>
 #include <pongocad/ui/CommitPanel.hpp>
 #include <pongocad/ui/CompareDialog.hpp>
 #include <pongocad/ui/GitChanges.hpp>
 #include <pongocad/ui/GitVersions.hpp>
 #include <pongocad/ui/MainWindow.hpp>
+#include <pongocad/ui/ScriptEditorPage.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -23,9 +26,12 @@
 #include <QPlainTextEdit>
 #include <QProcess>
 #include <QPushButton>
+#include <QSettings>
 #include <QStandardPaths>
+#include <QTabBar>
 #include <QTemporaryDir>
 #include <QTimer>
+#include <QToolButton>
 #include <QTreeWidget>
 
 #include <algorithm>
@@ -540,4 +546,44 @@ TEST_CASE("A drawing outside a repository can get one", "[ui][commit]") {
     shown.run("NOWY");
     CHECK(shown.row("plan.pongo") == nullptr);
     CHECK_FALSE(shown.about->text().isEmpty());
+}
+
+TEST_CASE("Changes of scripts are shown line by line and committed", "[ui][commit][scripteditor]") {
+    const Repository repository;
+    repository.write(QStringLiteral("plan.lsp"), "(a)\r\n(b)\r\n(c)\r\n");
+    repository.git({"add", "plan.lsp"});
+    repository.git({"commit", "-q", "-m", "Script"});
+    QSettings{}.remove(QStringLiteral("scriptEditor"));
+    Shown shown{repository};
+    auto* page = shown.window.findChild<ui::ScriptEditorPage*>();
+    shown.run("_SCRIPTEDITOR");
+    page->openFile(repository.folder.filePath(QStringLiteral("plan.lsp")));
+    page->findChild<QToolButton*>(QStringLiteral("scriptCommit"))->click();
+    REQUIRE(shown.panel->isVisible()); // beside the script
+    REQUIRE(waitFor([&] { return shown.about->text().contains(QStringLiteral("Od ostatniego commita nic")); }));
+
+    auto* edit = page->findChildren<ui::CodeEdit*>().constLast();
+    edit->moveCursor(QTextCursor::End);
+    edit->insertPlainText(QStringLiteral("(d)\n"));
+    REQUIRE(waitFor([&] { return edit->changes() == std::vector<ui::LineChange>{{3, 0, 3, 1}}; }));
+    REQUIRE(waitFor([&] { return shown.row("plan.lsp") != nullptr; })); // before it is saved
+    auto* row = shown.row("plan.lsp");
+    CHECK(row->checkState(0) == Qt::Checked);
+    shown.files->setCurrentItem(row);
+    auto* summary = shown.panel->findChild<QLabel*>(QStringLiteral("commitSummary"));
+    REQUIRE(waitFor([&] { return summary->text() == QStringLiteral("Wiersze dodane: 1, usunięte: 0"); }));
+    const auto* lines = shown.panel->findChild<QPlainTextEdit*>(QStringLiteral("commitLines"));
+    CHECK(lines->toPlainText() == QStringLiteral("Wiersz 2\n  (b)\n  (c)\n+ (d)"));
+
+    shown.message->setPlainText(QStringLiteral("Longer"));
+    shown.button->click();
+    REQUIRE(waitFor([&] { return shown.result->text().contains(QStringLiteral("Longer")); }));
+    CHECK(repository.git({"show", "HEAD:plan.lsp"}).endsWith(QStringLiteral("(d)")));
+    CHECK(waitFor([&] { return edit->changes().empty(); }));
+
+    shown.window.findChild<QTabBar*>(QStringLiteral("drawingTabs"))->setCurrentIndex(0);
+    CHECK_FALSE(shown.panel->isVisible());
+    shown.run("_SCRIPTEDITOR");
+    CHECK(shown.panel->isVisible()); // as it was left
+    QSettings{}.remove(QStringLiteral("scriptEditor"));
 }

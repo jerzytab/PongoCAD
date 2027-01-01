@@ -1,8 +1,15 @@
 #pragma once
 
 #include "CodeColors.hpp"
+#include "TextDifference.hpp"
 
 #include <QPlainTextEdit>
+
+#include <optional>
+#include <vector>
+
+class QPainter;
+class QTimer;
 
 namespace pongocad::ui {
 
@@ -24,9 +31,13 @@ public:
     void markError(int line);
     [[nodiscard]] int errorLine() const noexcept { return errorLine_; }
     void toggleComment();
+    /// The text in the last commit, to mark at the numbers of lines what is different; none takes the marks away.
+    void compareWith(std::optional<QStringList> committed);
+    [[nodiscard]] const std::vector<LineChange>& changes() const noexcept { return changes_; }
 
 signals:
     void wished(pongocad::ui::CodeEdit::Wish wish);
+    void changesFound(); ///< since the last commit
 
 protected:
     bool event(QEvent* event) override;
@@ -38,6 +49,10 @@ protected:
 private:
     void fitMargin();
     void paintNumbers();
+    void paintChanges(QPainter& p);
+    void findChanges();
+    /// What was where a mark is; empty elsewhere.
+    [[nodiscard]] QString textBefore(int y) const;
     void markLines();
     void newLine();
     /// Of the chosen lines; of the cursor when nothing is chosen.
@@ -48,6 +63,9 @@ private:
     CodeColors* colors_;
     QWidget* numbers_;
     int errorLine_{0};
+    std::optional<QStringList> committed_{};
+    std::vector<LineChange> changes_{};
+    QTimer* wait_{nullptr}; ///< while the user types
 };
 
 } // namespace pongocad::ui

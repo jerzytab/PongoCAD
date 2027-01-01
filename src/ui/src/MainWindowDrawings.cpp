@@ -46,8 +46,7 @@ namespace pongocad::ui {
 
 namespace {
 
-/// The tabs of drawings can be dragged to another place, but only among
-/// themselves: the start page stays the first, and scripts and the settings the last.
+/// Tabs can be dragged to another place, except for the start page, which stays the first.
 class DrawingTabBar final : public QTabBar {
 public:
     using QTabBar::QTabBar;
@@ -55,12 +54,10 @@ public:
     /// leaves a gap before the plus.
     [[nodiscard]] QSize minimumSizeHint() const override { return {1, sizeHint().height()}; }
 
-    std::function<int()> drawings; ///< how many tabs after the first one are of drawings
-
 protected:
     void mousePressEvent(QMouseEvent* event) override {
         const int tab = tabAt(event->position().toPoint());
-        const int last = drawings();
+        const int last = count() - 1;
         setMovable(event->button() == Qt::LeftButton && last > 1 && tab >= 1 && tab <= last);
         if (isMovable()) {
             const auto x = event->position().x();
@@ -130,10 +127,8 @@ QWidget* MainWindow::createDrawingTabs(QWidget* parent) {
     });
     row->addWidget(menuButton);
 
-    auto* tabs = new DrawingTabBar{bar};
-    tabs->drawings = [this] { return static_cast<int>(drawings_.size()); };
-    connect(tabs, &QTabBar::tabMoved, this, [this](int from, int to) { moveDrawing(from - 1, to - 1); });
-    drawingTabs_ = tabs;
+    drawingTabs_ = new DrawingTabBar{bar};
+    connect(drawingTabs_, &QTabBar::tabMoved, this, &MainWindow::tabDragged);
     drawingTabs_->setObjectName(QStringLiteral("drawingTabs"));
     drawingTabs_->setExpanding(false);
     drawingTabs_->setDrawBase(false);
@@ -142,20 +137,10 @@ QWidget* MainWindow::createDrawingTabs(QWidget* parent) {
     drawingTabs_->setFocusPolicy(Qt::NoFocus); // the keyboard is for the drawing
     drawingTabs_->setContextMenuPolicy(Qt::CustomContextMenu);
     drawingTabs_->addTab(tl("Start"));
-    connect(drawingTabs_, &QTabBar::currentChanged, this, [this](int tab) {
-        if (tab == 0) {
-            switchToStartTab();
-        } else if (tab >= scriptTab(scriptEditor_->count())) {
-            switchToSettingsTab();
-        } else if (tab >= scriptTab(0)) {
-            switchToScript(tab - scriptTab(0));
-        } else if (tab > 0) {
-            switchToDrawingTab(tab - 1);
-        }
-    });
+    connect(drawingTabs_, &QTabBar::currentChanged, this, &MainWindow::showTab);
     connect(drawingTabs_, &QWidget::customContextMenuRequested, this, [this](const QPoint& at) {
-        if (const int tab = drawingTabs_->tabAt(at); tab > 0 && tab <= static_cast<int>(drawings_.size())) {
-            showDrawingTabMenu(tab - 1, drawingTabs_->mapToGlobal(at));
+        if (const int tab = drawingTabs_->tabAt(at); tab > 0 && tabOf(tab).kind == TabKind::Drawing) {
+            showDrawingTabMenu(tabOf(tab).index, drawingTabs_->mapToGlobal(at));
         }
     });
     row->addWidget(drawingTabs_);
@@ -183,15 +168,81 @@ QWidget* MainWindow::createDrawingTabs(QWidget* parent) {
     return bar;
 }
 
+MainWindow::TabOf MainWindow::tabOf(int tab) const {
+    const auto at = tabOrder_.begin() + (tab - 1);
+    return {*at, static_cast<int>(std::count(tabOrder_.begin(), at, *at))};
+}
+
+int MainWindow::tabFor(TabKind kind, int index) const {
+    for (std::size_t i = 0; i < tabOrder_.size(); ++i) {
+        if (tabOrder_[i] == kind && index-- == 0) {
+            return static_cast<int>(i) + 1;
+        }
+    }
+    return -1;
+}
+
+void MainWindow::showTab(int tab) {
+    if (tab <= 0) {
+        switchToStartTab();
+        return;
+    }
+    const auto [kind, index] = tabOf(tab);
+    switch (kind) {
+        case TabKind::Drawing: switchToDrawingTab(index); break;
+        case TabKind::Script: switchToScript(index); break;
+        case TabKind::Settings: switchToSettingsTab(); break;
+    }
+}
+
+void MainWindow::closeTab(int tab) {
+    const auto [kind, index] = tabOf(tab);
+    switch (kind) {
+        case TabKind::Drawing: (void)closeDrawing(index); break;
+        case TabKind::Script: scriptEditor_->closeFile(index); break;
+        case TabKind::Settings: closeSettings(); break;
+    }
+}
+
+void MainWindow::tabDragged(int from, int to) {
+    const auto before = tabOf(from);
+    tabOrder_.erase(tabOrder_.begin() + from - 1);
+    tabOrder_.insert(tabOrder_.begin() + to - 1, before.kind);
+    const auto after = tabOf(to);
+    if (after.index == before.index) {
+        return; // only past tabs of other kinds
+    }
+    if (after.kind == TabKind::Drawing) {
+        moveDrawing(before.index, after.index);
+    } else {
+        scriptEditor_->moveFile(before.index, after.index);
+    }
+}
+
+void MainWindow::addMissingTabs() {
+    const auto fill = [this](TabKind kind, int wanted, TabKind orAfter) {
+        for (auto have = static_cast<int>(std::ranges::count(tabOrder_, kind)); have < wanted; ++have) {
+            const int beside = have > 0 ? tabFor(kind, have - 1) : tabFor(orAfter, static_cast<int>(std::ranges::count(tabOrder_, orAfter)) - 1);
+            tabOrder_.insert(tabOrder_.begin() + std::max(0, beside), kind);
+        }
+    };
+    fill(TabKind::Drawing, static_cast<int>(drawings_.size()), TabKind::Drawing);
+    fill(TabKind::Script, scriptEditor_ != nullptr ? scriptEditor_->count() : 0, TabKind::Drawing);
+    const auto settings = std::ranges::find(tabOrder_, TabKind::Settings);
+    if (settingsOpen_ && settings == tabOrder_.end()) {
+        tabOrder_.push_back(TabKind::Settings);
+    } else if (!settingsOpen_ && settings != tabOrder_.end()) {
+        tabOrder_.erase(settings);
+    }
+}
+
 void MainWindow::refreshDrawingTabs() {
     if (drawingTabs_ == nullptr) {
         return;
     }
     const QSignalBlocker blocker{drawingTabs_};
-    const int count = static_cast<int>(drawings_.size());
-    const int scripts = scriptEditor_ != nullptr ? scriptEditor_->count() : 0;
-    const int settingsTab = scriptTab(scripts);
-    const int all = settingsTab + (settingsOpen_ ? 1 : 0);
+    addMissingTabs();
+    const int all = static_cast<int>(tabOrder_.size()) + 1;
     while (drawingTabs_->count() > all) {
         drawingTabs_->removeTab(drawingTabs_->count() - 1);
     }
@@ -208,40 +259,49 @@ void MainWindow::refreshDrawingTabs() {
         connect(close, &QToolButton::clicked, this, [this, close] {
             for (int i = 1; i < drawingTabs_->count(); ++i) {
                 if (drawingTabs_->tabButton(i, QTabBar::RightSide) == close) {
-                    if (i >= scriptTab(scriptEditor_->count())) {
-                        closeSettings();
-                    } else if (i >= scriptTab(0)) {
-                        scriptEditor_->closeFile(i - scriptTab(0));
-                    } else {
-                        (void)closeDrawing(i - 1);
-                    }
+                    closeTab(i);
                     return;
                 }
             }
         });
         drawingTabs_->setTabButton(tab, QTabBar::RightSide, close);
     }
-    for (int i = 0; i < count; ++i) {
-        const QString name = withoutMnemonics(drawingName(i)) + (isDrawingModified(i) ? QStringLiteral("*") : QString{});
-        if (drawingTabs_->tabText(i + 1) != name) {
-            drawingTabs_->setTabText(i + 1, name);
+    for (int tab = 1; tab < all; ++tab) {
+        const auto text = tabText(tab);
+        if (drawingTabs_->tabText(tab) != text) {
+            drawingTabs_->setTabText(tab, text);
         }
-        const auto& path = drawingPath(i);
-        drawingTabs_->setTabToolTip(
-            i + 1, path ? QDir::toNativeSeparators(toQString(*path)) : tl("The drawing is not saved")
-        );
-    }
-    for (int i = 0; i < scripts; ++i) {
-        drawingTabs_->setTabText(scriptTab(i), withoutMnemonics(scriptEditor_->name(i)) + (scriptEditor_->isModified(i) ? QStringLiteral(" •") : QString{}));
-        drawingTabs_->setTabToolTip(scriptTab(i), scriptEditor_->tip(i));
-    }
-    if (settingsOpen_) {
-        drawingTabs_->setTabText(settingsTab, tl("Settings"));
-        drawingTabs_->setTabToolTip(settingsTab, tl("Program settings"));
+        drawingTabs_->setTabToolTip(tab, tabTip(tab));
     }
     showPaneTitles();
     const bool onStart = centralStack_ == nullptr || centralStack_->currentWidget() == startPageWidget_;
-    drawingTabs_->setCurrentIndex(onStart ? 0 : isSettingsShown() ? settingsTab : isScriptShown() ? scriptTab(scriptEditor_->current()) : activeDocTabIndex_ + 1);
+    const int shown = isSettingsShown() ? tabFor(TabKind::Settings)
+        : isScriptShown()               ? tabFor(TabKind::Script, scriptEditor_->current())
+                                        : tabFor(TabKind::Drawing, activeDocTabIndex_);
+    drawingTabs_->setCurrentIndex(onStart ? 0 : std::max(0, shown));
+}
+
+QString MainWindow::tabText(int tab) const {
+    const auto [kind, index] = tabOf(tab);
+    switch (kind) {
+        case TabKind::Drawing: return withoutMnemonics(drawingName(index)) + (isDrawingModified(index) ? QStringLiteral("*") : QString{});
+        case TabKind::Script: return withoutMnemonics(scriptEditor_->name(index)) + (scriptEditor_->isModified(index) ? QStringLiteral(" •") : QString{});
+        case TabKind::Settings: break;
+    }
+    return tl("Settings");
+}
+
+QString MainWindow::tabTip(int tab) const {
+    const auto [kind, index] = tabOf(tab);
+    switch (kind) {
+        case TabKind::Drawing: {
+            const auto& path = drawingPath(index);
+            return path ? QDir::toNativeSeparators(toQString(*path)) : tl("The drawing is not saved");
+        }
+        case TabKind::Script: return scriptEditor_->tip(index);
+        case TabKind::Settings: break;
+    }
+    return tl("Program settings");
 }
 
 void MainWindow::moveDrawing(int from, int to) {
@@ -275,14 +335,8 @@ void MainWindow::fillDrawingList(QMenu* menu) {
         connect(action, &QAction::triggered, this, [this, tab] { drawingTabs_->setCurrentIndex(tab); });
     };
     add(tl("Start"), 0);
-    for (int i = 0; i < static_cast<int>(drawings_.size()); ++i) {
-        add(withoutMnemonics(drawingName(i)) + (isDrawingModified(i) ? QStringLiteral("*") : QString{}), i + 1);
-    }
-    for (int i = 0; i < scriptEditor_->count(); ++i) {
-        add(withoutMnemonics(scriptEditor_->name(i)) + (scriptEditor_->isModified(i) ? QStringLiteral(" •") : QString{}), scriptTab(i));
-    }
-    if (settingsOpen_) {
-        add(tl("Settings"), scriptTab(scriptEditor_->count()));
+    for (int tab = 1; tab < drawingTabs_->count(); ++tab) {
+        add(tabText(tab), tab);
     }
 }
 
@@ -478,6 +532,7 @@ bool MainWindow::closeDrawing(int docIndex) {
     const QString name = drawingName(docIndex);
     detachSideDrawing();
     drawings_.erase(drawings_.begin() + docIndex);
+    tabOrder_.erase(tabOrder_.begin() + tabFor(TabKind::Drawing, docIndex) - 1);
     if (sideDrawing_ == docIndex) {
         sideDrawing_ = -1;
     } else if (sideDrawing_ > docIndex) {

@@ -92,9 +92,7 @@ void MainWindow::showMacros() {
                 useShortcuts(std::move(shortcuts));
             },
             .openAsProgram = [this](const QString& name) {
-                scriptEditor_->prepare();
-                scriptEditor_->openFile(macroPath(name));
-                switchToScript(scriptEditor_->current());
+                openScript(macroPath(name));
             },
         },
         this

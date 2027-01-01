@@ -3,6 +3,7 @@
 #include <pongocad/automation/ScriptRun.hpp>
 
 #include <QStringList>
+#include <QThreadPool>
 #include <QWidget>
 
 #include <functional>
@@ -12,11 +13,13 @@
 
 class QLabel;
 class QLineEdit;
+class QSplitter;
 class QStackedWidget;
 
 namespace pongocad::ui {
 
 class CodeEdit;
+class TerminalPanel;
 
 /// SCRIPTEDITOR: writing programs in AutoLISP and Python, and running them on the open drawing. One script is shown at a
 /// time; the window has a tab for each, beside those of the drawings.
@@ -34,6 +37,8 @@ public:
         std::function<void(const QString& path)> install;
         std::function<void()> leave; ///< back to the drawing
         std::function<void()> show;  ///< the script at hand has to be seen
+        std::function<void()> showChanges; ///< the panel COMMIT
+        std::function<void(int index)> closed;
         /// The number of scripts, their names, or which one is at hand.
         std::function<void()> changed;
     };
@@ -58,6 +63,11 @@ public:
     [[nodiscard]] QString name(int index) const;
     [[nodiscard]] bool isModified(int index) const;
     [[nodiscard]] QString tip(int index) const;
+    [[nodiscard]] QString path(int index) const; ///< empty when it was never saved
+    [[nodiscard]] QString text(int index) const;
+    [[nodiscard]] int find(const QString& path) const; ///< -1 when it is not open
+    /// There may be a new commit.
+    void readCommitted();
 
     /// Brings back what was open the last time, or begins a new script; so that there is something to show.
     void prepare();
@@ -65,6 +75,7 @@ public:
     void openFile(const QString& path);
     bool save(int index, bool elsewhere);
     void closeFile(int index);
+    void moveFile(int from, int to);
     void undo();
     void redo();
     /// Asks what to do with what was not saved. False: the user wants to stay.
@@ -93,9 +104,12 @@ private:
     void addPage(Page page, const QString& text);
     [[nodiscard]] Page* page();
     void showPage();
+    void readCommitted(const Page& page);
     void openChosen();
     void install();
     void showFind();
+    void toggleTerminal();
+    void showTerminal(bool shown);
     void find(bool backwards);
     void restoreFiles();
     void rememberFiles() const;
@@ -106,10 +120,13 @@ private:
     std::vector<Page> pages_{}; ///< in the order of the tabs
     int current_{-1};
     bool restored_{false};
+    QSplitter* parts_{nullptr}; ///< the script over the terminal
+    TerminalPanel* terminal_{nullptr};
     QStackedWidget* edits_{nullptr};
     QWidget* find_{nullptr};
     QLineEdit* wanted_{nullptr};
     QLabel* state_{nullptr};
+    QThreadPool pool_; ///< the last one: its work uses the others
 };
 
 } // namespace pongocad::ui

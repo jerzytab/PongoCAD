@@ -25,6 +25,8 @@ void MainWindow::setupScriptEditor() {
             .install = [this](const QString& path) { loadScripts({path}); },
             .leave = [this] { leaveScripts(); },
             .show = [this] { switchToScript(scriptEditor_->current()); },
+            .showChanges = [this] { toggleCommit(); },
+            .closed = [this](int index) { tabOrder_.erase(tabOrder_.begin() + tabFor(TabKind::Script, index) - 1); },
             .changed = [this] { followScripts(); },
         },
         QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + QStringLiteral("/PongoCAD"), centralStack_
@@ -77,6 +79,19 @@ void MainWindow::endScript(const QString& path, const QString& problem, int line
     if (fromEditor && !stopped && !problem.isEmpty()) {
         switchToScript(scriptEditor_->current());
     }
+}
+
+void MainWindow::openScript(const QString& path) {
+    scriptEditor_->prepare();
+    scriptEditor_->openFile(path);
+    switchToScript(scriptEditor_->current());
+}
+
+QString MainWindow::fileInView() const {
+    if (isScriptShown() && scriptEditor_->current() >= 0) {
+        return scriptEditor_->path(scriptEditor_->current());
+    }
+    return activeDocTabIndex_ >= 0 && filePath_ ? toQString(*filePath_) : QString{};
 }
 
 std::optional<QString> MainWindow::chosenCommand(const automation::ScriptFile& file) {

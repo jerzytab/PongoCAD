@@ -267,5 +267,5 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - saving an opened DWG in its own file ([ADR 0155](adr/0155-saving-an-opened-dwg.md))
   - AutoLISP ([ADR 0156](adr/0156-autolisp.md))
   - objects of the drawing in AutoLISP ([ADR 0157](adr/0157-objects-in-autolisp.md))
-  - the script editor ([ADR 0158](adr/0158-script-editor.md))
+  - the script editor ([ADR 0158](adr/0158-script-editor.md)) with a terminal ([ADR 0160](adr/0160-terminal-under-the-scripts.md))
   - macros ([ADR 0159](adr/0159-macros.md))

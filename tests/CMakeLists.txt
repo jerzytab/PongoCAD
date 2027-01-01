@@ -189,6 +189,8 @@ if(TARGET PongoCAD::ui)
         ui/test_lisp_ui.cpp
         ui/test_macros.cpp
         ui/test_script_editor.cpp
+        ui/test_terminal.cpp
+        ui/test_text_difference.cpp
         ui/test_text_editor.cpp
         ui/test_layer_commands_ui.cpp
         ui/test_ucs_ui.cpp

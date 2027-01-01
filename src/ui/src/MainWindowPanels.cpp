@@ -71,9 +71,12 @@ void MainWindow::keepCommandHeight(int height) {
 }
 
 void MainWindow::showParts() {
-    const auto wanted = !drawingShown_ ? Parts::NoDrawing : cleanScreen_ ? Parts::CleanScreen : Parts::All;
+    const auto wanted = isScriptShown() ? Parts::Script : !drawingShown_ ? Parts::NoDrawing : cleanScreen_ ? Parts::CleanScreen : Parts::All;
     if (wanted == parts_) {
         return;
+    }
+    if (parts_ == Parts::Script) {
+        commitWithScripts_ = !commitPanel_->isHidden();
     }
     if (std::exchange(parts_, wanted) == Parts::All) {
         arrangement_ = saveState(kArrangementVersion);
@@ -92,8 +95,11 @@ void MainWindow::showParts() {
     for (QDockWidget* panel : std::initializer_list<QDockWidget*>{propertiesPanel_, libraryPanel_, calculatorPanel_, chatPanel_, historyPanel_, commitPanel_, mapPanel_}) {
         panel->hide();
     }
-    if (wanted == Parts::NoDrawing) {
+    if (wanted != Parts::CleanScreen) {
         commandDock_->hide();
+    }
+    if (wanted == Parts::Script && commitWithScripts_) {
+        showPanel(*commitPanel_);
     }
 }
 

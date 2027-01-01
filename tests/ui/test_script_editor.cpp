@@ -1,6 +1,7 @@
 // The script editor: colours, brackets, files, running and the line of an error.
 
 #include "../../src/ui/src/CodeEdit.hpp"
+#include "../../src/ui/src/TerminalView.hpp"
 
 #include <pongocad/automation/PythonFinder.hpp>
 #include <pongocad/core/model/Document.hpp>
@@ -239,6 +240,55 @@ TEST_CASE("Scripts have tabs between the drawings and the settings", "[ui][scrip
     desk.command("_CLOSE");
     CHECK(desk.panel->count() == 0);
     CHECK(desk.tabs()->currentIndex() == 1); // the drawing
+}
+
+TEST_CASE("Tabs of scripts stand in any order", "[ui][scripteditor]") {
+    Desk desk;
+    const auto names = [&] {
+        QStringList out;
+        for (int i = 1; i < desk.tabs()->count(); ++i) {
+            out << desk.tabs()->tabText(i);
+        }
+        return out.join(QLatin1Char{' '});
+    };
+    desk.command("_NEW");
+    desk.command("_SCRIPTEDITOR");
+    desk.panel->newFile(true);
+    desk.command("_OPTIONS");
+    REQUIRE(names() == QStringLiteral("Rysunek1 Rysunek2 skrypt1.lsp skrypt1.py Ustawienia"));
+    desk.tabs()->moveTab(4, 1); // Python before everything
+    desk.tabs()->moveTab(5, 2);
+    desk.tabs()->moveTab(4, 3);
+    CHECK(names() == QStringLiteral("skrypt1.py Ustawienia Rysunek2 Rysunek1 skrypt1.lsp"));
+    CHECK(desk.tabs()->currentIndex() == 2); // the settings are still shown
+    desk.tabs()->setCurrentIndex(1);
+    CHECK(desk.edit()->language() == CodeLanguage::Python);
+    desk.tabs()->setCurrentIndex(5);
+    CHECK(desk.edit()->language() == CodeLanguage::Lisp);
+    desk.tabs()->setCurrentIndex(3);
+    CHECK(desk.window.windowTitle().contains(QStringLiteral("Rysunek2")));
+    desk.command("_NEW"); // beside the last drawing
+    CHECK(names() == QStringLiteral("skrypt1.py Ustawienia Rysunek2 Rysunek1 Rysunek3 skrypt1.lsp"));
+    qobject_cast<QToolButton*>(desk.tabs()->tabButton(1, QTabBar::RightSide))->click();
+    qobject_cast<QToolButton*>(desk.tabs()->tabButton(3, QTabBar::RightSide))->click();
+    CHECK(names() == QStringLiteral("Ustawienia Rysunek2 Rysunek3 skrypt1.lsp"));
+    desk.tabs()->setCurrentIndex(4);
+    CHECK(desk.edit()->language() == CodeLanguage::Lisp);
+}
+
+TEST_CASE("A terminal opens under the script", "[ui][scripteditor][terminal]") {
+    Desk desk;
+    desk.window.resize(1200, 800);
+    desk.window.show();
+    desk.command("_SCRIPTEDITOR");
+    auto* terminal = desk.panel->findChild<QWidget*>(QStringLiteral("terminalView"));
+    CHECK_FALSE(terminal->isVisible());
+    desk.press("scriptTerminal");
+    CHECK(terminal->isVisible());
+    CHECK(terminal->height() < desk.edit()->height());
+    CHECK(desk.wait([&] { return static_cast<pongocad::ui::TerminalView*>(terminal)->screen().cursorColumn() > 0; })); // the shell waits for a command
+    desk.press("terminalClose");
+    CHECK_FALSE(terminal->isVisible());
 }
 
 TEST_CASE("The editor opens without a drawing", "[ui][scripteditor]") {

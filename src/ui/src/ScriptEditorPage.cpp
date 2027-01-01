@@ -1,9 +1,12 @@
 #include <pongocad/ui/ScriptEditorPage.hpp>
 
 #include "CodeEdit.hpp"
+#include "TerminalPanel.hpp"
+#include "TextDifference.hpp"
 #include "Translated.hpp"
 
 #include <pongocad/ui/CadIcons.hpp>
+#include <pongocad/ui/GitVersions.hpp>
 #include <pongocad/ui/Theme.hpp>
 
 #include <QDir>
@@ -15,10 +18,12 @@
 #include <QLineEdit>
 #include <QMenu>
 #include <QMessageBox>
+#include <QPointer>
 #include <QPushButton>
 #include <QSaveFile>
 #include <QSettings>
 #include <QShortcut>
+#include <QSplitter>
 #include <QStackedWidget>
 #include <QStringDecoder>
 #include <QStringEncoder>
@@ -33,23 +38,10 @@ namespace pongocad::ui {
 
 namespace {
 
+const QString kTerminalKey = QStringLiteral("scriptEditor/terminal");
+const QString kPartsKey = QStringLiteral("scriptEditor/parts");
 const QString kFilesKey = QStringLiteral("scriptEditor/files");
 
-struct Decoded {
-    QString text{};
-    bool utf8{true};
-};
-/// Files of AutoCAD are often in the old encoding of Windows.
-Decoded decoded(const QByteArray& bytes) {
-    QStringDecoder utf8{QStringDecoder::Utf8};
-    QString text = utf8.decode(bytes);
-    if (!utf8.hasError()) {
-        return {std::move(text), true};
-    }
-    QStringDecoder local{QStringDecoder::System};
-    text = local.decode(bytes);
-    return local.hasError() ? Decoded{QString::fromLatin1(bytes), true} : Decoded{std::move(text), false};
-}
 QByteArray encoded(QString text, bool& utf8, bool crlf) {
     if (crlf) {
         text.replace(QLatin1Char{'\n'}, QStringLiteral("\r\n"));
@@ -57,7 +49,7 @@ QByteArray encoded(QString text, bool& utf8, bool crlf) {
     if (!utf8) {
         QStringEncoder local{QStringEncoder::System};
         const QByteArray out = local.encode(text);
-        if (decoded(out).text == text || QStringDecoder{QStringDecoder::System}.decode(out) == text) {
+        if (decodedText(out).text == text || QStringDecoder{QStringDecoder::System}.decode(out) == text) {
             return out;
         }
         utf8 = true; // has letters that the old encoding does not know
@@ -96,13 +88,35 @@ ScriptEditorPage::ScriptEditorPage(Actions actions, QString folder, QWidget* par
         .tell = [this](const QString& text) { QMessageBox::warning(this, tl("Script Editor"), text); },
     };
 
+    pool_.setMaxThreadCount(1); // in the order of asking
     auto* layout = new QVBoxLayout{this};
     layout->setContentsMargins(0, 4, 0, 0);
     layout->setSpacing(2);
     layout->addWidget(createTop());
-    edits_ = new QStackedWidget{this};
-    layout->addWidget(edits_, 1);
-    layout->addWidget(createFind());
+    parts_ = new QSplitter{Qt::Vertical, this};
+    parts_->setChildrenCollapsible(false);
+    auto* writing = new QWidget{parts_};
+    auto* writingLayout = new QVBoxLayout{writing};
+    writingLayout->setContentsMargins(0, 0, 0, 0);
+    writingLayout->setSpacing(2);
+    edits_ = new QStackedWidget{writing};
+    writingLayout->addWidget(edits_, 1);
+    writingLayout->addWidget(createFind());
+    terminal_ = new TerminalPanel{{
+        .folder = [this] { return page() != nullptr && page()->saved ? QFileInfo{page()->path}.absolutePath() : folder_; },
+        .close = [this] { showTerminal(false); },
+    }, parts_};
+    parts_->addWidget(writing);
+    parts_->addWidget(terminal_);
+    parts_->setStretchFactor(0, 2);
+    parts_->setStretchFactor(1, 1);
+    parts_->restoreState(QSettings{}.value(kPartsKey).toByteArray());
+    connect(parts_, &QSplitter::splitterMoved, this, [this] { QSettings{}.setValue(kPartsKey, parts_->saveState()); });
+    terminal_->setVisible(QSettings{}.value(kTerminalKey).toBool());
+    layout->addWidget(parts_, 1);
+    auto* toTerminal = new QShortcut{QKeySequence{Qt::ALT | Qt::Key_F12}, this};
+    toTerminal->setContext(Qt::WidgetWithChildrenShortcut);
+    connect(toTerminal, &QShortcut::activated, this, &ScriptEditorPage::toggleTerminal);
     state_ = new QLabel{this};
     state_->setObjectName(QStringLiteral("scriptState"));
     state_->setContentsMargins(8, 2, 8, 4);
@@ -111,7 +125,7 @@ ScriptEditorPage::ScriptEditorPage(Actions actions, QString folder, QWidget* par
     layout->addWidget(state_);
 }
 
-ScriptEditorPage::~ScriptEditorPage() = default;
+ScriptEditorPage::~ScriptEditorPage() { pool_.waitForDone(); }
 
 QWidget* ScriptEditorPage::createTop() {
     auto* top = new QWidget{this};
@@ -142,6 +156,8 @@ QWidget* ScriptEditorPage::createTop() {
     button(CadIconId::ChatStop, tl("Stop the running script"), "scriptStop", [this] { actions_.stop(); });
     button(CadIconId::SearchMagnifier, tl("Find in the script (Ctrl+F)"), "scriptFind", [this] { showFind(); });
     button(CadIconId::PackageInstalled, tl("Keep the commands of the script after PongoCAD is closed"), "scriptInstall", [this] { install(); });
+    button(CadIconId::Commit, tl("Changes in the repository, and a commit"), "scriptCommit", [this] { actions_.showChanges(); });
+    button(CadIconId::Terminal, tl("Terminal (Alt+F12)"), "scriptTerminal", [this] { toggleTerminal(); });
 
     layout->addStretch();
     return top;
@@ -198,6 +214,7 @@ void ScriptEditorPage::addPage(Page page, const QString& text) {
     edits_->addWidget(page.edit);
     auto* edit = page.edit;
     connect(edit->document(), &QTextDocument::modificationChanged, this, [this] { actions_.changed(); });
+    connect(edit, &CodeEdit::changesFound, this, [this] { actions_.changed(); });
     connect(edit, &CodeEdit::cursorPositionChanged, this, [this, edit] {
         if (edit->errorLine() == 0) {
             const auto cursor = edit->textCursor();
@@ -221,6 +238,7 @@ void ScriptEditorPage::addPage(Page page, const QString& text) {
         }
     }, Qt::QueuedConnection); // closing deletes the one that asks for it
     pages_.push_back(std::move(page));
+    readCommitted(pages_.back());
     setCurrent(count() - 1);
 }
 
@@ -273,9 +291,8 @@ void ScriptEditorPage::openChosen() {
 }
 
 void ScriptEditorPage::openFile(const QString& path) {
-    const auto open = std::ranges::find_if(pages_, [&](const auto& page) { return page.saved && samePath(page.path, path); });
-    if (open != pages_.end()) {
-        setCurrent(static_cast<int>(open - pages_.begin()));
+    if (const int open = find(path); open >= 0) {
+        setCurrent(open);
         return;
     }
     constexpr qint64 kLargest = 5'000'000;
@@ -289,7 +306,7 @@ void ScriptEditorPage::openFile(const QString& path) {
         return;
     }
     const auto bytes = file.readAll();
-    const auto [text, utf8] = decoded(bytes);
+    const auto [text, utf8] = decodedText(bytes);
     addPage({.path = QFileInfo{path}.absoluteFilePath(), .saved = true, .onDisk = bytes, .utf8 = utf8, .crlf = bytes.contains("\r\n")}, text);
 }
 
@@ -322,6 +339,7 @@ bool ScriptEditorPage::save(int index, bool elsewhere) {
     page.onDisk = bytes;
     page.edit->setLanguage(codeLanguageOf(path));
     page.edit->document()->setModified(false);
+    readCommitted(page);
     actions_.changed();
     rememberFiles();
     return true;
@@ -345,9 +363,53 @@ void ScriptEditorPage::closeFile(int index) {
     edits_->removeWidget(edit);
     edit->deleteLater();
     current_ = std::min(current_ > index ? current_ - 1 : current_, count() - 1);
+    actions_.closed(index);
     showPage();
     rememberFiles();
     actions_.changed();
+}
+
+QString ScriptEditorPage::path(int index) const {
+    const auto& page = pages_[static_cast<std::size_t>(index)];
+    return page.saved ? page.path : QString{};
+}
+
+int ScriptEditorPage::find(const QString& path) const {
+    const auto at = std::ranges::find_if(pages_, [&](const auto& page) { return page.saved && samePath(page.path, path); });
+    return at != pages_.end() ? static_cast<int>(at - pages_.begin()) : -1;
+}
+
+QString ScriptEditorPage::text(int index) const { return pages_[static_cast<std::size_t>(index)].edit->toPlainText(); }
+
+void ScriptEditorPage::readCommitted() {
+    for (const auto& page : pages_) {
+        readCommitted(page);
+    }
+}
+
+void ScriptEditorPage::readCommitted(const Page& page) {
+    if (!page.saved) {
+        return;
+    }
+    pool_.start([this, path = page.path, edit = QPointer<CodeEdit>{page.edit}] {
+        // A file that git does not follow yet is all new, and marking each line would tell nothing.
+        const auto bytes = canHaveVersions(path) ? committedFile(path) : std::unexpected{QString{}};
+        auto lines = bytes ? std::optional{linesOf(decodedText(*bytes).text)} : std::nullopt;
+        QMetaObject::invokeMethod(this, [edit, lines = std::move(lines)] {
+            if (edit) {
+                edit->compareWith(lines);
+            }
+        }, Qt::QueuedConnection);
+    });
+}
+
+void ScriptEditorPage::moveFile(int from, int to) {
+    const auto* shown = page() != nullptr ? page()->edit : nullptr;
+    auto moved = std::move(pages_[static_cast<std::size_t>(from)]);
+    pages_.erase(pages_.begin() + from);
+    pages_.insert(pages_.begin() + to, std::move(moved));
+    current_ = static_cast<int>(std::ranges::find(pages_, shown, [](const Page& one) -> const CodeEdit* { return one.edit; }) - pages_.begin());
+    rememberFiles();
 }
 
 void ScriptEditorPage::undo() {
@@ -451,6 +513,22 @@ void ScriptEditorPage::showFind() {
     find_->show();
     wanted_->setFocus();
     wanted_->selectAll();
+}
+
+void ScriptEditorPage::toggleTerminal() { showTerminal(terminal_->isHidden()); }
+
+void ScriptEditorPage::showTerminal(bool shown) {
+    terminal_->setVisible(shown);
+    QSettings{}.setValue(kTerminalKey, shown);
+    if (shown) {
+        if (!QSettings{}.contains(kPartsKey)) { // the first time: a third for the terminal
+            parts_->setSizes({parts_->height() * 2 / 3, parts_->height() / 3});
+            QSettings{}.setValue(kPartsKey, parts_->saveState());
+        }
+        terminal_->setFocus();
+    } else {
+        giveKeyboard();
+    }
 }
 
 void ScriptEditorPage::find(bool backwards) {

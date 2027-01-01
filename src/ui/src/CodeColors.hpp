@@ -12,6 +12,7 @@ namespace pongocad::ui {
 
 enum class CodeLanguage { Lisp, Python };
 
+[[nodiscard]] bool isScriptFile(const QString& path);
 [[nodiscard]] CodeLanguage codeLanguageOf(const QString& path);
 
 /// What a piece of a program is.

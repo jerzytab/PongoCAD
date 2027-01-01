@@ -75,6 +75,7 @@ The name comes from *Pongo*, the Latin name of the orangutan you can see in the 
 - Programs in AutoLISP (`.lsp`) that calculate, ask, draw with `(command ...)`, and read, select and change objects
 - Macros: a series of commands under one name and a shortcut, written as you type them
 - A script editor in tabs beside the drawings, for AutoLISP and Python, which shows the line of an error
+- A terminal under the scripts, and the lines changed since the last git commit marked beside the text
 - An optional AI chat that can draw for you, with Claude, Gemini, OpenAI or Ollama. It is off until you
   turn it on. Parts of the drawing and the pictures you attach are then sent to the provider you chose.
 

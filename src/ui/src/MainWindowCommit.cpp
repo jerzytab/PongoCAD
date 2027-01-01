@@ -4,6 +4,7 @@
 #include <pongocad/ui/GitVersions.hpp>
 #include <pongocad/ui/HistoryPanel.hpp>
 #include <pongocad/ui/MainWindow.hpp>
+#include <pongocad/ui/ScriptEditorPage.hpp>
 
 #include <pongocad/ui/CadIcons.hpp>
 
@@ -50,14 +51,22 @@ void MainWindow::setupCommit() {
                 }
                 return open == activeDocTabIndex_ ? drawing() : drawings_[static_cast<std::size_t>(open)].document;
             },
+            .text = [this](const QString& path) {
+                const int open = scriptEditor_->find(path);
+                return open >= 0 ? std::optional{scriptEditor_->text(open)} : std::nullopt;
+            },
+            .openScript = [this](const QString& path) { openScript(path); },
             .isTrusted = [](const QString& root) { return QSettings{}.value(kTrustedKey).toStringList().contains(root); },
             .allowPrograms = [this](const RepositoryState& state) { return allowPrograms(state); },
             .allowSending = [this](const RepositoryState& state) { return allowSending(state); },
             .askAuthor = [this](const QString& root) { return askAuthor(root); },
-            .save = [this](const QStringList& paths) { return saveOpenDrawings(paths); },
+            .save = [this](const QStringList& paths) { return saveOpenFiles(paths); },
             .show = [this](const QString& path, PastChange change) {
                 const int open = findOpenDrawing(toPath(path));
                 if ((open >= 0 && open == activeDocTabIndex_) || openDrawingFile(path)) {
+                    if (isScriptShown()) {
+                        switchToDrawingTab(activeDocTabIndex_);
+                    }
                     historyPanel_->forgetChange();
                     showPastChange(std::move(change));
                 }
@@ -65,7 +74,10 @@ void MainWindow::setupCommit() {
             .hide = [this] { hidePastChange(); },
             .create = [this] { createRepositoryHere(); },
             .addServer = [this](const QString& root) { askForServer(root); },
-            .committed = [this] { historyPanel_->refresh(); },
+            .committed = [this] {
+                historyPanel_->refresh();
+                scriptEditor_->readCommitted();
+            },
             .waiting = [this](bool any) {
                 commitAction_->setIcon(CadIcons::icon(any ? CadIconId::CommitWaiting : CadIconId::Commit, 20));
             },
@@ -79,6 +91,7 @@ void MainWindow::setupCommit() {
     connect(qGuiApp, &QGuiApplication::applicationStateChanged, commitPanel_, [this](Qt::ApplicationState state) {
         if (state == Qt::ApplicationActive) { // files may have been changed by another program
             commitPanel_->refresh();
+            scriptEditor_->readCommitted();
         }
     });
 }
@@ -88,12 +101,16 @@ void MainWindow::toggleCommit() {
         showPanel(*commitPanel_);
     } else {
         commitPanel_->hide();
-        giveKeyboardToDrawing();
+        if (isScriptShown()) {
+            scriptEditor_->giveKeyboard();
+        } else {
+            giveKeyboardToDrawing();
+        }
     }
 }
 
 void MainWindow::followRepository() {
-    if (commitPanel_ == nullptr) {
+    if (commitPanel_ == nullptr || scriptEditor_ == nullptr) {
         return;
     }
     QStringList unsaved;
@@ -102,7 +119,12 @@ void MainWindow::followRepository() {
             unsaved << toQString(*path);
         }
     }
-    commitPanel_->setDrawing(activeDocTabIndex_ >= 0 && filePath_ ? toQString(*filePath_) : QString{}, unsaved);
+    for (int i = 0; i < scriptEditor_->count(); ++i) {
+        if (const auto path = scriptEditor_->path(i); !path.isEmpty() && scriptEditor_->isModified(i)) {
+            unsaved << path;
+        }
+    }
+    commitPanel_->setFile(fileInView(), unsaved);
 }
 
 std::optional<bool> MainWindow::allowPrograms(const RepositoryState& state) {
@@ -197,10 +219,18 @@ void MainWindow::forgetPastChange() {
     commitPanel_->forgetChange();
 }
 
-bool MainWindow::saveOpenDrawings(const QStringList& paths) {
+bool MainWindow::saveOpenFiles(const QStringList& paths) {
     const int shown = activeDocTabIndex_;
+    const bool onScript = isScriptShown();
     bool saved = true;
     for (const auto& path : paths) {
+        if (const int script = scriptEditor_->find(path); script >= 0) {
+            if (scriptEditor_->isModified(script) && !scriptEditor_->save(script, false)) {
+                saved = false;
+                break;
+            }
+            continue;
+        }
         const int open = findOpenDrawing(toPath(path));
         if (open < 0 || !isDrawingModified(open)) {
             continue;
@@ -215,6 +245,9 @@ bool MainWindow::saveOpenDrawings(const QStringList& paths) {
     }
     if (saved && shown >= 0 && shown != activeDocTabIndex_) {
         switchToDrawingTab(shown);
+        if (onScript) {
+            switchToScript(scriptEditor_->current());
+        }
     }
     return saved;
 }
@@ -253,14 +286,15 @@ void MainWindow::compareWithCommitted() {
 }
 
 void MainWindow::createRepositoryHere() {
-    if (!filePath_) {
+    const QString path = fileInView();
+    if (path.isEmpty()) {
         return;
     }
-    if (canHaveVersions(toQString(*filePath_))) {
-        QMessageBox::information(this, tl("Create Repository"), tl("This drawing is in a git repository already."));
+    if (canHaveVersions(path)) {
+        QMessageBox::information(this, tl("Create Repository"), tl("This file is in a git repository already."));
         return;
     }
-    const QString folder = QFileInfo{toQString(*filePath_)}.absolutePath();
+    const QString folder = QFileInfo{path}.absolutePath();
     const QString question = tl("Make a git repository of this folder?\n\n%1\n\nGit adds a hidden folder .git to it. Your files stay as they are.").arg(QDir::toNativeSeparators(folder));
     if (QMessageBox::question(this, tl("Create Repository"), question) != QMessageBox::Yes) {
         return;

@@ -2,12 +2,17 @@
 
 #include <pongocad/ui/Theme.hpp>
 
+#include <QToolTip>
+#include <QTimer>
+#include <QHelpEvent>
 #include <QFont>
 #include <QKeyEvent>
 #include <QPainter>
 #include <QTextBlock>
 
 #include <algorithm>
+#include <chrono>
+#include <utility>
 #include <optional>
 
 namespace pongocad::ui {
@@ -67,8 +72,28 @@ CodeEdit::CodeEdit(CodeLanguage language, QWidget* parent)
             markLines();
         }
     });
+    wait_ = new QTimer{this};
+    wait_->setSingleShot(true);
+    wait_->setInterval(std::chrono::milliseconds{200});
+    connect(wait_, &QTimer::timeout, this, &CodeEdit::findChanges);
+    connect(this, &QPlainTextEdit::textChanged, this, [this] {
+        if (committed_) {
+            wait_->start();
+        }
+    });
     fitMargin();
     markLines();
+}
+
+void CodeEdit::compareWith(std::optional<QStringList> committed) {
+    committed_ = std::move(committed);
+    findChanges();
+}
+
+void CodeEdit::findChanges() {
+    changes_ = committed_ ? differentLines(*committed_, linesOf(toPlainText())) : std::vector<LineChange>{};
+    numbers_->update();
+    emit changesFound();
 }
 
 void CodeEdit::fitMargin() {
@@ -96,6 +121,16 @@ bool CodeEdit::eventFilter(QObject* watched, QEvent* event) {
         paintNumbers();
         return true;
     }
+    if (watched == numbers_ && event->type() == QEvent::ToolTip) {
+        const auto* help = static_cast<QHelpEvent*>(event);
+        const auto before = textBefore(help->pos().y());
+        if (before.isEmpty()) {
+            QToolTip::hideText();
+        } else {
+            QToolTip::showText(help->globalPos(), QStringLiteral("<pre>%1</pre>").arg(before.toHtmlEscaped()), numbers_);
+        }
+        return true;
+    }
     return QPlainTextEdit::eventFilter(watched, event);
 }
 
@@ -113,6 +148,49 @@ void CodeEdit::paintNumbers() {
         block = block.next();
         area = blockBoundingGeometry(block).translated(contentOffset());
     }
+    paintChanges(p);
+}
+
+void CodeEdit::paintChanges(QPainter& p) {
+    constexpr int kWide = 3;
+    const int left = numbers_->width() - kWide - 1;
+    const auto topOf = [&](int line) { // of the end, when there is no such line
+        const auto block = document()->findBlockByNumber(std::min(line, blockCount() - 1));
+        const auto area = blockBoundingGeometry(block).translated(contentOffset());
+        return line < blockCount() ? area.top() : area.bottom();
+    };
+    const int firstSeen = firstVisibleBlock().blockNumber();
+    for (const auto& change : changes_) {
+        if (change.now + change.added < firstSeen) {
+            continue;
+        }
+        const auto top = topOf(change.now);
+        if (top > numbers_->height()) {
+            return;
+        }
+        if (change.added == 0) {
+            p.fillRect(QRectF{left - 4.0, top - 1.0, kWide + 4.0, 3.0}, QColor{CadPalette::kRed});
+        } else {
+            p.fillRect(QRectF{left * 1.0, top, kWide * 1.0, topOf(change.now + change.added) - top}, QColor{change.removed == 0 ? CadPalette::kGreen : CadPalette::kBlue});
+        }
+    }
+}
+
+QString CodeEdit::textBefore(int y) const {
+    const auto line = cursorForPosition({0, y}).blockNumber();
+    constexpr int kMost = 20;
+    for (const auto& change : changes_) {
+        const bool here = line >= change.now && line < change.now + change.added;
+        const bool between = change.added == 0 && (line == change.now || line == change.now - 1);
+        if (change.removed > 0 && (here || between)) {
+            auto lines = committed_->mid(change.before, std::min(change.removed, kMost));
+            if (change.removed > kMost) {
+                lines << QStringLiteral("…");
+            }
+            return lines.join(QLatin1Char{'\n'});
+        }
+    }
+    return {};
 }
 
 void CodeEdit::markLines() {

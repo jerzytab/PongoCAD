@@ -467,7 +467,7 @@ private:
     [[nodiscard]] bool allowSending(const RepositoryState& state);
     void askForServer(const QString& root);
     [[nodiscard]] bool askAuthor(const QString& root);
-    [[nodiscard]] bool saveOpenDrawings(const QStringList& paths);
+    [[nodiscard]] bool saveOpenFiles(const QStringList& paths);
     void compareWithCommitted();
     void addGitMenu(QMenu* menu);
     void createRepositoryHere();
@@ -542,11 +542,28 @@ private:
     void toggleScriptEditor();
     void switchToScript(int index);
     void leaveScripts();
+    void openScript(const QString& path);
+    /// Of the script or drawing in view; empty when it was never saved.
+    [[nodiscard]] QString fileInView() const;
     [[nodiscard]] bool isScriptShown() const;
     /// The tabs have changed; when no script is left, the drawing is shown.
     void followScripts();
-    /// The first tab that is not of a drawing.
-    [[nodiscard]] int scriptTab(int index) const noexcept { return static_cast<int>(drawings_.size()) + 1 + index; }
+    enum class TabKind { Drawing, Script, Settings };
+    /// What a tab is of, and which one of its kind. Not for the start page.
+    struct TabOf {
+        TabKind kind{};
+        int index{0};
+    };
+    [[nodiscard]] TabOf tabOf(int tab) const;
+    /// -1 when there is no such tab.
+    [[nodiscard]] int tabFor(TabKind kind, int index = 0) const;
+    [[nodiscard]] QString tabText(int tab) const;
+    [[nodiscard]] QString tabTip(int tab) const;
+    void showTab(int tab);
+    void closeTab(int tab);
+    void tabDragged(int from, int to);
+    /// A tab for each drawing and script that has none yet, beside others of its kind.
+    void addMissingTabs();
     /// Of a script that was run, by its file.
     void endScript(const QString& path, const QString& problem, int line, bool stopped = false);
     /// `isOwn`: begun in the editor, so nobody has to be asked whether to trust it.
@@ -847,13 +864,16 @@ private:
     QList<QShortcut*> shortcuts_{};
     bool cleanScreen_{false};
     bool consoleTall_{false};
-    enum class Parts { All, CleanScreen, NoDrawing };
+    enum class Parts { All, CleanScreen, Script, NoDrawing };
     Parts parts_{Parts::All};
+    bool commitWithScripts_{false}; ///< the panel was open beside them
     bool drawingShown_{true};
     QByteArray arrangement_{};        ///< of all the parts, while some are hidden
     QByteArray defaultArrangement_{};
     QList<QWidget*> hiddenPalettes_{};
-    QTabBar* drawingTabs_{nullptr}; ///< the start page, then the drawings, the scripts and the settings
+    QTabBar* drawingTabs_{nullptr}; ///< the start page, then tabOrder_
+    /// Drawings and scripts stand here in the same order as in drawings_ and in the editor, whatever is between them.
+    std::vector<TabKind> tabOrder_{};
     int activeDocTabIndex_{-1}; ///< -1 with no drawing open
     int activeLayoutTabIndex_{0};
     std::vector<QToolButton*> layoutTabButtons_{};

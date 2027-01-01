@@ -194,10 +194,11 @@ TEST_CASE("Tabs of drawings are dragged to another place", "[ui][tabs]") {
     CHECK(desk.names() == list({"Początek", "c.pongo", "a.pongo", "b.pongo", "Ustawienia"}));
     CHECK(desk.tabs->currentIndex() == 1);
     CHECK(desk.objects() == 3);
-    drag(2, 2000); // nor after the settings
-    CHECK(desk.names() == list({"Początek", "c.pongo", "b.pongo", "a.pongo", "Ustawienia"}));
+    drag(2, 2000);
+    CHECK(desk.names() == list({"Początek", "c.pongo", "b.pongo", "Ustawienia", "a.pongo"}));
     CHECK(desk.objects() == 1);
-    drag(4, -2000);
+    drag(3, 2000); // the settings can be anywhere too
+    CHECK(desk.tabs->currentIndex() == 4);
     drag(0, 2000);
     CHECK(desk.names() == list({"Początek", "c.pongo", "b.pongo", "a.pongo", "Ustawienia"}));
 

@@ -80,18 +80,19 @@ std::expected<std::vector<DrawingVersion>, QString> drawingVersions(const QStrin
 namespace {
 
 /// `file` as git names it: from the root of the repository, or with "./" from the folder of the drawing.
-std::expected<LoadedDrawing, QString> loadFrom(const QString& path, const QString& commit, const QString& file) {
-    const QFileInfo now{path};
-    const auto contents = askGit({
-        now.absolutePath(), {QStringLiteral("cat-file"), QStringLiteral("blob"), QStringLiteral("%1:%2").arg(commit, file)}
+std::expected<QByteArray, QString> bytesFrom(const QString& path, const QString& commit, const QString& file) {
+    auto contents = askGit({
+        QFileInfo{path}.absolutePath(), {QStringLiteral("cat-file"), QStringLiteral("blob"), QStringLiteral("%1:%2").arg(commit, file)}
     });
-    if (!contents) {
-        return std::unexpected{contents.error()};
-    }
-    if (contents->startsWith("version https://git-lfs.github.com/")) {
+    if (contents && contents->startsWith("version https://git-lfs.github.com/")) {
         return std::unexpected{tl("Git LFS keeps this version outside the repository, so it cannot be read here.")};
     }
-    return loadCopy(*contents, QFileInfo{file}.suffix(), path);
+    return contents;
+}
+
+std::expected<LoadedDrawing, QString> loadFrom(const QString& path, const QString& commit, const QString& file) {
+    const auto contents = bytesFrom(path, commit, file);
+    return contents ? loadCopy(*contents, QFileInfo{file}.suffix(), path) : std::unexpected{contents.error()};
 }
 
 } // namespace
@@ -102,6 +103,10 @@ std::expected<LoadedDrawing, QString> loadVersion(const QString& path, const Dra
 
 std::expected<LoadedDrawing, QString> loadCommitted(const QString& path) {
     return loadFrom(path, QStringLiteral("HEAD"), QStringLiteral("./") + QFileInfo{path}.fileName());
+}
+
+std::expected<QByteArray, QString> committedFile(const QString& path) {
+    return bytesFrom(path, QStringLiteral("HEAD"), QStringLiteral("./") + QFileInfo{path}.fileName());
 }
 
 } // namespace pongocad::ui

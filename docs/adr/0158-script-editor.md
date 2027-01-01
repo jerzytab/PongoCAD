@@ -11,7 +11,7 @@ too much for a program of five lines, and those are the ones that people write f
 
 ## Decision
 
-- Each script has a tab (SCRIPTEDITOR), after the drawings and before the settings. It was a panel under the drawing at first, which
+- Each script has a tab (SCRIPTEDITOR) among those of the drawings, and they can be put in any order. It was a panel under the drawing at first, which
   left little room for the text and two rows of tabs in one window.
 - A script asks for points in the drawing and its result is there, so running shows the drawing used last. An error brings the script
   back; after a good end, or a stop, the drawing stays.

@@ -3,6 +3,7 @@
 #include <pongocad/ui/DocumentFile.hpp>
 #include <pongocad/ui/DrawingVersion.hpp>
 
+#include <QByteArray>
 #include <QString>
 
 #include <expected>
@@ -22,5 +23,7 @@ namespace pongocad::ui {
 
 /// As it is in the last commit.
 [[nodiscard]] std::expected<LoadedDrawing, QString> loadCommitted(const QString& path);
+/// The same for any file.
+[[nodiscard]] std::expected<QByteArray, QString> committedFile(const QString& path);
 
 } // namespace pongocad::ui

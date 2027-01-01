@@ -103,6 +103,7 @@ enum class CadIconId {
     ScriptEditor,
     ScriptStart,
     Macro,
+    Terminal,
     NamedUcs,
     UcsNew,
     UcsPlan,
