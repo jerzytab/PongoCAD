@@ -13,6 +13,8 @@
 #include <QComboBox>
 #include <QDialog>
 #include <QLabel>
+#include <QLineEdit>
+#include <QListWidget>
 #include <QMessageBox>
 #include <QPlainTextEdit>
 #include <QPushButton>
@@ -22,6 +24,7 @@
 #include <QToolButton>
 #include <QTreeWidget>
 
+#include <atomic>
 #include <cstdint>
 #include <functional>
 
@@ -505,4 +508,89 @@ TEST_CASE("The panel gets what is new on the server", "[ui][merge][server]") {
     CHECK(shared.read("their.txt") == "theirs");
     CHECK(shown.find<QTreeWidget>("mergeCame")->isVisible());
     CHECK_FALSE(shown.find<QPushButton>("mergeWithdraw")->isVisible()); // it is on the server already
+}
+
+TEST_CASE("A repository with a first commit of its own is merged", "[ui][merge][server]") {
+    const Branches repository;
+    const QTemporaryDir server;
+    const QTemporaryDir other;
+    repository.git({"init", "-q", "--bare", "-b", "main", server.path()});
+    repository.git({"clone", "-q", server.path(), other.path()});
+    QFile readme{other.filePath(QStringLiteral("notes.txt"))};
+    REQUIRE(readme.open(QIODevice::WriteOnly));
+    readme.write("drawings");
+    readme.close();
+    repository.git({"-C", other.path(), "add", "-A"});
+    repository.git({"-C", other.path(), "-c", "user.name=B", "-c", "user.email=b@example.com", "commit", "-q", "-m", "Initial commit"});
+    repository.git({"-C", other.path(), "push", "-q", "origin", "HEAD:main"});
+    repository.git({"remote", "add", "origin", server.path()});
+
+    const auto refused = ui::sendCommits(repository.state());
+    REQUIRE_FALSE(refused);
+    CHECK(refused.error().behind);
+    REQUIRE(ui::getCommits(repository.state()));
+    const auto state = repository.state();
+    CHECK(state.waiting == 1);
+    const auto merge = ui::planMerge(state, state.upstream, false);
+    REQUIRE(merge);
+    CHECK(merge->unrelated);
+    CHECK_FALSE(merge->forward);
+    REQUIRE(merge->questions() == 1); // the same file in both
+    repository.finish(*merge, {{Keep::Theirs}});
+    CHECK(repository.read("notes.txt") == "drawings");
+    CHECK(repository.plan1().entityCount() == 2);
+    CHECK(repository.git({"status", "--porcelain"}).isEmpty());
+    REQUIRE(ui::sendCommits(repository.state()));
+}
+
+TEST_CASE("A project is cloned into a new folder", "[ui][clone][server]") {
+    const Shared shared;
+    const QTemporaryDir disk;
+    const auto target = disk.filePath(QStringLiteral("drawings"));
+    const auto address = QStringLiteral("https://example.com/drawings.git");
+    shared.git({"config", "--global", QStringLiteral("url.%1.insteadOf").arg(QDir::fromNativeSeparators(shared.server.path())), address});
+
+    SECTION("by clicking") {
+        ui::MainWindow window;
+        window.show();
+        QTimer::singleShot(100, &window, [&] {
+            auto* dialog = QApplication::activeModalWidget();
+            auto* go = dialog->findChild<QPushButton*>(QStringLiteral("cloneGo"));
+            CHECK_FALSE(go->isEnabled());
+            dialog->findChild<QLineEdit*>(QStringLiteral("cloneFolder"))->setText(disk.path());
+            dialog->findChild<QLineEdit*>(QStringLiteral("cloneAddress"))->setText(address);
+            CHECK(dialog->findChild<QLineEdit*>(QStringLiteral("cloneName"))->text() == QStringLiteral("drawings"));
+            go->click();
+            const auto* files = dialog->findChild<QListWidget*>(QStringLiteral("cloneFiles"));
+            CHECK(waitFor([&] { return files->isVisible(); }));
+            CHECK(files->count() == 2);
+            go->click(); // the first one: a drawing
+        });
+        window.findChild<QPushButton*>(QStringLiteral("startClone"))->click();
+        CHECK(QFile::exists(target + QStringLiteral("/plan.pongo")));
+        const auto* canvas = window.findChild<ui::CanvasWidget*>();
+        CHECK(canvas->isVisible());
+        CHECK(window.findChild<ui::CommitPanel*>()->isVisible());
+        CHECK(window.findChild<QTabBar*>(QStringLiteral("drawingTabs"))->count() == 2);
+    }
+    SECTION("not over another folder") {
+        REQUIRE(QDir{disk.path()}.mkdir(QStringLiteral("drawings")));
+        CHECK_FALSE(ui::cloneRepository(address, target));
+        CHECK(QDir{target}.exists());
+    }
+    SECTION("nothing stays of what failed") {
+        shared.git({"config", "--global", "url.C:/nowhere/at/all.insteadOf", "https://example.com/none.git"});
+        const auto failed = ui::cloneRepository(QStringLiteral("https://example.com/none.git"), target);
+        REQUIRE_FALSE(failed);
+        CHECK(failed.error().startsWith(QStringLiteral("Serwer nie zna tego repozytorium")));
+        CHECK_FALSE(QDir{target}.exists());
+        CHECK_FALSE(ui::cloneRepository(QDir::fromNativeSeparators(shared.server.path()), target)); // not a network
+        CHECK_FALSE(QDir{target}.exists());
+        const std::atomic<bool> stop{true};
+        const auto stopped = ui::cloneRepository(address, target, &stop);
+        CHECK(QDir{target}.exists() == stopped.has_value()); // git may have been quick
+    }
+    CHECK(ui::folderForAddress(QStringLiteral("git@example.com:name/my plan.git/")) == QStringLiteral("my-plan"));
+    CHECK(ui::folderForAddress(QStringLiteral("https://github.com/name/drawings")) == QStringLiteral("drawings"));
+    CHECK(ui::folderForAddress(QStringLiteral("https://example.com/..")) == QStringLiteral("-"));
 }

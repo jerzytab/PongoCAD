@@ -45,6 +45,7 @@ RepositoryHint::RepositoryHint(const QString& name, Look look, const Actions& ac
     add(Link::Save, name + QStringLiteral("SaveFile"), tl("Save the file..."), actions.save);
     add(Link::Share, name + QStringLiteral("Share"), tl("Share on GitHub, GitLab..."), actions.share);
     add(Link::Create, name + QStringLiteral("Create"), tl("Create a git repository..."), actions.create);
+    add(Link::Clone, name + QStringLiteral("Clone"), tl("Get a project from a server..."), actions.clone);
     add(Link::SaveVersion, name + QStringLiteral("SaveVersion"), tl("Save a version without git..."), actions.saveVersion);
     add(Link::Download, name + QStringLiteral("Download"), tl("Git in the internet"), [] { QDesktopServices::openUrl(QUrl{QStringLiteral("https://git-scm.com/downloads")}); });
     add(Link::Help, name + QStringLiteral("AboutGit"), tl("How it works with git"), actions.help);

@@ -11,6 +11,8 @@
 
 #include <pongocad/ui/CadIcons.hpp>
 
+#include "CloneDialog.hpp"
+#include "CodeColors.hpp"
 #include "GitMerge.hpp"
 #include "MainWindowShared.hpp"
 #include "MergeDialog.hpp"
@@ -66,6 +68,7 @@ void MainWindow::setupCommit() {
             .hide = [this] { hidePastChange(); },
             .saveFile = [this] { saveFileInView(); },
             .create = [this] { createRepositoryHere(); },
+            .clone = [this] { cloneRepositoryHere(); },
             .help = [this] { helpWithGit(); },
             .addServer = [this](const QString& root) { return askForServer(root); },
             .nameBranch = [this](const RepositoryState& state) { return askForBranch(state); },
@@ -191,7 +194,7 @@ bool MainWindow::askForServer(const QString& root) {
     while (true) {
         bool accepted = false;
         address = QInputDialog::getText(
-            this, tl("Add Server"), tl("The address of an empty repository on a server, for example https://github.com/name/drawings.git"), QLineEdit::Normal, address, &accepted
+            this, tl("Add Server"), tl("The address of your repository on a server, for example https://github.com/name/drawings.git. Make it there first, best an empty one."), QLineEdit::Normal, address, &accepted
         ).trimmed();
         if (!accepted) {
             return false;
@@ -333,6 +336,7 @@ void MainWindow::addGitMenu(QMenu* menu) {
     addMenuItem(git, tl("&History"), QStringLiteral("HISTORY"), CadIconId::History);
     git->addAction(CadIcons::icon(CadIconId::FileCompare, 16), tl("Compare with the &Last Commit"), this, [this] { compareWithCommitted(); });
     git->addSeparator();
+    git->addAction(CadIcons::icon(CadIconId::Fetch, 16), tl("Get a Pro&ject from a Server..."), this, &MainWindow::cloneRepositoryHere);
     add(CadIconId::VersionCommit, tl("Create &Repository..."), [this] { createRepositoryHere(); });
     add(CadIconId::VersionCommit, tl("&Add Server..."), [this] { commitPanel_->askForServer(); });
 }
@@ -370,6 +374,23 @@ void MainWindow::shareRepositoryHere() {
     if (createRepositoryHere()) {
         showPanel(*commitPanel_);
         askForServer(folder);
+    }
+}
+
+void MainWindow::cloneRepositoryHere() {
+    if (!hasGit()) {
+        QMessageBox::information(this, tl("Get a Project from a Server"), tl("Git is not installed on this computer. You get it from git-scm.com/downloads."));
+        return;
+    }
+    const auto chosen = askForClone(startFolder(), this);
+    if (!chosen) {
+        return;
+    }
+    for (const auto& path : *chosen) {
+        isScriptFile(path) ? openScript(path) : static_cast<void>(openDrawingFile(path));
+    }
+    if (!chosen->isEmpty()) {
+        showPanel(*commitPanel_);
     }
 }
 

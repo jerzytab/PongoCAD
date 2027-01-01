@@ -79,11 +79,17 @@ QWidget* MainWindow::createStartPageWidget(QWidget* parent) {
         button->setCursor(Qt::PointingHandCursor);
         button->setStyleSheet(Theme::css(kSidebarButtonStyle));
         button->setToolTip(formatRichToolTip(text, shortcut, {}, command));
-        bindCommand(button, command);
+        if (!command.isEmpty()) {
+            bindCommand(button, command);
+        }
         sideLayout->addWidget(button);
+        return button;
     };
     addSideButton(tl("Open..."), CadIconId::OpenFile, QStringLiteral("OPEN"), tl("Ctrl+O · .pongo, .dxf and .dwg files"));
     addSideButton(tl("New Drawing"), CadIconId::NewFile, QStringLiteral("NEW"), QStringLiteral("Ctrl+N"));
+    auto* clone = addSideButton(tl("Project from a Server..."), CadIconId::Fetch, {}, tl("a repository from GitHub, GitLab and others"));
+    clone->setObjectName(QStringLiteral("startClone"));
+    connect(clone, &QPushButton::clicked, this, &MainWindow::cloneRepositoryHere);
     addSideButton(QStringLiteral("Marketplace..."), CadIconId::Marketplace, QStringLiteral("MARKETPLACE"), tl(
         "packages of symbols and scripts"));
     addSideButton(tl("Settings"), CadIconId::OptionsCheck, QStringLiteral("OPTIONS"), tl("appearance, cursor, precision, files"));

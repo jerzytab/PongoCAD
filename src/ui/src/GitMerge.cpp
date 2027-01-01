@@ -165,9 +165,14 @@ std::expected<BranchMerge, QString> planMerge(const RepositoryState& state, cons
     if (!common) {
         return std::unexpected{common.error()};
     }
-    const auto base = QString::fromUtf8(*common).trimmed();
+    auto base = QString::fromUtf8(*common).trimmed();
     if (base.isEmpty()) {
-        return std::unexpected{tl("These branches have nothing in common, so they cannot be merged.")};
+        out.unrelated = true;
+        const auto nothing = git.word(words("hash-object -t tree --stdin")); // all files are new in both
+        if (!nothing) {
+            return std::unexpected{nothing.error()};
+        }
+        base = *nothing;
     }
     out.forward = base == *mine;
     const auto count = git.word(words("rev-list --count") << QStringLiteral("%1..%2").arg(*mine, *theirs));

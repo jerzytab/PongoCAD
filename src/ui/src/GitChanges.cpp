@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <array>
+#include <initializer_list>
 #include <iterator>
 #include <optional>
 #include <utility>
@@ -46,6 +47,30 @@ QStringList serverPrograms(const QString& root, const std::atomic<bool>* stop) {
         }
     }
     return out;
+}
+
+/// What git has said about a server, after words on what to do when that is known. Empty stays empty.
+QString explained(const QString& trouble) {
+    const auto says = [&](std::initializer_list<const char*> some) {
+        return std::ranges::any_of(some, [&](const char* text) { return trouble.contains(QLatin1String{text}, Qt::CaseInsensitive); });
+    };
+    QString help;
+    if (says({"host key verification failed"})) {
+        help = tl("This computer does not know the server yet. Connect with it once in a terminal, with ssh, and confirm its key. An address with https:// does not need that.");
+    } else if (says({"GH007", "would publish a private email"})) {
+        help = tl("GitHub does not want to show your private e-mail address, which is in the commits. Its page Settings, Emails has another address for commits, or lets you allow this one.");
+    } else if (says({"GH001", "file size limit"})) {
+        help = tl("The server does not take files this large. Such a file has to be left out of the commits.");
+    } else if (says({"protected branch", "GH006", "GH013"})) {
+        help = tl("The server does not let you push to this branch. Make another branch and push that one.");
+    } else if (says({"authentication failed", "could not read username", "could not read password", "permission denied", "returned error: 401", "returned error: 403", "access denied", "write access"})) {
+        help = tl("The server did not let you in. Try again and log in with an account that may use this repository. When no window for logging in opens, git needs an SSH key or a program that keeps passwords. GitHub takes a token instead of the password.");
+    } else if (says({"not found", "does not exist", "does not appear to be a git repository"})) {
+        help = tl("The server does not know this repository. Check the address. A private one looks the same when your account may not see it.");
+    } else if (says({"could not resolve", "failed to connect", "couldn't connect", "connection timed out", "connection refused", "network is unreachable"})) {
+        help = tl("The server could not be reached. Check the connection with the internet and the address.");
+    }
+    return help.isEmpty() ? trouble : help + QLatin1Char{'\n'} + trouble;
 }
 
 /// Where the current branch goes and how much of it is not there yet.
@@ -277,7 +302,7 @@ std::expected<void, SendingTrouble> sendCommits(const RepositoryState& state, co
     if (trouble.contains(QStringLiteral("fetch first")) || trouble.contains(QStringLiteral("non-fast-forward"))) {
         return std::unexpected{SendingTrouble{tl("The server has commits that are not on this computer yet, so nothing was pushed. Get and merge them first."), true}};
     }
-    return std::unexpected{SendingTrouble{trouble}};
+    return std::unexpected{SendingTrouble{explained(trouble)}};
 }
 
 std::expected<void, QString> getCommits(const RepositoryState& state, const std::atomic<bool>* stop) {
@@ -286,7 +311,7 @@ std::expected<void, QString> getCommits(const RepositoryState& state, const std:
     arguments << QStringLiteral("+refs/heads/*:refs/remotes/%1/*").arg(state.server);
     constexpr int kTenMinutes = 600'000; // the user may be asked to log in
     const auto done = askGit({.folder = state.root, .arguments = arguments, .network = true, .longest = kTenMinutes, .stop = stop});
-    return done ? std::expected<void, QString>{} : std::unexpected{done.error()};
+    return done ? std::expected<void, QString>{} : std::unexpected{explained(done.error())};
 }
 
 QString troubleWithAddress(const QString& address) {
@@ -305,8 +330,43 @@ std::expected<void, QString> addServer(const QString& root, const QString& addre
     return done ? std::expected<void, QString>{} : std::unexpected{done.error()};
 }
 
+std::expected<void, QString> cloneRepository(const QString& address, const QString& target, const std::atomic<bool>* stop) {
+    if (const auto trouble = troubleWithAddress(address); !trouble.isEmpty()) {
+        return std::unexpected{trouble};
+    }
+    const QFileInfo folder{target};
+    if (folder.exists()) {
+        return std::unexpected{tl("This folder exists already. Choose another name: %1").arg(QDir::toNativeSeparators(target))};
+    }
+    if (!QDir{folder.absolutePath()}.exists() || !QDir{folder.absolutePath()}.mkdir(folder.fileName())) {
+        return std::unexpected{tl("The folder could not be made: %1").arg(QDir::toNativeSeparators(target))};
+    }
+    constexpr int kHour = 3'600'000; // there may be years of drawings, and the user can stop it
+    const auto done = askGit({
+        .folder = target,
+        .arguments = words("-c gc.auto=0 -c maintenance.auto=false clone --quiet --no-recurse-submodules --") << address << QStringLiteral("."),
+        .network = true,
+        .longest = kHour,
+        .stop = stop,
+    });
+    if (!done) {
+        QDir{target}.removeRecursively(); // made above, so nothing of the user is in it
+        return std::unexpected{explained(done.error())};
+    }
+    return {};
+}
+
+QString folderForAddress(const QString& address) {
+    static const QRegularExpression kLast{QStringLiteral(R"(([^/:\\]+?)(\.git)?/*$)")};
+    static const QRegularExpression kUnusual{QStringLiteral(R"([^\w.-]+|^\.+)"), QRegularExpression::UseUnicodePropertiesOption};
+    return kLast.match(address).captured(1).replace(kUnusual, QStringLiteral("-"));
+}
+
 std::expected<void, QString> createRepository(const QString& folder) {
-    const auto done = askGit({.folder = folder, .arguments = words("init --quiet")});
+    // As servers name it, unless the user has chosen: the installer of git may have set "master" for the whole computer.
+    const auto chosen = askGit({.folder = folder, .arguments = words("config --global --get init.defaultBranch"), .alsoFine = 1});
+    const bool own = chosen && !chosen->trimmed().isEmpty();
+    const auto done = askGit({.folder = folder, .arguments = (own ? QStringList{} : words("-c init.defaultBranch=main")) + words("init --quiet")});
     return done ? std::expected<void, QString>{} : std::unexpected{done.error()};
 }
 

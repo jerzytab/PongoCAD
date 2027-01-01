@@ -244,6 +244,7 @@ add_library(pongocad_ui STATIC
     src/FileDifference.cpp
     src/LinesSides.cpp
     src/LinesView.cpp
+    src/CloneDialog.cpp
     src/RollBackDialog.cpp
     src/FileGroups.cpp
     src/RepositoryHint.cpp

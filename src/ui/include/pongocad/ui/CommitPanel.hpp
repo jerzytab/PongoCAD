@@ -64,6 +64,7 @@ public:
         std::function<void()> hide;
         std::function<void()> saveFile; ///< the one at hand, which has no file yet
         std::function<void()> create;   ///< a repository in the folder of the file
+        std::function<void()> clone;    ///< a whole one from a server
         std::function<void()> help;
         std::function<bool(const QString& root)> addServer; ///< asks; false: there is none
         std::function<std::optional<QString>(const RepositoryState&)> nameBranch; ///< a new one

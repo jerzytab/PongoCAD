@@ -146,6 +146,7 @@ TEST_CASE("A folder becomes a repository with a first commit", "[ui][commit]") {
     const auto state = ui::readRepository(plan, {}, false);
     REQUIRE(state);
     CHECK_FALSE(state->hasCommits);
+    CHECK(state->branch == QStringLiteral("main"));
     CHECK_FALSE(ui::knowsAuthor(state->root));
     const auto versions = ui::drawingVersions(plan);
     REQUIRE(versions);
@@ -942,6 +943,6 @@ TEST_CASE("Pushing asks for a server when there is none", "[ui][commit][send]") 
         address->accept();
     });
     push->click();
-    CHECK(waitFor([&] { return shown.result->text().startsWith(QStringLiteral("Git zgłosił")); }));
+    CHECK(waitFor([&] { return shown.result->text().startsWith(QStringLiteral("Nie udało się połączyć z serwerem")); }));
     CHECK(repository.state().server == QStringLiteral("origin"));
 }

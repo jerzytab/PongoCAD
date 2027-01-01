@@ -23,8 +23,9 @@ public:
         std::function<void()> create;
         std::function<void()> share; ///< makes a repository and gives it a server
         std::function<void()> help;
+        std::function<void()> clone{}; ///< a whole repository from a server
     };
-    enum class Link { Save, SaveVersion, Create, Share, Download, Help };
+    enum class Link { Save, SaveVersion, Create, Share, Clone, Download, Help };
 
     /// The links are named `name` and what they do, as "commitCreate".
     RepositoryHint(const QString& name, Look look, const Actions& actions, QWidget* parent = nullptr);

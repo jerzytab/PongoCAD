@@ -23,4 +23,4 @@ When somebody else has pushed first, git refuses a push. Until now the user had 
 
 - When the branch had nothing of its own, it only moves on to the commits of the server, and there is nothing to withdraw.
 - Branches deleted on the server stay listed here.
-- A repository without any commit cannot get those of a server, and there is no cloning.
+- A repository without any commit cannot get those of a server; cloning serves for that ([ADR 0166](0166-cloning-and-separate-beginnings.md)).

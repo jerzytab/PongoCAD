@@ -518,6 +518,8 @@ private:
     void compareWithCommitted();
     void addGitMenu(QMenu* menu);
     bool createRepositoryHere();
+    /// A whole one from a server.
+    void cloneRepositoryHere();
     void shareRepositoryHere();
     void saveFileInView();
     void helpWithGit();

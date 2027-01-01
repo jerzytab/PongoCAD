@@ -24,6 +24,8 @@ struct BranchMerge {
     int commits{0}; ///< that come; with none there is nothing to do
     /// The current branch has nothing of its own, so it only moves on.
     bool forward{false};
+    /// They began separately, as when the server has made the first commit of its own.
+    bool unrelated{false};
     /// Changed only there, or deleted: taken as they are.
     std::vector<FileMerge> taken{};
     std::vector<FileMerge> both{};

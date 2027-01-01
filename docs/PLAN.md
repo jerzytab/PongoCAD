@@ -274,3 +274,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - merging two versions of a drawing or a script, without windows so far ([ADR 0163](adr/0163-merging-drawings-and-scripts.md))
   - merging branches, with questions where they clash ([ADR 0164](adr/0164-merging-branches-in-a-tab.md))
   - getting commits from the server and merging them ([ADR 0165](adr/0165-getting-commits-from-the-server.md))
+  - cloning, and merging repositories that began separately ([ADR 0166](adr/0166-cloning-and-separate-beginnings.md))

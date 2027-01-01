@@ -81,6 +81,12 @@ struct SendingTrouble {
 [[nodiscard]] QString troubleWithAddress(const QString& address);
 [[nodiscard]] std::expected<void, QString> addServer(const QString& root, const QString& address);
 
+/// Gets a whole repository into a folder that does not exist yet. When that fails or is
+/// stopped, the folder is not left behind.
+[[nodiscard]] std::expected<void, QString> cloneRepository(const QString& address, const QString& target, const std::atomic<bool>* stop = nullptr);
+/// A name for that folder.
+[[nodiscard]] QString folderForAddress(const QString& address);
+
 /// Makes a folder a repository.
 [[nodiscard]] std::expected<void, QString> createRepository(const QString& folder);
 

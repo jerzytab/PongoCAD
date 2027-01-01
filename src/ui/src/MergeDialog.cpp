@@ -138,7 +138,8 @@ private:
         }
         const auto questions = plan->questions();
         about_->setText(
-            tl("Commits to come: %1. Files: %2.").arg(plan->commits).arg(plan->both.size() + plan->taken.size()) + QLatin1Char{' '}
+            (plan->unrelated ? tl("These branches began separately, as if they were two projects. That is fine when the server made a file such as README by itself; otherwise check the address of the server.") + QLatin1Char{' '} : QString{})
+            + tl("Commits to come: %1. Files: %2.").arg(plan->commits).arg(plan->both.size() + plan->taken.size()) + QLatin1Char{' '}
             + (questions == 0 ? tl("The changes do not clash, so there will be no questions.")
                               : tl("Some things were changed in both branches. Questions to answer: %1. No file changes before you answer them.").arg(questions))
         );

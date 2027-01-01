@@ -70,7 +70,7 @@ CommitPanel::CommitPanel(Actions actions, QWidget* parent) : QDockWidget{QString
     layout->addWidget(news_);
     hint_ = new RepositoryHint{
         QStringLiteral("commit"), RepositoryHint::Look::Centred,
-        {.save = [this] { actions_.saveFile(); }, .saveVersion = [] {}, .create = [this] { actions_.create(); }, .share = [] {}, .help = [this] { actions_.help(); }}, body
+        {.save = [this] { actions_.saveFile(); }, .saveVersion = [] {}, .create = [this] { actions_.create(); }, .share = [] {}, .help = [this] { actions_.help(); }, .clone = [this] { actions_.clone(); }}, body
     };
     layout->addWidget(hint_, 1);
     auto* parts = new QSplitter{Qt::Vertical, body};
@@ -370,11 +370,11 @@ void CommitPanel::showState() {
     using Link = RepositoryHint::Link;
     const bool hinted = path_.isEmpty() || !canHaveVersions(path_);
     if (path_.isEmpty()) {
-        hint_->ask(tl("Save the file first: a commit is made of files."), {Link::Save, Link::Help});
+        hint_->ask(tl("Save the file first: a commit is made of files."), {Link::Save, Link::Clone, Link::Help});
     } else if (!hasGit()) {
         hint_->ask(tl("Git is not installed on this computer. HISTORY can keep versions of the drawing without it."), {Link::Download, Link::Help});
     } else if (hinted) {
-        hint_->ask(tl("This file is not in a git repository. A repository keeps the history of all files of a folder."), {Link::Create, Link::Help});
+        hint_->ask(tl("This file is not in a git repository. A repository keeps the history of all files of a folder."), {Link::Create, Link::Clone, Link::Help});
     } else if (!ready && text.isEmpty()) {
         text = tl("Looking for changes...");
     } else if (state_.merging) {
