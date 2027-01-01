@@ -6,6 +6,8 @@
 #include <pongocad/ui/CanvasWidget.hpp>
 #include <pongocad/ui/CommitPanel.hpp>
 #include <pongocad/ui/CompareDialog.hpp>
+#include <pongocad/ui/DifferencePage.hpp>
+#include <pongocad/ui/GitBranches.hpp>
 #include <pongocad/ui/GitChanges.hpp>
 #include <pongocad/ui/GitVersions.hpp>
 #include <pongocad/ui/HistoryPanel.hpp>
@@ -26,6 +28,7 @@
 #include <QInputDialog>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMenu>
 #include <QMessageBox>
 #include <QPlainTextEdit>
 #include <QProcess>
@@ -304,8 +307,9 @@ TEST_CASE("A drawing is compared with the last commit", "[ui][commit]") {
     repository.save(lines(3), QStringLiteral("plan.pongo"));
     Shown shown{repository};
     REQUIRE(waitFor([&] { return shown.row("plan.pongo") != nullptr; }));
+    shown.row("plan.pongo")->setCheckState(0, Qt::Unchecked);
     emit shown.files->itemDoubleClicked(shown.row("plan.pongo"), 0); // ticking quickly must not open anything
-    CHECK(shown.window.findChild<ui::CompareDialog*>() == nullptr);
+    CHECK(shown.window.findChild<ui::DifferencePage*>() == nullptr);
     for (auto* action : shown.window.findChildren<QAction*>()) {
         if (action->text() == QStringLiteral("Porównaj z &ostatnim commitem")) {
             action->trigger();
@@ -365,14 +369,14 @@ TEST_CASE("A chosen change is seen over the drawing", "[ui][commit]") {
 TEST_CASE("The menu of git tells why something cannot be done", "[ui][commit][menu]") {
     const Repository repository;
     Shown shown{repository};
-    REQUIRE(waitFor([&] { return shown.panel->findChild<QLabel*>(QStringLiteral("commitBranch"))->text().contains(QStringLiteral("main")); }));
+    REQUIRE(waitFor([&] { return shown.panel->findChild<QToolButton*>(QStringLiteral("commitBranch"))->text() == QStringLiteral("main"); }));
     repository.git({"remote", "add", "origin", "https://example.com/drawings.git"});
     repository.git({"update-ref", "refs/remotes/origin/main", "main"});
     shown.panel->refresh();
-    auto* send = shown.panel->findChild<QPushButton*>(QStringLiteral("commitSend"));
-    REQUIRE(waitFor([&] { return send->text() == QStringLiteral("Wyślij"); }));
+    const auto* push = shown.panel->findChild<QToolButton*>(QStringLiteral("commitSend"));
+    REQUIRE(waitFor([&] { return !push->isEnabled(); }));
     shown.panel->sendWaiting();
-    CHECK(shown.result->text() == QStringLiteral("Nie ma commitów do wysłania."));
+    CHECK(shown.result->text() == QStringLiteral("Nie ma commitów do wypchnięcia."));
     shown.panel->askForServer();
     CHECK(shown.result->text().endsWith(QStringLiteral("origin")));
 }
@@ -466,20 +470,21 @@ TEST_CASE("The panel commits and sends after consent", "[ui][commit][send]") {
     const Repository repository;
     repository.save(lines(2), QStringLiteral("plan.pongo"));
     Shown shown{repository};
-    auto* send = shown.panel->findChild<QPushButton*>(QStringLiteral("commitSend"));
+    const auto* push = shown.panel->findChild<QToolButton*>(QStringLiteral("commitSend"));
     auto* both = shown.panel->findChild<QPushButton*>(QStringLiteral("commitAndSend"));
-    const auto* branch = shown.panel->findChild<QLabel*>(QStringLiteral("commitBranch"));
     REQUIRE(waitFor([&] { return shown.row("plan.pongo") != nullptr; }));
-    CHECK(send->text() == QStringLiteral("Dodaj serwer..."));
-    CHECK_FALSE(both->isVisible());
+    CHECK(both->isVisible());
+    shown.message->setPlainText(QStringLiteral("Dwa"));
+    QTimer::singleShot(100, [] { qobject_cast<QInputDialog*>(QApplication::activeModalWidget())->reject(); });
+    both->click(); // there is no server, so its address is asked for
+    CHECK(shown.message->toPlainText() == QStringLiteral("Dwa"));
+    CHECK(both->isEnabled());
 
     const QTemporaryDir server;
     repository.git({"init", "-q", "--bare", "-b", "main", server.path()});
     repository.git({"remote", "add", "origin", server.path()});
     shown.panel->refresh();
-    REQUIRE(waitFor([&] { return both->isVisible(); }));
-    CHECK(send->text() == QStringLiteral("Wyślij"));
-    CHECK(branch->text() == QStringLiteral("Gałąź: main, commity do wysłania: 1"));
+    REQUIRE(waitFor([&] { return push->text() == QStringLiteral("1"); }));
 
     const auto answer = [](bool yes) {
         QTimer::singleShot(100, [yes] {
@@ -492,7 +497,6 @@ TEST_CASE("The panel commits and sends after consent", "[ui][commit][send]") {
             }
         });
     };
-    shown.message->setPlainText(QStringLiteral("Dwa"));
     answer(false);
     both->click();
     CHECK(shown.message->toPlainText() == QStringLiteral("Dwa")); // neither sent nor committed
@@ -501,8 +505,7 @@ TEST_CASE("The panel commits and sends after consent", "[ui][commit][send]") {
     both->click();
     REQUIRE(waitFor([&] { return shown.result->text() == QStringLiteral("Commity są na serwerze."); }));
     CHECK(repository.git({"--git-dir", server.path(), "log", "-1", "--format=%s", "main"}) == QStringLiteral("Dwa"));
-    CHECK(waitFor([&] { return branch->text() == QStringLiteral("Gałąź: main"); }));
-    CHECK_FALSE(send->isEnabled());
+    CHECK(waitFor([&] { return push->text().isEmpty() && !push->isEnabled(); }));
 }
 
 TEST_CASE("The user is asked about programs and about the author", "[ui][commit]") {
@@ -792,4 +795,229 @@ TEST_CASE("The files of a commit are listed", "[ui][commit][history]") {
     CHECK(commits->size() == 5);
     CHECK(commits->front().description == QStringLiteral("Merged"));
     CHECK(ui::filesOfVersion(root, second).has_value());
+}
+
+TEST_CASE("Branches are listed, made and switched", "[ui][commit][branches]") {
+    const Repository repository;
+    auto state = repository.state();
+    CHECK(state.branches == QStringList{QStringLiteral("main")});
+    CHECK_FALSE(ui::troubleWithBranch(state, QStringLiteral("main")).isEmpty());
+    for (const auto* bad : {"", "a b", "-x", "a..b", "HEAD", "a~1"}) {
+        CAPTURE(bad);
+        CHECK_FALSE(ui::troubleWithBranch(state, QString::fromLatin1(bad)).isEmpty());
+    }
+    repository.write(QStringLiteral("notes.txt"), "mine");
+    REQUIRE(ui::createBranch(state, QStringLiteral("wariant/żółty"), false));
+    state = repository.state();
+    CHECK(state.branch == QStringLiteral("wariant/żółty"));
+    CHECK(state.files.size() == 1); // changes go along
+    REQUIRE(ui::commitFiles(state, state.files, QStringLiteral("Mine"), false));
+    REQUIRE(ui::switchBranch(repository.state(), QStringLiteral("main"), false));
+    CHECK(repository.state().branch == QStringLiteral("main"));
+
+    // What is not committed is never lost.
+    repository.write(QStringLiteral("notes.txt"), "other");
+    const auto refused = ui::switchBranch(repository.state(), QStringLiteral("wariant/żółty"), false);
+    REQUIRE_FALSE(refused);
+    CHECK(refused.error().endsWith(QStringLiteral("notes.txt")));
+    CHECK(repository.state().branch == QStringLiteral("main"));
+
+    // One that is only on the server.
+    repository.git({"remote", "add", "origin", "https://example.com/a.git"});
+    repository.git({"update-ref", "refs/remotes/origin/theirs", "main"});
+    repository.git({"update-ref", "refs/remotes/origin/main", "main"});
+    state = repository.state();
+    CHECK(state.serverBranches == QStringList{QStringLiteral("origin/theirs")});
+    REQUIRE(ui::switchBranch(state, QStringLiteral("origin/theirs"), false));
+    state = repository.state();
+    CHECK(state.branch == QStringLiteral("theirs"));
+    CHECK(state.serverBranch == QStringLiteral("refs/heads/theirs"));
+}
+
+TEST_CASE("Files are rolled back to the last commit", "[ui][commit][rollback]") {
+    const Repository repository;
+    repository.write(QStringLiteral("notes.txt"), "two");
+    repository.write(QStringLiteral("new [1].txt"), "new");
+    QFile::remove(repository.plan);
+    repository.git({"add", "-A"});
+    const auto state = repository.state();
+    REQUIRE(state.files.size() == 3);
+    REQUIRE(ui::rollBack(state, {state.files.begin(), state.files.end()}, false));
+    CHECK(QFile::exists(repository.plan));
+    CHECK(QFile::exists(repository.folder.filePath(QStringLiteral("new [1].txt"))));
+    CHECK(repository.state().files == std::vector<ui::ChangedFile>{{QStringLiteral("new [1].txt"), Kind::New}});
+}
+
+TEST_CASE("Branches and rolling back run programs only with consent", "[ui][commit][branches][rollback]") {
+    const Repository repository;
+    repository.write(QStringLiteral(".gitattributes"), "*.txt filter=trap\n");
+    repository.git({"add", "-A"});
+    repository.git({"commit", "-q", "-m", "Attributes"});
+    for (const auto* setting : {"filter.trap.clean", "filter.trap.smudge"}) {
+        repository.git({"config", QString::fromLatin1(setting), "echo ran >> ran.txt; cat"});
+    }
+    for (const auto* name : {"post-checkout", "post-index-change", "reference-transaction"}) {
+        repository.hook(name);
+    }
+    repository.write(QStringLiteral("notes.txt"), "two");
+    auto state = repository.state();
+    CHECK(state.runs.contains(QStringLiteral("post-checkout")));
+    CHECK(ui::needsPrograms(state));
+    REQUIRE(ui::rollBack(state, state.files, false));
+    REQUIRE(ui::createBranch(state, QStringLiteral("other"), false));
+    REQUIRE(ui::switchBranch(repository.state(), QStringLiteral("main"), false));
+    CHECK_FALSE(repository.ran());
+    REQUIRE(ui::switchBranch(repository.state(), QStringLiteral("other"), true));
+    CHECK(repository.ran());
+}
+
+TEST_CASE("Open files follow the branch", "[ui][commit][branches][scripteditor]") {
+    const Repository repository;
+    repository.write(QStringLiteral("plan.lsp"), "(a)\n");
+    repository.git({"add", "-A"});
+    repository.git({"commit", "-q", "-m", "Script"});
+    repository.git({"switch", "-q", "-c", "other"});
+    repository.write(QStringLiteral("plan.lsp"), "(b)\n");
+    repository.save(lines(5), QStringLiteral("plan.pongo"));
+    repository.save(lines(2), QStringLiteral("more.pongo"));
+    repository.git({"add", "-A"});
+    repository.git({"commit", "-q", "-m", "Other"});
+    QSettings{}.remove(QStringLiteral("scriptEditor"));
+    Shown shown{repository};
+    REQUIRE(shown.window.openDrawingFile(repository.folder.filePath(QStringLiteral("more.pongo"))));
+    auto* page = shown.window.findChild<ui::ScriptEditorPage*>();
+    shown.run("_SCRIPTEDITOR");
+    page->openFile(repository.folder.filePath(QStringLiteral("plan.lsp")));
+    const int script = page->current();
+    auto* branch = shown.panel->findChild<QToolButton*>(QStringLiteral("commitBranch"));
+    REQUIRE(waitFor([&] { return branch->text() == QStringLiteral("other"); }));
+    const auto choose = [&](const char* name) {
+        emit branch->menu()->aboutToShow();
+        for (auto* action : branch->menu()->actions()) {
+            if (action->text() == QLatin1String{name}) {
+                action->trigger();
+                return;
+            }
+        }
+        FAIL("no such branch");
+    };
+    page->findChildren<ui::CodeEdit*>().constLast()->setPlainText(QStringLiteral("(b) (c)\n"));
+    page->findChildren<ui::CodeEdit*>().constLast()->document()->setModified(true);
+    REQUIRE(waitFor([&] { return shown.row("plan.lsp") != nullptr; }));
+    QTimer::singleShot(100, [] {
+        auto* box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
+        for (auto* button : box->buttons()) {
+            if (box->buttonRole(button) == QMessageBox::YesRole) {
+                button->click();
+                return;
+            }
+        }
+    });
+    choose("main"); // the script is saved, and then git refuses
+    REQUIRE(waitFor([&] { return shown.result->text().endsWith(QStringLiteral("plan.lsp")); }));
+    CHECK(branch->text() == QStringLiteral("other"));
+
+    repository.git({"checkout", "-q", "plan.lsp"});
+    shown.panel->refresh();
+    REQUIRE(waitFor([&] { return shown.row("plan.lsp") == nullptr; }));
+    choose("main");
+    REQUIRE(waitFor([&] { return branch->text() == QStringLiteral("main"); }));
+    CHECK(shown.result->text() == QStringLiteral("Jesteś na gałęzi: main"));
+    CHECK(page->text(script) == QStringLiteral("(a)\n"));
+    CHECK(page->isVisible()); // the same tab as before
+    auto* canvas = shown.window.findChild<ui::CanvasWidget*>();
+    REQUIRE(shown.window.openDrawingFile(repository.plan));
+    canvas->selectAll();
+    CHECK(canvas->selectedEntityIds().size() == 1);
+    CHECK_FALSE(shown.window.isWindowModified());
+    QSettings{}.remove(QStringLiteral("scriptEditor"));
+}
+
+TEST_CASE("A drawing is rolled back from the panel", "[ui][commit][rollback]") {
+    const Repository repository;
+    Shown shown{repository};
+    shown.eraseAll();
+    REQUIRE(waitFor([&] { return shown.row("plan.pongo") != nullptr; }));
+    auto* rollBack = shown.panel->findChild<QToolButton*>(QStringLiteral("commitRollBack"));
+    shown.files->setCurrentItem(shown.row("plan.pongo"));
+    QTimer::singleShot(100, [] { qobject_cast<QDialog*>(QApplication::activeModalWidget())->reject(); });
+    rollBack->click();
+    CHECK(shown.window.isWindowModified());
+    QTimer::singleShot(100, [] { qobject_cast<QDialog*>(QApplication::activeModalWidget())->accept(); }); // the chosen file is ticked
+    rollBack->click();
+    REQUIRE(waitFor([&] { return shown.row("plan.pongo") == nullptr; }));
+    CHECK_FALSE(shown.window.isWindowModified());
+    auto* canvas = shown.window.findChild<ui::CanvasWidget*>();
+    canvas->selectAll();
+    CHECK(canvas->selectedEntityIds().size() == 1);
+    CHECK_FALSE(rollBack->isEnabled());
+}
+
+TEST_CASE("Changes of a file open in a tab", "[ui][commit][difference]") {
+    const Repository repository;
+    repository.write(QStringLiteral("plan.lsp"), "(a)\n(b)\n(c)\n(d)\n");
+    repository.git({"add", "-A"});
+    repository.git({"commit", "-q", "-m", "Script"});
+    repository.write(QStringLiteral("plan.lsp"), "(a)\n(x)\n(y)\n(c)\n");
+    repository.save(lines(3), QStringLiteral("plan.pongo"));
+    QFile::remove(repository.folder.filePath(QStringLiteral("notes.txt")));
+    Shown shown{repository};
+    REQUIRE(waitFor([&] { return shown.row("plan.lsp") != nullptr; }));
+    const auto* tabs = shown.window.findChild<QTabBar*>(QStringLiteral("drawingTabs"));
+    const int before = tabs->count();
+    const auto open = [&](const char* name) {
+        shown.files->setCurrentItem(shown.row(name));
+        emit shown.files->itemDoubleClicked(shown.row(name), 0);
+    };
+    open("plan.lsp");
+    auto* page = shown.window.findChild<ui::DifferencePage*>();
+    REQUIRE(page != nullptr);
+    CHECK(page->isVisible());
+    CHECK(shown.panel->isVisible());
+    CHECK(tabs->count() == before + 1);
+    CHECK(tabs->tabText(tabs->currentIndex()) == QStringLiteral("Zmiany: plan.lsp"));
+    const auto* left = page->findChild<QPlainTextEdit*>(QStringLiteral("linesBefore"));
+    const auto* right = page->findChild<QPlainTextEdit*>(QStringLiteral("linesNow"));
+    REQUIRE(waitFor([&] { return !left->toPlainText().isEmpty(); }));
+    CHECK(left->toPlainText() == QStringLiteral("(a)\n(b)\n\n(c)\n(d)"));
+    CHECK(right->toPlainText() == QStringLiteral("(a)\n(x)\n(y)\n(c)\n"));
+    page->findChild<QToolButton*>(QStringLiteral("differenceNext"))->click();
+    CHECK(left->textCursor().blockNumber() == 4);
+
+    // The same tab shows a drawing.
+    open("plan.pongo");
+    CHECK(tabs->count() == before + 1);
+    auto* changes = page->findChild<QTreeWidget*>(QStringLiteral("differenceChanges"));
+    REQUIRE(waitFor([&] { return changes->topLevelItemCount() == 1; }));
+    const auto* now = page->findChild<QWidget*>(QStringLiteral("drawingNow"));
+    const auto* then = page->findChild<QWidget*>(QStringLiteral("drawingBefore"));
+    const auto green = ui::ComparedLook::colors(true).there;
+    page->findChild<QToolButton*>(QStringLiteral("differenceNext"))->click();
+    REQUIRE(changes->selectedItems().size() == 1);
+    const auto picture = const_cast<QWidget*>(now)->grab().toImage();
+    CHECK(picture.pixelColor(picture.width() / 2, picture.height() / 2) == green);
+    const auto old = const_cast<QWidget*>(then)->grab().toImage();
+    CHECK(old.pixelColor(old.width() / 2, old.height() / 2) != green);
+
+    open("notes.txt");
+    REQUIRE(waitFor([&] { return left->toPlainText() == QStringLiteral("one"); }));
+    CHECK(right->toPlainText().isEmpty());
+    shown.run("_CLOSE");
+    CHECK(tabs->count() == before);
+    CHECK(shown.window.findChild<ui::CanvasWidget*>()->isVisible());
+}
+
+TEST_CASE("Pushing asks for a server when there is none", "[ui][commit][send]") {
+    const Repository repository;
+    Shown shown{repository};
+    auto* push = shown.panel->findChild<QToolButton*>(QStringLiteral("commitSend"));
+    REQUIRE(waitFor([&] { return push->isVisible(); }));
+    QTimer::singleShot(100, [] {
+        auto* address = qobject_cast<QInputDialog*>(QApplication::activeModalWidget());
+        address->setTextValue(QStringLiteral("https://127.0.0.1:1/a.git")); // nobody answers there
+        address->accept();
+    });
+    push->click();
+    CHECK(waitFor([&] { return shown.result->text().startsWith(QStringLiteral("Git zgłosił")); }));
+    CHECK(repository.state().server == QStringLiteral("origin"));
 }

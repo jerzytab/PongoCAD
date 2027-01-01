@@ -754,7 +754,7 @@ void MainWindow::setupMenuBar() {
     menuParametric->addSeparator();
     addMenuItem(menuParametric, tl("&Remove from Selected"), QStringLiteral("DELCONSTRAINT"));
 
-    addMapMenu(mb);
+    auto* menuMapa = addMapMenu(mb);
 
     // 10. Okno
     auto* menuOkno = mb->addMenu(tl("&Window"));
@@ -792,6 +792,7 @@ void MainWindow::setupMenuBar() {
         menuEdycja->menuAction(),
         menuWidok->menuAction(),
         menuWstaw->menuAction(),
+        menuMapa->menuAction(),
         menuFormat->menuAction(),
         menuNarzedzia->menuAction(),
         menuRysuj->menuAction(),

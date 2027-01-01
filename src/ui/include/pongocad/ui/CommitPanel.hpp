@@ -5,9 +5,11 @@
 #include <pongocad/ui/PastChange.hpp>
 
 #include <QDockWidget>
+#include <QElapsedTimer>
 #include <QThreadPool>
 
 #include <atomic>
+#include <expected>
 #include <functional>
 #include <map>
 #include <memory>
@@ -19,6 +21,7 @@ class QPlainTextEdit;
 class QPushButton;
 class QStackedWidget;
 class QTimer;
+class QToolButton;
 class QTreeWidget;
 class QTreeWidgetItem;
 
@@ -27,10 +30,12 @@ namespace pongocad::ui {
 class DifferenceText;
 class PastDifferences;
 class RepositoryHint;
+struct DrawingDifference;
+struct LinesDifference;
 
 /// COMMIT: the files that have changed in the repository of the drawing or
 /// script at hand, what has changed in each of them, and a commit of the chosen
-/// ones. Git works in the background.
+/// ones; also the branches. Git works in the background.
 class CommitPanel final : public QDockWidget {
     Q_OBJECT
 
@@ -41,10 +46,12 @@ public:
         std::function<std::optional<core::model::Document>(const QString& path)> document;
         /// The same for a script.
         std::function<std::optional<QString>(const QString& path)> text;
-        std::function<void(const QString& path)> openScript;
+        /// Beside the one in the last commit.
+        std::function<void(const QString& root, const ChangedFile& file)> showDifference;
         std::function<bool(const QString& root)> isTrusted;
-        /// Whether the programs of the repository may run; none: no commit.
-        std::function<std::optional<bool>(const RepositoryState&)> allowPrograms;
+        /// Whether the programs of the repository may run; none: nothing is done. Not
+        /// every work can do without them.
+        std::function<std::optional<bool>(const RepositoryState&, bool canDoWithout)> allowPrograms;
         /// The same for sending, where there is no way without them.
         std::function<bool(const RepositoryState&)> allowSending;
         /// False when git does not know the author and the user has not told.
@@ -55,7 +62,15 @@ public:
         std::function<void()> saveFile; ///< the one at hand, which has no file yet
         std::function<void()> create;   ///< a repository in the folder of the file
         std::function<void()> help;
-        std::function<void(const QString& root)> addServer;
+        std::function<bool(const QString& root)> addServer; ///< asks; false: there is none
+        std::function<std::optional<QString>(const RepositoryState&)> nameBranch; ///< a new one
+        /// Which of the changed files to roll back; `chosen` is the one at hand.
+        std::function<std::vector<ChangedFile>(const std::vector<ChangedFile>& files, const QString& chosen)> chooseForRollBack;
+        /// Saves the open files of the repository, once the user agrees.
+        std::function<bool(const QString& root)> saveAll;
+        std::function<void()> filesMayChange; ///< git is about to write
+        /// It has written. The `given` ones are read again even when they have changes that are not saved.
+        std::function<void(const QStringList& given)> filesChanged;
         std::function<void()> committed;
         std::function<void(bool any)> waiting; ///< drawings or scripts that could be committed
     };
@@ -77,9 +92,7 @@ public:
     void waitUntilRead();
 
 private:
-    struct Contents;
-    struct TextContents;
-
+    [[nodiscard]] QWidget* createTools();
     [[nodiscard]] QWidget* createFiles();
     [[nodiscard]] QWidget* createDetails();
     [[nodiscard]] QWidget* createMessage();
@@ -95,12 +108,25 @@ private:
     void updateButtons();
     void choiceChanged();
     void readContents();
-    void showContents(std::shared_ptr<const Contents> contents);
+    void showDrawing(std::shared_ptr<const DrawingDifference> contents);
     void readText(const ChangedFile& file);
-    void showText(const TextContents& contents);
+    void showText(const LinesDifference& contents);
+    void showDifference();
+    void fillBranches();
     void showResult(const QString& text);
+    /// The questions let other events in, so the panel is busy already while
+    /// `work` asks. False from it: nothing was begun.
+    void begin(const std::function<bool()>& work);
     void commit(bool andSend);
     [[nodiscard]] bool beginCommit(bool andSend);
+    void rollBack();
+    void switchTo(const QString& branch);
+    void addBranch();
+    using Work = std::function<std::expected<void, QString>(const RepositoryState& state, bool trusted)>;
+    void changeFiles(bool trusted, Work work, const QStringList& given, const QString& said);
+    [[nodiscard]] std::optional<bool> askForPrograms(bool canDoWithout);
+    /// Asks for a server; then the repository is read again and `next` done.
+    void addServerAnd(std::function<void()> next);
     void send();
     void sent(const std::expected<void, QString>& done);
     void committed(const std::expected<void, QString>& done, bool andSend);
@@ -111,16 +137,19 @@ private:
     RepositoryState state_{};
     QString trouble_{};
     std::map<QString, bool> ticks_{}; ///< by the user
+    QElapsedTimer ticked_{}; ///< since the last tick
     bool reading_{false};
     bool again_{false}; ///< something has changed while reading
-    bool committing_{false}; ///< or sending
+    bool committing_{false}; ///< or doing something else with git
+    std::function<void()> next_{}; ///< once the repository is read again
     bool sending_{false};
     QString chosen_{}; ///< the name of the file with details
     std::atomic<bool> stop_{false};
     std::atomic<bool> stopSending_{false};
     std::atomic<int> askedContents_{0};
-    std::shared_ptr<const Contents> contents_{};
+    std::shared_ptr<const DrawingDifference> contents_{};
     QTimer* wait_{nullptr};
+    QWidget* tools_{nullptr};
     QWidget* main_{nullptr};
     QLabel* about_{nullptr};
     RepositoryHint* hint_{nullptr}; ///< in place of all the rest
@@ -131,10 +160,12 @@ private:
     DifferenceText* lines_{nullptr};
     QPlainTextEdit* message_{nullptr};
     QLabel* result_{nullptr};
-    QLabel* branch_{nullptr};
+    QToolButton* rollBack_{nullptr};
+    QToolButton* difference_{nullptr};
+    QToolButton* branch_{nullptr};
     QPushButton* commit_{nullptr};
     QPushButton* commitAndSend_{nullptr};
-    QPushButton* send_{nullptr}; ///< also adds a server and gives up sending
+    QToolButton* send_{nullptr}; ///< also gives up sending
     QThreadPool pool_; ///< the last one: its work uses the others
 };
 

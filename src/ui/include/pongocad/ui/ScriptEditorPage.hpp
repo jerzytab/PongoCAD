@@ -77,6 +77,8 @@ public:
     /// A script that is not in a file yet; `path` is where it would be.
     void openCopy(const QString& path, const QByteArray& bytes);
     bool save(int index, bool elsewhere);
+    /// The file has changed on the disk. What was not saved is lost, but can be undone.
+    void reload(int index);
     void closeFile(int index);
     void moveFile(int from, int to);
     void undo();

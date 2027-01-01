@@ -9,6 +9,7 @@
 #include <pongocad/tools/CommandCatalog.hpp>
 #include <pongocad/ui/CadIcons.hpp>
 #include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/DifferencePage.hpp>
 
 #include <pongocad/ui/DrawingDraft.hpp>
 #include "MainWindowShared.hpp"
@@ -192,6 +193,7 @@ void MainWindow::showTab(int tab) {
         case TabKind::Drawing: switchToDrawingTab(index); break;
         case TabKind::Script: switchToScript(index); break;
         case TabKind::Settings: switchToSettingsTab(); break;
+        case TabKind::Difference: switchToDifference(); break;
     }
 }
 
@@ -201,6 +203,7 @@ void MainWindow::closeTab(int tab) {
         case TabKind::Drawing: (void)closeDrawing(index); break;
         case TabKind::Script: scriptEditor_->closeFile(index); break;
         case TabKind::Settings: closeSettings(); break;
+        case TabKind::Difference: closeDifference(); break;
     }
 }
 
@@ -228,11 +231,13 @@ void MainWindow::addMissingTabs() {
     };
     fill(TabKind::Drawing, static_cast<int>(drawings_.size()), TabKind::Drawing);
     fill(TabKind::Script, scriptEditor_ != nullptr ? scriptEditor_->count() : 0, TabKind::Drawing);
-    const auto settings = std::ranges::find(tabOrder_, TabKind::Settings);
-    if (settingsOpen_ && settings == tabOrder_.end()) {
-        tabOrder_.push_back(TabKind::Settings);
-    } else if (!settingsOpen_ && settings != tabOrder_.end()) {
-        tabOrder_.erase(settings);
+    for (const auto& [kind, open] : {std::pair{TabKind::Settings, settingsOpen_}, std::pair{TabKind::Difference, differenceOpen_}}) {
+        const auto tab = std::ranges::find(tabOrder_, kind);
+        if (open && tab == tabOrder_.end()) {
+            tabOrder_.push_back(kind);
+        } else if (!open && tab != tabOrder_.end()) {
+            tabOrder_.erase(tab);
+        }
     }
 }
 
@@ -276,6 +281,7 @@ void MainWindow::refreshDrawingTabs() {
     showPaneTitles();
     const bool onStart = centralStack_ == nullptr || centralStack_->currentWidget() == startPageWidget_;
     const int shown = isSettingsShown() ? tabFor(TabKind::Settings)
+        : isDifferenceShown()           ? tabFor(TabKind::Difference)
         : isScriptShown()               ? tabFor(TabKind::Script, scriptEditor_->current())
                                         : tabFor(TabKind::Drawing, activeDocTabIndex_);
     drawingTabs_->setCurrentIndex(onStart ? 0 : std::max(0, shown));
@@ -286,6 +292,7 @@ QString MainWindow::tabText(int tab) const {
     switch (kind) {
         case TabKind::Drawing: return withoutMnemonics(drawingName(index)) + (isDrawingModified(index) ? QStringLiteral("*") : QString{});
         case TabKind::Script: return withoutMnemonics(scriptEditor_->name(index)) + (scriptEditor_->isModified(index) ? QStringLiteral(" •") : QString{});
+        case TabKind::Difference: return withoutMnemonics(tl("Changes: %1").arg(differencePage_->name()));
         case TabKind::Settings: break;
     }
     return tl("Settings");
@@ -299,6 +306,7 @@ QString MainWindow::tabTip(int tab) const {
             return path ? QDir::toNativeSeparators(toQString(*path)) : tl("The drawing is not saved");
         }
         case TabKind::Script: return scriptEditor_->tip(index);
+        case TabKind::Difference: return QDir::toNativeSeparators(differencePage_->path());
         case TabKind::Settings: break;
     }
     return tl("Program settings");
@@ -512,6 +520,7 @@ bool MainWindow::closeDrawing(int docIndex) {
     const bool onStart = centralStack_->currentWidget() == startPageWidget_;
     const bool onSettings = isSettingsShown();
     const bool onScript = isScriptShown();
+    const bool onDifference = isDifferenceShown();
     int back = activeDocTabIndex_;
     if (docIndex == activeDocTabIndex_) {
         canvasWidget_->finishTextEditing(); // may be a change
@@ -560,6 +569,8 @@ bool MainWindow::closeDrawing(int docIndex) {
         switchToStartTab();
     } else if (onSettings) {
         switchToSettingsTab();
+    } else if (onDifference) {
+        switchToDifference();
     } else if (onScript) {
         switchToScript(scriptEditor_->current());
     }

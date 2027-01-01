@@ -157,6 +157,12 @@ const char* svgIconName(CadIconId id) {
         case CadIconId::History: return "history";
         case CadIconId::Commit: return "commit";
         case CadIconId::CommitWaiting: return "commit-waiting";
+        case CadIconId::Refresh: return "refresh";
+        case CadIconId::RollBack: return "roll-back";
+        case CadIconId::Branch: return "branch";
+        case CadIconId::Push: return "push";
+        case CadIconId::PreviousChange: return "previous-change";
+        case CadIconId::NextChange: return "next-change";
         case CadIconId::ETransmit: return "file-transmit";
         case CadIconId::FileCloseAll: return "file-close-all";
         case CadIconId::Package: return "package";

@@ -197,6 +197,12 @@ TEST_CASE("A script takes text in the console and objects from the drawing", "[s
     CHECK(desk.waitForText("Zawór b 2 1 False"));
 }
 
+TEST_CASE("The window closes while a script waits for an answer", "[scripts]") {
+    Desk desk;
+    desk.window.loadScripts({desk.file("a.py", "import pongocad as pc\npc.ask_text('Nazwa')\n")});
+    CHECK(desk.wait([&] { return desk.prompt() == QStringLiteral("Nazwa:"); }));
+}
+
 TEST_CASE("An error is told in the console and the drawing stays", "[scripts]") {
     Desk desk;
     desk.window.loadScripts({desk.file("a.py", "import pongocad as pc\npc.add_line((0, 0), (1, 1))\nboom\n")});

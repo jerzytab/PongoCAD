@@ -1,6 +1,7 @@
 #include <pongocad/ui/GitChanges.hpp>
 
 #include "Git.hpp"
+#include "GitPrograms.hpp"
 #include "Translated.hpp"
 
 #include <QDir>
@@ -19,66 +20,6 @@ namespace pongocad::ui {
 namespace {
 
 using Kind = ChangedFile::Kind;
-
-QStringList words(const char* text) { return QString::fromLatin1(text).split(QLatin1Char{' '}); }
-
-QStringList partsOf(const QByteArray& output) { return QString::fromUtf8(output).split(QChar{0}, Qt::SkipEmptyParts); }
-
-/// Settings of the repository itself that name programs, and how to go without them.
-struct OwnPrograms {
-    QStringList names{};
-    QStringList without{};
-    bool signs{false};
-};
-
-std::expected<OwnPrograms, QString> ownPrograms(const QString& root, const std::atomic<bool>* stop) {
-    const auto listed = askGit({
-        .folder = root,
-        .arguments = words("config -z --show-scope --get-regexp") << QStringLiteral(R"(^(filter\..*\.(clean|smudge|process)|gpg\..*(program|command))$)"),
-        .alsoFine = 1, // there are none
-        .stop = stop,
-    });
-    if (!listed) {
-        return std::unexpected{listed.error()};
-    }
-    OwnPrograms out;
-    const auto parts = QString::fromUtf8(*listed).split(QChar{0});
-    for (qsizetype i = 0; i + 1 < parts.size(); i += 2) {
-        const auto& scope = parts[i];
-        if (scope != QStringLiteral("local") && scope != QStringLiteral("worktree")) {
-            continue; // chosen by the user for the whole computer
-        }
-        const auto key = parts[i + 1].section(QLatin1Char{'\n'}, 0, 0);
-        out.names << key;
-        if (key.startsWith(QStringLiteral("gpg."))) {
-            out.signs = true;
-            continue;
-        }
-        if (key.contains(QLatin1Char{'='})) { // "-c" would take it for another setting, and the program would run
-            return std::unexpected{tl("The settings of this repository are not safe to use: %1").arg(key)};
-        }
-        out.without << QStringLiteral("-c") << key + QLatin1Char{'='};
-        out.without << QStringLiteral("-c") << key.left(key.lastIndexOf(QLatin1Char{'.'})) + QStringLiteral(".required=false");
-    }
-    return out;
-}
-
-QStringList hooksOf(const QString& root, const QStringList& wanted, const std::atomic<bool>* stop) {
-    const auto folder = askGit({.folder = root, .arguments = words("rev-parse --git-path hooks"), .stop = stop});
-    if (!folder) {
-        return {folder.error()}; // not known, so ask
-    }
-    const auto name = QString::fromUtf8(*folder).trimmed();
-    const QDir hooks{QDir{root}.absoluteFilePath(name)};
-#ifdef _WIN32
-    if (name.startsWith(QLatin1Char{'/'}) && !hooks.exists()) { // a path of MSYS2 or Cygwin
-        return {name};
-    }
-#endif
-    QStringList out;
-    std::ranges::copy_if(wanted, std::back_inserter(out), [&](const QString& name) { return hooks.exists(name); });
-    return out;
-}
 
 bool isOnNetwork(const QString& address) {
     static const QRegularExpression kNetwork{QStringLiteral(R"(^(https?://|ssh://|\w[\w.-]*@\w[\w.-]*:)[^\s-])"), QRegularExpression::CaseInsensitiveOption};
@@ -138,6 +79,26 @@ void readServer(RepositoryState& state, const std::atomic<bool>* stop) {
             state.sendingRuns << (address.isEmpty() ? state.server : address);
         }
     }
+}
+
+void readBranches(RepositoryState& state, const std::atomic<bool>* stop) {
+    const auto listed = askGit({.folder = state.root, .arguments = words("for-each-ref --format=%(refname) refs/heads refs/remotes"), .stop = stop});
+    if (!listed) {
+        return;
+    }
+    const auto here = QStringLiteral("refs/heads/");
+    const auto there = QStringLiteral("refs/remotes/");
+    QStringList onServer;
+    for (const auto& name : QString::fromUtf8(*listed).split(QLatin1Char{'\n'}, Qt::SkipEmptyParts)) {
+        if (name.startsWith(here)) {
+            state.branches << name.sliced(here.size());
+        } else if (!name.endsWith(QStringLiteral("/HEAD"))) { // that one only points at another
+            onServer << name.sliced(there.size());
+        }
+    }
+    std::ranges::copy_if(onServer, std::back_inserter(state.serverBranches), [&](const QString& name) {
+        return !state.branches.contains(name.section(QLatin1Char{'/'}, 1));
+    });
 }
 
 /// One entry of `git status --porcelain=v2`, a header or a file.
@@ -226,9 +187,10 @@ std::expected<RepositoryState, QString> readRepository(
     }
     std::ranges::sort(state.files, {}, &ChangedFile::name);
     state.runs = hooksOf(
-        state.root, words("pre-commit prepare-commit-msg commit-msg post-commit post-index-change reference-transaction pre-auto-gc post-rewrite"), stop
+        state.root, words("pre-commit prepare-commit-msg commit-msg post-commit post-index-change reference-transaction pre-auto-gc post-rewrite post-checkout"), stop
     ) + programs->names;
     readServer(state, stop);
+    readBranches(state, stop);
     return state;
 }
 
@@ -246,8 +208,7 @@ std::expected<void, QString> commitFiles(
     }
     QStringList before = words("-c gc.auto=0 -c maintenance.auto=false");
     if (!trusted) {
-        before << programs->without << QStringLiteral("-c")
-               << QStringLiteral("core.hooksPath=") + QDir{state.root}.filePath(QStringLiteral(".git/no-hooks/none"));
+        before << withoutPrograms(state.root, *programs);
     }
     const auto namesOf = [&](auto wanted) {
         QByteArray names;
@@ -294,7 +255,7 @@ std::expected<void, QString> sendCommits(const RepositoryState& state, const std
     }
     const auto& trouble = done.error();
     if (trouble.contains(QStringLiteral("fetch first")) || trouble.contains(QStringLiteral("non-fast-forward"))) {
-        return std::unexpected{tl("The server has commits that are not on this computer yet, so nothing was sent. Get them in a program for git first.")};
+        return std::unexpected{tl("The server has commits that are not on this computer yet, so nothing was pushed. Get them in a program for git first.")};
     }
     return std::unexpected{trouble};
 }

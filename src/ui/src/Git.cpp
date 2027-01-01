@@ -32,7 +32,7 @@ std::expected<QByteArray, QString> askGit(const GitCall& call) {
     environment.insert(QStringLiteral("GIT_NO_LAZY_FETCH"), QStringLiteral("1"));
     // Without "ext" and the like, which run whatever the address says.
     environment.insert(QStringLiteral("GIT_ALLOW_PROTOCOL"), call.network ? QStringLiteral("https:http:ssh:git:file") : QStringLiteral("no-protocol"));
-    if (call.network) {
+    if (call.network || call.inEnglish) {
         environment.insert(QStringLiteral("LC_ALL"), QStringLiteral("C.UTF-8")); // the answer is looked into
     }
     git.setProcessEnvironment(environment);

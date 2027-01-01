@@ -1,6 +1,8 @@
 // COMMIT: the changes of the repository in which the drawing lies.
 
 #include <pongocad/ui/CommitPanel.hpp>
+#include <pongocad/ui/DifferencePage.hpp>
+#include <pongocad/ui/GitBranches.hpp>
 #include <pongocad/ui/GitVersions.hpp>
 #include <pongocad/ui/HistoryPanel.hpp>
 #include <pongocad/ui/HelpView.hpp>
@@ -10,6 +12,7 @@
 #include <pongocad/ui/CadIcons.hpp>
 
 #include "MainWindowShared.hpp"
+#include "RollBackDialog.hpp"
 #include "Translated.hpp"
 
 #include <QAction>
@@ -45,20 +48,11 @@ void trust(const QString& root) {
 void MainWindow::setupCommit() {
     commitPanel_ = new CommitPanel{
         {
-            .document = [this](const QString& path) -> std::optional<core::model::Document> {
-                const int open = findOpenDrawing(toPath(path));
-                if (open < 0) {
-                    return std::nullopt;
-                }
-                return open == activeDocTabIndex_ ? drawing() : drawings_[static_cast<std::size_t>(open)].document;
-            },
-            .text = [this](const QString& path) {
-                const int open = scriptEditor_->find(path);
-                return open >= 0 ? std::optional{scriptEditor_->text(open)} : std::nullopt;
-            },
-            .openScript = [this](const QString& path) { openScript(path); },
+            .document = [this](const QString& path) { return openDocument(path); },
+            .text = [this](const QString& path) { return openText(path); },
+            .showDifference = [this](const QString& root, const ChangedFile& file) { showDifferenceOf(root, file); },
             .isTrusted = [](const QString& root) { return QSettings{}.value(kTrustedKey).toStringList().contains(root); },
-            .allowPrograms = [this](const RepositoryState& state) { return allowPrograms(state); },
+            .allowPrograms = [this](const RepositoryState& state, bool canDoWithout) { return allowPrograms(state, canDoWithout); },
             .allowSending = [this](const RepositoryState& state) { return allowSending(state); },
             .askAuthor = [this](const QString& root) { return askAuthor(root); },
             .save = [this](const QStringList& paths) { return saveOpenFiles(paths); },
@@ -70,10 +64,18 @@ void MainWindow::setupCommit() {
             .saveFile = [this] { saveFileInView(); },
             .create = [this] { createRepositoryHere(); },
             .help = [this] { helpWithGit(); },
-            .addServer = [this](const QString& root) { askForServer(root); },
+            .addServer = [this](const QString& root) { return askForServer(root); },
+            .nameBranch = [this](const RepositoryState& state) { return askForBranch(state); },
+            .chooseForRollBack = [this](const std::vector<ChangedFile>& files, const QString& chosen) { return askForRollBack(files, chosen, this); },
+            .saveAll = [this](const QString& root) { return saveFilesOf(root); },
+            .filesMayChange = [this] { noteOpenFiles(); },
+            .filesChanged = [this](const QStringList& given) { readChangedFiles(given); },
             .committed = [this] {
                 historyPanel_->refresh();
                 scriptEditor_->readCommitted();
+                if (isDifferenceShown()) {
+                    differencePage_->refresh();
+                }
             },
             .waiting = [this](bool any) {
                 commitAction_->setIcon(CadIcons::icon(any ? CadIconId::CommitWaiting : CadIconId::Commit, 20));
@@ -89,6 +91,9 @@ void MainWindow::setupCommit() {
         if (state == Qt::ApplicationActive) { // files may have been changed by another program
             commitPanel_->refresh();
             scriptEditor_->readCommitted();
+            if (isDifferenceShown()) {
+                differencePage_->refresh();
+            }
         }
     });
 }
@@ -107,9 +112,12 @@ void MainWindow::toggleCommit() {
 }
 
 void MainWindow::followRepository() {
-    if (commitPanel_ == nullptr || scriptEditor_ == nullptr) {
-        return;
+    if (commitPanel_ != nullptr && scriptEditor_ != nullptr) {
+        commitPanel_->setFile(fileInView(), unsavedFiles());
     }
+}
+
+QStringList MainWindow::unsavedFiles() const {
     QStringList unsaved;
     for (int i = 0; i < static_cast<int>(drawings_.size()); ++i) {
         if (const auto& path = drawingPath(i); path && isDrawingModified(i)) {
@@ -121,28 +129,28 @@ void MainWindow::followRepository() {
             unsaved << path;
         }
     }
-    commitPanel_->setFile(fileInView(), unsaved);
+    return unsaved;
 }
 
-std::optional<bool> MainWindow::allowPrograms(const RepositoryState& state) {
-    QMessageBox box{QMessageBox::Question, QStringLiteral("Commit"), tl("This repository has programs of its own that run with a commit. Run them only if you trust where it comes from."), QMessageBox::NoButton, this};
+std::optional<bool> MainWindow::allowPrograms(const RepositoryState& state, bool canDoWithout) {
+    QMessageBox box{QMessageBox::Question, QStringLiteral("Commit"), tl("This repository has programs of its own that git runs with this. Run them only if you trust where it comes from."), QMessageBox::NoButton, this};
     box.setObjectName(QStringLiteral("allowPrograms"));
     box.setTextFormat(Qt::PlainText);
     box.setInformativeText(QStringLiteral("%1\n%2").arg(QDir::toNativeSeparators(state.root), state.runs.join(QStringLiteral(", "))));
     const auto* run = box.addButton(tl("Run Them Always"), QMessageBox::YesRole);
-    auto* without = box.addButton(tl("Commit Without Them"), QMessageBox::NoRole);
-    box.addButton(tl("Cancel"), QMessageBox::RejectRole);
-    box.setDefaultButton(without);
+    auto* without = canDoWithout ? box.addButton(tl("Go On Without Them"), QMessageBox::NoRole) : nullptr;
+    auto* cancel = box.addButton(tl("Cancel"), QMessageBox::RejectRole);
+    box.setDefaultButton(canDoWithout ? without : cancel);
     box.exec();
     if (box.clickedButton() == run) {
         trust(state.root);
         return true;
     }
-    return box.clickedButton() == without ? std::optional{false} : std::nullopt;
+    return without != nullptr && box.clickedButton() == without ? std::optional{false} : std::nullopt;
 }
 
 bool MainWindow::allowSending(const RepositoryState& state) {
-    QMessageBox box{QMessageBox::Question, tl("Sending Commits"), tl("This repository names programs, or a place on this computer, that sending makes run. Go on only if you trust where it comes from."), QMessageBox::NoButton, this};
+    QMessageBox box{QMessageBox::Question, tl("Pushing Commits"), tl("This repository names programs, or a place on this computer, that pushing makes run. Go on only if you trust where it comes from."), QMessageBox::NoButton, this};
     box.setObjectName(QStringLiteral("allowSending"));
     box.setTextFormat(Qt::PlainText);
     box.setInformativeText(QStringLiteral("%1\n%2").arg(QDir::toNativeSeparators(state.root), state.sendingRuns.join(QStringLiteral(", "))));
@@ -156,7 +164,7 @@ bool MainWindow::allowSending(const RepositoryState& state) {
     return true;
 }
 
-void MainWindow::askForServer(const QString& root) {
+bool MainWindow::askForServer(const QString& root) {
     QString address;
     while (true) {
         bool accepted = false;
@@ -164,15 +172,55 @@ void MainWindow::askForServer(const QString& root) {
             this, tl("Add Server"), tl("The address of an empty repository on a server, for example https://github.com/name/drawings.git"), QLineEdit::Normal, address, &accepted
         ).trimmed();
         if (!accepted) {
-            return;
+            return false;
         }
         const auto done = addServer(root, address);
         if (done) {
             commitPanel_->refresh();
-            return;
+            return true;
         }
         QMessageBox::warning(this, tl("Add Server"), done.error());
     }
+}
+
+std::optional<QString> MainWindow::askForBranch(const RepositoryState& state) {
+    QString name;
+    while (true) {
+        bool accepted = false;
+        name = QInputDialog::getText(
+            this, tl("New Branch"), tl("The branch begins with the last commit of %1, and your changes go with you. Its name, for example variant-2:").arg(state.branch), QLineEdit::Normal, name, &accepted
+        ).trimmed();
+        if (!accepted) {
+            return std::nullopt;
+        }
+        const auto trouble = troubleWithBranch(state, name);
+        if (trouble.isEmpty()) {
+            return name;
+        }
+        QMessageBox::warning(this, tl("New Branch"), trouble);
+    }
+}
+
+bool MainWindow::saveFilesOf(const QString& root) {
+    QStringList paths;
+    QStringList names;
+    for (const auto& path : unsavedFiles()) {
+        const auto name = QDir{root}.relativeFilePath(QFileInfo{path}.canonicalFilePath());
+        if (!name.startsWith(QStringLiteral("..")) && !QDir::isAbsolutePath(name)) {
+            paths << path;
+            names << QDir::toNativeSeparators(name);
+        }
+    }
+    if (paths.isEmpty()) {
+        return true;
+    }
+    QMessageBox box{QMessageBox::Question, QStringLiteral("Git"), tl("These files have unsaved changes. Save them first?"), QMessageBox::NoButton, this};
+    box.setTextFormat(Qt::PlainText);
+    box.setInformativeText(names.join(QLatin1Char{'\n'}));
+    const auto* save = box.addButton(tl("Save"), QMessageBox::YesRole);
+    box.addButton(tl("Cancel"), QMessageBox::RejectRole);
+    box.exec();
+    return box.clickedButton() == save && saveOpenFiles(paths);
 }
 
 bool MainWindow::askAuthor(const QString& root) {
@@ -217,8 +265,8 @@ void MainWindow::forgetPastChange() {
 }
 
 bool MainWindow::saveOpenFiles(const QStringList& paths) {
+    const auto goBack = wayBack();
     const int shown = activeDocTabIndex_;
-    const bool onScript = isScriptShown();
     bool saved = true;
     for (const auto& path : paths) {
         if (const int script = scriptEditor_->find(path); script >= 0) {
@@ -241,10 +289,7 @@ bool MainWindow::saveOpenFiles(const QStringList& paths) {
         }
     }
     if (saved && shown >= 0 && shown != activeDocTabIndex_) {
-        switchToDrawingTab(shown);
-        if (onScript) {
-            switchToScript(scriptEditor_->current());
-        }
+        goBack();
     }
     return saved;
 }
@@ -259,7 +304,7 @@ void MainWindow::addGitMenu(QMenu* menu) {
         });
     };
     addMenuItem(git, QStringLiteral("Co&mmit"), QStringLiteral("COMMIT"), CadIconId::Commit);
-    add(CadIconId::ETransmit, tl("&Send Commits"), [this] { commitPanel_->sendWaiting(); });
+    add(CadIconId::Push, tl("&Push Commits"), [this] { commitPanel_->sendWaiting(); });
     addMenuItem(git, tl("&History"), QStringLiteral("HISTORY"), CadIconId::History);
     git->addAction(CadIcons::icon(CadIconId::FileCompare, 16), tl("Compare with the &Last Commit"), this, [this] { compareWithCommitted(); });
     git->addSeparator();

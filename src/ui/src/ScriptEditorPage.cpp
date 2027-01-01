@@ -352,6 +352,27 @@ bool ScriptEditorPage::save(int index, bool elsewhere) {
     return true;
 }
 
+void ScriptEditorPage::reload(int index) {
+    auto& page = pages_[static_cast<std::size_t>(index)];
+    QFile file{page.path};
+    if (!file.open(QIODevice::ReadOnly)) {
+        questions_.tell(tl("The file %1 cannot be read.").arg(QDir::toNativeSeparators(page.path)));
+        return;
+    }
+    page.onDisk = file.readAll();
+    const auto [text, utf8] = decodedText(page.onDisk);
+    page.utf8 = utf8;
+    page.crlf = page.onDisk.contains("\r\n");
+    const int line = page.edit->textCursor().blockNumber();
+    QTextCursor all{page.edit->document()};
+    all.select(QTextCursor::Document);
+    all.insertText(text);
+    page.edit->setTextCursor(QTextCursor{page.edit->document()->findBlockByNumber(std::min(line, page.edit->blockCount() - 1))});
+    page.edit->document()->setModified(false);
+    readCommitted(page);
+    actions_.changed();
+}
+
 void ScriptEditorPage::closeFile(int index) {
     if (index < 0 || index >= static_cast<int>(pages_.size())) {
         return;

@@ -1,3 +1,4 @@
+#include <pongocad/automation/ScriptRun.hpp>
 #include <pongocad/core/geometry/Tolerance.hpp>
 
 #include <pongocad/core/model/References.hpp>
@@ -228,6 +229,12 @@ QString popupMenuStyleSheet() {
 
 
 MainWindow::~MainWindow() {
+    // Scripts end before the panels that would be told about it.
+    qDeleteAll(findChildren<automation::ScriptRun*>(Qt::FindDirectChildrenOnly));
+    // Panels hide as they go, when nobody is left to rearrange the others.
+    for (const auto* dock : findChildren<QDockWidget*>()) {
+        disconnect(dock, &QDockWidget::visibilityChanged, nullptr, nullptr);
+    }
     // An answer that is stopped now still looks at the drawing, which goes before the widgets.
     const std::unique_ptr<ChatPanel> first{std::exchange(chatPanel_, nullptr)};
     const std::unique_ptr<LispDesk> second{std::exchange(lisp_, nullptr)}; // so does a program that still runs

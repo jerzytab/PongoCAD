@@ -71,7 +71,7 @@ void MainWindow::keepCommandHeight(int height) {
 }
 
 void MainWindow::showParts() {
-    const auto wanted = isScriptShown() ? Parts::Script : !drawingShown_ ? Parts::NoDrawing : cleanScreen_ ? Parts::CleanScreen : Parts::All;
+    const auto wanted = isScriptShown() || isDifferenceShown() ? Parts::Script : !drawingShown_ ? Parts::NoDrawing : cleanScreen_ ? Parts::CleanScreen : Parts::All;
     if (wanted == parts_) {
         return;
     }

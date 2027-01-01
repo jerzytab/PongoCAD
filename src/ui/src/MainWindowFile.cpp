@@ -1,6 +1,7 @@
 // MainWindow: new / open / save, unsaved-changes prompt, recent files and
 // autosave. Reading and writing files is in DocumentFile.cpp.
 
+#include <pongocad/ui/DifferencePage.hpp>
 #include <pongocad/ui/CommitPanel.hpp>
 #include <pongocad/ui/HistoryPanel.hpp>
 #include <pongocad/ui/MainWindow.hpp>
@@ -127,6 +128,8 @@ void MainWindow::registerFileCommands() {
     on("CLOSE", [this] {
         if (isSettingsShown()) {
             closeSettings();
+        } else if (isDifferenceShown()) {
+            closeDifference();
         } else if (isScriptShown()) {
             scriptEditor_->closeFile(scriptEditor_->current());
         } else {
@@ -180,6 +183,12 @@ void MainWindow::updateDocumentTitle() {
     if (isScriptShown() && scriptEditor_->current() >= 0) {
         setWindowTitle(QStringLiteral("PongoCAD - %1[*]").arg(scriptEditor_->name(scriptEditor_->current())));
         setWindowModified(scriptEditor_->isModified(scriptEditor_->current()));
+        refreshDrawingTabs();
+        return;
+    }
+    if (isDifferenceShown()) {
+        setWindowTitle(QStringLiteral("PongoCAD - %1[*]").arg(tl("Changes: %1").arg(differencePage_->name())));
+        setWindowModified(false);
         refreshDrawingTabs();
         return;
     }
@@ -247,6 +256,41 @@ void MainWindow::openDrawing() {
     }
 }
 
+void MainWindow::fillFields(core::model::Document& document, const std::filesystem::path& path) {
+    // Before it is shown: dates and names of files are not a change of the user.
+    const auto facts = fieldFacts(path);
+    if (auto texts = core::model::textsWithNewFields(document, &facts); !texts.empty()) {
+        core::commands::FollowCommand{document, std::move(texts)}.execute(document);
+    }
+}
+
+void MainWindow::reloadDrawing(int docIndex) {
+    const auto path = *drawingPath(docIndex);
+    const QString shownPath = QDir::toNativeSeparators(toQString(path));
+    auto loaded = loadDrawing(path);
+    if (!loaded) {
+        appendHistory(QStringLiteral("%1: %2").arg(shownPath, loaded.error()));
+        return;
+    }
+    fillFields(loaded->document, path);
+    const QString skipped = loaded->importReport ? describeSkipped(*loaded->importReport) : QString{};
+    const bool keepPath = skipped.isEmpty() || formatForPath(path) == FileFormat::Dwg;
+    switchToDrawingTab(docIndex);
+    auto views = canvasWidget_->views();
+    discardAutosave();
+    parkDrawing(); // ends what is under way
+    detachSideDrawing();
+    drawings_[static_cast<std::size_t>(docIndex)] = {};
+    activeDocTabIndex_ = docIndex;
+    replaceDocument(std::move(loaded->document), keepPath ? std::optional{path} : std::nullopt, QFileInfo{toQString(path)}.completeBaseName());
+    canvasWidget_->setViews(std::move(views));
+    showSideDrawing();
+    appendHistory(tl("Read again, because the file has changed: %1").arg(shownPath));
+    if (!skipped.isEmpty()) {
+        appendHistory(skipped);
+    }
+}
+
 bool MainWindow::openDrawingFile(const QString& path) {
     if (const int open = findOpenDrawing(toPath(path)); open >= 0) {
         switchToDrawingTab(open);
@@ -275,11 +319,7 @@ bool MainWindow::openDrawingFile(const QString& path) {
     // A DWG is: the file with all that was in it is kept beside.
     const bool fromDwg = formatForPath(toPath(path)) == FileFormat::Dwg;
     const bool keepPath = skipped.isEmpty() || fromDwg;
-    // Before it is shown: dates and names of files are not a change of the user.
-    const auto facts = fieldFacts(toPath(path));
-    if (auto texts = core::model::textsWithNewFields(loaded->document, &facts); !texts.empty()) {
-        core::commands::FollowCommand{loaded->document, std::move(texts)}.execute(loaded->document);
-    }
+    fillFields(loaded->document, toPath(path));
     addDrawing(
         std::move(loaded->document), keepPath ? std::optional{toPath(path)} : std::nullopt, QFileInfo{path}.completeBaseName()
     );

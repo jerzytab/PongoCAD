@@ -29,6 +29,7 @@
 #include <QGuiApplication>
 #include <QInputDialog>
 #include <QMessageBox>
+#include <QStackedWidget>
 
 #include <algorithm>
 #include <functional>
@@ -434,7 +435,7 @@ bool MainWindow::showDrawingFile(const QString& path) {
     if (open < 0) {
         return openDrawingFile(path);
     }
-    if (open != activeDocTabIndex_ || isScriptShown()) {
+    if (open != activeDocTabIndex_ || centralStack_->currentWidget() != drawingPageWidget_) {
         switchToDrawingTab(open);
     }
     return true;

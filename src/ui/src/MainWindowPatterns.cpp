@@ -1,5 +1,6 @@
 // MainWindow: linetypes and hatch patterns from the files of AutoCAD.
 
+#include <pongocad/ui/DifferencePage.hpp>
 #include <pongocad/ui/Theme.hpp>
 
 #include <pongocad/ui/CommitPanel.hpp>
@@ -287,6 +288,9 @@ std::string MainWindow::loadHatchPatterns(QWidget* parent) {
     }
     historyPanel_->waitUntilRead(); // they use the patterns
     commitPanel_->waitUntilRead();
+    if (differencePage_ != nullptr) {
+        differencePage_->waitUntilRead();
+    }
     if (!keepOwnPatterns(std::move(own))) {
         QMessageBox::warning(parent, title, tl("The list of patterns cannot be saved in “%1”.").arg(QDir::toNativeSeparators(ownPatternsFile())));
     }
@@ -303,6 +307,9 @@ void MainWindow::removeHatchPattern(const QString& name, QWidget* parent) {
     std::erase_if(own, [&](const auto& pattern) { return isSame(pattern.name, name.toStdString()); });
     historyPanel_->waitUntilRead(); // they use the patterns
     commitPanel_->waitUntilRead();
+    if (differencePage_ != nullptr) {
+        differencePage_->waitUntilRead();
+    }
     if (!keepOwnPatterns(std::move(own))) {
         QMessageBox::warning(
             parent, tl("Remove Pattern"), tl("The list of patterns cannot be saved in “%1”.").arg(QDir::toNativeSeparators(ownPatternsFile()))

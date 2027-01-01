@@ -252,7 +252,7 @@ void MainWindow::registerMapCommands() {
     commandHandlers_.insert_or_assign("MAPFIELDS", [this] { takeFieldsOfMap(); });
 }
 
-void MainWindow::addMapMenu(QMenuBar* bar) {
+QMenu* MainWindow::addMapMenu(QMenuBar* bar) {
     auto* menu = bar->addMenu(tl("&Map"));
     addMenuItem(menu, tl("Map &Panel"), QStringLiteral("MAP"), CadIconId::MapLayers);
     addMenuItem(menu, tl("&Add Map Files..."), QStringLiteral("MAPADD"), CadIconId::MapAdd);
@@ -268,6 +268,7 @@ void MainWindow::addMapMenu(QMenuBar* bar) {
     menu->addSeparator();
     addMenuItem(menu, tl("&Coordinate System..."), QStringLiteral("MAPSYSTEM"), CadIconId::MapSystem);
     addMenuItem(menu, tl("Con&vert to Another System..."), QStringLiteral("MAPCONVERT"), CadIconId::MapConvert);
+    return menu;
 }
 
 std::optional<core::geometry::Vec2> MainWindow::middleOfModel() const {

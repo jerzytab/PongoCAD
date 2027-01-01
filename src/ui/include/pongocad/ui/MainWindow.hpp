@@ -22,6 +22,7 @@
 #include <pongocad/ui/MakeBlockDialog.hpp>
 #include <pongocad/ui/Viewport.hpp>
 
+#include <QDateTime>
 #include <QList>
 #include <QMainWindow>
 #include <QPoint>
@@ -88,6 +89,8 @@ struct ChatServices;
 class CommitPanel;
 class MapPanel;
 struct FoundFeature;
+class DifferencePage;
+struct ChangedFile;
 struct RepositoryState;
 class HistoryPanel;
 class ScriptEditorPage;
@@ -411,6 +414,7 @@ private:
     /// FIELD: into the text being edited, or as a new text.
     void insertField(const core::geometry::TextField& draft);
     void fieldPickEnded(tools::ToolKind kind);
+    static void fillFields(core::model::Document& document, const std::filesystem::path& path);
     [[nodiscard]] static core::model::FieldFacts fieldFacts(const std::optional<std::filesystem::path>& path);
     /// How many texts and tables have changed.
     int updateFields(const core::model::FieldFacts& facts);
@@ -468,9 +472,28 @@ private:
     void toggleCommit();
     /// Tells the panel which drawings are open and changed.
     void followRepository();
-    [[nodiscard]] std::optional<bool> allowPrograms(const RepositoryState& state);
+    [[nodiscard]] QStringList unsavedFiles() const;
+    [[nodiscard]] std::optional<bool> allowPrograms(const RepositoryState& state, bool canDoWithout);
     [[nodiscard]] bool allowSending(const RepositoryState& state);
-    void askForServer(const QString& root);
+    bool askForServer(const QString& root);
+    [[nodiscard]] std::optional<QString> askForBranch(const RepositoryState& state);
+    [[nodiscard]] bool saveFilesOf(const QString& root);
+
+    // The tab with differences, and files that git writes (MainWindowDifference.cpp)
+    void showDifferenceOf(const QString& root, const ChangedFile& file);
+    void switchToDifference();
+    [[nodiscard]] bool isDifferenceShown() const;
+    void closeDifference();
+    /// As they are in the program; none when the file is not open.
+    [[nodiscard]] std::optional<core::model::Document> openDocument(const QString& path) const;
+    [[nodiscard]] std::optional<QString> openText(const QString& path) const;
+    /// What to do to see again what is seen now.
+    [[nodiscard]] std::function<void()> wayBack();
+    /// Remembers the open files as they are on the disk.
+    void noteOpenFiles();
+    /// Reads again those that are not the same since then. The `given` ones also when they have unsaved changes.
+    void readChangedFiles(const QStringList& given);
+    void reloadDrawing(int docIndex);
     [[nodiscard]] bool askAuthor(const QString& root);
     [[nodiscard]] bool saveOpenFiles(const QStringList& paths);
     void compareWithCommitted();
@@ -557,7 +580,7 @@ private:
     [[nodiscard]] bool isScriptShown() const;
     /// The tabs have changed; when no script is left, the drawing is shown.
     void followScripts();
-    enum class TabKind { Drawing, Script, Settings };
+    enum class TabKind { Drawing, Script, Settings, Difference };
     /// What a tab is of, and which one of its kind. Not for the start page.
     struct TabOf {
         TabKind kind{};
@@ -726,7 +749,7 @@ private:
 
     // The map (MainWindowMap.cpp)
     void registerMapCommands();
-    void addMapMenu(QMenuBar* bar);
+    QMenu* addMapMenu(QMenuBar* bar);
     void chooseCoordinateSystem();
     void convertToOtherMap();
     [[nodiscard]] std::unique_ptr<core::commands::Command> systemChange(const core::model::CoordinateSystem& system, int unit) const;
@@ -860,7 +883,17 @@ private:
     QWidget* startPageWidget_{nullptr};
     QWidget* drawingPageWidget_{nullptr};
     SettingsPage* settingsPage_{nullptr}; ///< made when first needed
-    bool settingsOpen_{false}; ///< has a tab, the last one
+    bool settingsOpen_{false}; ///< has a tab
+    DifferencePage* differencePage_{nullptr}; ///< made when first needed
+    bool differenceOpen_{false}; ///< has a tab
+    bool scriptBehind_{false};   ///< the tab with differences was opened from a script, not from a drawing
+    struct FileOnDisk {
+        QString path;
+        bool exists;
+        qint64 size;
+        QDateTime written;
+    };
+    std::vector<FileOnDisk> notedFiles_{}; ///< before git writes
     CanvasPreferences savedPreferences_{};
     ProgramSettings program_{ProgramSettings::load()};
     struct StatusToggle {

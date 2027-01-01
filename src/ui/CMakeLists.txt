@@ -68,6 +68,8 @@ add_library(pongocad_ui STATIC
     include/pongocad/ui/MacroDialog.hpp
     include/pongocad/ui/ScriptEditorPage.hpp
     include/pongocad/ui/CommitPanel.hpp
+    include/pongocad/ui/DifferencePage.hpp
+    include/pongocad/ui/GitBranches.hpp
     include/pongocad/ui/GitChanges.hpp
     include/pongocad/ui/FindDialog.hpp
     include/pongocad/ui/Transmit.hpp
@@ -235,7 +237,12 @@ add_library(pongocad_ui STATIC
     src/CodeColors.cpp
     src/CodeColors.hpp
     src/CodeEdit.cpp
+    src/DifferencePage.cpp
     src/DifferenceText.cpp
+    src/DrawingSides.cpp
+    src/FileDifference.cpp
+    src/LinesSides.cpp
+    src/RollBackDialog.cpp
     src/FileGroups.cpp
     src/RepositoryHint.cpp
     src/TerminalPanel.cpp
@@ -255,8 +262,11 @@ add_library(pongocad_ui STATIC
     src/DwgFile.cpp
     src/DwgFile.hpp
     src/Git.cpp
+    src/GitBranches.cpp
     src/GitChanges.cpp
+    src/GitPrograms.cpp
     src/MainWindowCommit.cpp
+    src/MainWindowDifference.cpp
     src/FindDialog.cpp
     src/MainWindowUtilities.cpp
     src/MainWindowWriteBlock.cpp
