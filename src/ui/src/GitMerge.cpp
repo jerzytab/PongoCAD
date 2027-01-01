@@ -154,8 +154,8 @@ std::size_t BranchMerge::questions() const {
 std::expected<BranchMerge, QString> planMerge(const RepositoryState& state, const QString& other, bool trusted, const std::atomic<bool>* stop) {
     const Repository git{state.root, stop};
     BranchMerge out{.state = state, .trusted = trusted, .other = other};
-    const auto mine = git.word(words("rev-parse --verify") << QStringLiteral("refs/heads/%1^{commit}").arg(state.branch));
-    const auto theirs = git.word(words("rev-parse --verify") << asRefOf(state, other) + QStringLiteral("^{commit}"));
+    const auto mine = git.word(words("rev-parse --verify") << QStringLiteral("refs/heads/%1^0").arg(state.branch)); // the commit itself
+    const auto theirs = git.word(words("rev-parse --verify") << asRefOf(state, other) + QStringLiteral("^0"));
     if (!mine || !theirs) {
         return std::unexpected{mine ? theirs.error() : mine.error()};
     }

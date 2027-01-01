@@ -12,6 +12,7 @@ namespace pongocad::ui {
 /// Empty when git is not on this computer.
 [[nodiscard]] QString gitProgram();
 
+/// No braces in `arguments`: git of MSYS2 takes them for a pattern of names and drops them.
 struct GitCall {
     QString folder;
     QStringList arguments;
