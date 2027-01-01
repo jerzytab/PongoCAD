@@ -191,6 +191,7 @@ if(TARGET PongoCAD::ui)
         ui/test_script_editor.cpp
         ui/test_terminal.cpp
         ui/test_text_difference.cpp
+        ui/test_text_merge.cpp
         ui/test_text_editor.cpp
         ui/test_layer_commands_ui.cpp
         ui/test_ucs_ui.cpp
@@ -392,6 +393,7 @@ if(TARGET PongoCAD::io_native)
         io/test_solids.cpp
         io/test_followers.cpp
         io/native/test_native_serializer.cpp
+        io/native/test_drawing_merge.cpp
         io/native/test_native_fields.cpp
         io/native/test_views.cpp
         io/dxf/test_aci_colors.cpp

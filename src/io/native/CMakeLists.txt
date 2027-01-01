@@ -1,4 +1,7 @@
 add_library(pongocad_io_native STATIC
+    src/DrawingMerge.cpp
+    src/DrawingNumbers.cpp
+    src/JsonMerge.cpp
     src/NativeSerializer.cpp
 )
 add_library(PongoCAD::io_native ALIAS pongocad_io_native)
@@ -14,6 +17,7 @@ target_link_libraries(pongocad_io_native
         PongoCAD::core_model
         Qt6::Core
     PRIVATE
+        PongoCAD::core_commands
         PongoCAD::core_text
         pongocad_warnings
         pongocad_sanitizers

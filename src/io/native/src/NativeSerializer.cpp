@@ -10,6 +10,7 @@
 #include <pongocad/core/model/Associations.hpp>
 #include <pongocad/core/model/References.hpp>
 
+#include "NativeJson.hpp"
 #include "Said.hpp"
 
 #include <QByteArray>
@@ -3619,7 +3620,7 @@ std::uint32_t neededVersion(const model::Document& document) {
     return needed;
 }
 
-QJsonObject drawingObject(const model::Document& document, const std::filesystem::path& folder) {
+QJsonObject drawingObject(const model::Document& document, const std::filesystem::path& folder, bool whole = false) {
     QJsonArray layers;
     for (const auto& layer : document.layers()) {
         layers.append(layerObject(document, layer));
@@ -3683,7 +3684,7 @@ QJsonObject drawingObject(const model::Document& document, const std::filesystem
         {"layouts", layouts},
         {"entities", entities},
     };
-    if (neededVersion(document) >= 54 || hasOwnLeaderStyles(document)) {
+    if (whole || neededVersion(document) >= 54 || hasOwnLeaderStyles(document)) {
         QJsonArray styles;
         for (const auto& style : document.leaderStyles().styles) {
             styles.append(leaderStyleObject(style));
@@ -3691,7 +3692,7 @@ QJsonObject drawingObject(const model::Document& document, const std::filesystem
         root.insert("leader_styles", styles);
         root.insert("active_leader_style", qstr(document.currentLeaderStyle().name));
     }
-    if (neededVersion(document) >= 59) {
+    if (whole || neededVersion(document) >= 59) {
         QJsonArray styles;
         for (const auto& style : document.multilineStyles().styles) {
             styles.append(multilineStyleObject(document, style));
@@ -3864,6 +3865,16 @@ QByteArray unpacked(const QByteArray& content) {
 }
 
 } // namespace
+
+QJsonObject wholeDrawing(const model::Document& document, const std::filesystem::path& folder) {
+    auto out = drawingObject(document, folder, true);
+    out.insert(QLatin1String{"schema_version"}, static_cast<int>(kCurrentSchemaVersion));
+    return out;
+}
+
+std::expected<model::Document, NativeError> drawingFrom(const QJsonObject& root, const std::filesystem::path& folder) {
+    return readDocument(root, folder);
+}
 
 std::string serialize(const model::Document& document, const std::filesystem::path& folder) {
     return QJsonDocument{drawingObject(document, folder)}.toJson(QJsonDocument::Indented).toStdString();

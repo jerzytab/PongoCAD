@@ -445,7 +445,7 @@ public:
     Pairing(const model::Document& here, const Prepared& there) : here_{sideOf(here, there.missing)}, there_{sideOf(there.document, {})} {
         byNumber([](const One& a, const One& b) { return a.facts.isSame(b.facts); });
         byShape();
-        byNumber(isAlike);
+        byNumber([](const One& a, const One& b) { return isLikelySame(*a.entity, *b.entity); });
         byPoints();
     }
 
@@ -519,30 +519,6 @@ private:
                 pair(*best, i);
             }
         }
-    }
-
-    /// Two copies of one drawing give the same number to different new objects.
-    static bool isAlike(const One& a, const One& b) {
-        const auto& one = a.entity->geometry;
-        const auto& other = b.entity->geometry;
-        if (one.index() != other.index()) {
-            return false;
-        }
-        if (const auto* text = std::get_if<geo::Text>(&one); text != nullptr && text->content == std::get<geo::Text>(other).content) {
-            return true;
-        }
-        if (const auto* insert = std::get_if<model::Insert>(&one); insert != nullptr && insert->blockName() == std::get<model::Insert>(other).blockName()) {
-            return true;
-        }
-        const auto boxA = a.entity->boundingBox();
-        const auto boxB = b.entity->boundingBox();
-        if (std::abs(boxA.width() - boxB.width()) <= kSame && std::abs(boxA.height() - boxB.height()) <= kSame) {
-            return true;
-        }
-        const auto grips = model::computeGripPoints(other);
-        return std::ranges::any_of(model::computeGripPoints(one), [&](const geo::Vec2& p) {
-            return std::ranges::any_of(grips, [&](const geo::Vec2& q) { return geo::areClose(p, q, kSame); });
-        });
     }
 
     void byPoints() {
@@ -767,6 +743,29 @@ void addTables(TakeOverCommand& command, const model::Document& here, const mode
 }
 
 } // namespace
+
+bool isLikelySame(const model::Entity& a, const model::Entity& b) {
+    const auto& one = a.geometry;
+    const auto& other = b.geometry;
+    if (one.index() != other.index()) {
+        return false;
+    }
+    if (const auto* text = std::get_if<geo::Text>(&one); text != nullptr && text->content == std::get<geo::Text>(other).content) {
+        return true;
+    }
+    if (const auto* insert = std::get_if<model::Insert>(&one); insert != nullptr && insert->blockName() == std::get<model::Insert>(other).blockName()) {
+        return true;
+    }
+    const auto boxA = a.boundingBox();
+    const auto boxB = b.boundingBox();
+    if (std::abs(boxA.width() - boxB.width()) <= kSame && std::abs(boxA.height() - boxB.height()) <= kSame) {
+        return true;
+    }
+    const auto grips = model::computeGripPoints(other);
+    return std::ranges::any_of(model::computeGripPoints(one), [&](const geo::Vec2& p) {
+        return std::ranges::any_of(grips, [&](const geo::Vec2& q) { return geo::areClose(p, q, kSame); });
+    });
+}
 
 Comparison compareDrawings(const model::Document& here, const model::Document& there) {
     auto prepared = inTermsOf(here, there);

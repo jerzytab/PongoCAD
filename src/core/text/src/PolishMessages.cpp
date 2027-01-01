@@ -212,6 +212,7 @@ constexpr auto kMessages = std::to_array<Translation>({
     {"file", "plik"},
     {"%1: invalid layout", "%1: niepoprawny układ"},
     {"%1: a layer state needs a name of its own", "%1: stan warstw musi mieć własną nazwę"},
+    {"The drawings cannot be merged: their blocks would contain each other", "Nie można połączyć rysunków: ich bloki zawierałyby się nawzajem"},
     {"The file is damaged and cannot be read", "Plik jest uszkodzony i nie da się go odczytać"},
     {"The file is missing.", "Nie ma tego pliku."},
     {"The file is larger than 2 GB.", "Plik ma więcej niż 2 GB."},

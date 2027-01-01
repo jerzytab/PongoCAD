@@ -44,6 +44,10 @@ struct Comparison {
 /// number the drawing gave them, then by the points they have in common.
 [[nodiscard]] Comparison compareDrawings(const model::Document& here, const model::Document& there);
 
+/// Of two objects with one number in two versions of a drawing: whether it may be the same one that was changed. A number
+/// is given again when the newest object is removed and the file opened anew.
+[[nodiscard]] bool isLikelySame(const model::Entity& a, const model::Entity& b);
+
 /// Makes the chosen changes in the drawing that was compared, which must not
 /// have changed since. nullptr when there are none that can be made.
 [[nodiscard]] std::unique_ptr<Command> takeOver(const model::Document& here, const Comparison& comparison, std::span<const Change> chosen);

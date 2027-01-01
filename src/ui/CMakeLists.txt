@@ -253,6 +253,7 @@ add_library(pongocad_ui STATIC
     src/TerminalView.cpp
     src/TerminalView.hpp
     src/TextDifference.cpp
+    src/TextMerge.cpp
     src/CodeEdit.hpp
     src/MacroDialog.cpp
     src/MainWindowMacros.cpp
