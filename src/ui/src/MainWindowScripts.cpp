@@ -9,6 +9,7 @@
 #include <pongocad/ui/DocumentFile.hpp>
 #include <pongocad/ui/MainWindow.hpp>
 #include <pongocad/ui/Plot.hpp>
+#include <pongocad/ui/ScriptEditorPanel.hpp>
 
 #include "LispDesk.hpp"
 #include "MainWindowShared.hpp"
@@ -97,9 +98,28 @@ void MainWindow::setupScripts() {
                     QMessageBox::information(this, QStringLiteral("AutoLISP"), text);
                 }
             },
+            .chooseFile = [this](const lisp::FileQuestion& question) { return fileForLisp(question); },
+            .ended = [this](const QString& path, const QString& problem, int line) { scriptEditor_->showEnd(path, problem, line); },
         },
         scripts_->folder(), this
     };
+}
+
+std::optional<QString> MainWindow::fileForLisp(const lisp::FileQuestion& question) {
+    if (askScriptPaths_) {
+        const auto paths = askScriptPaths_(question.isNew ? QStringLiteral("save") : QStringLiteral("files"));
+        return paths.isEmpty() ? std::nullopt : std::optional{paths.front()};
+    }
+    QStringList kinds;
+    for (const auto& one : QString::fromStdString(question.extensions).split(QLatin1Char{';'}, Qt::SkipEmptyParts)) {
+        kinds.append(QStringLiteral("*.") + one.trimmed());
+    }
+    const auto filter = kinds.isEmpty() ? QString{} : QStringLiteral("%1 (%1)").arg(kinds.join(QLatin1Char{' '}));
+    const auto title = QString::fromStdString(question.title);
+    const auto proposed = QDir{startFolder()}.filePath(QDir::fromNativeSeparators(QString::fromStdString(question.name)));
+    const auto path = question.isNew ? QFileDialog::getSaveFileName(this, title, proposed, filter)
+                                     : QFileDialog::getOpenFileName(this, title, proposed, filter);
+    return path.isEmpty() ? std::nullopt : std::optional{path};
 }
 
 bool MainWindow::runLisp(const QString& typed) {
@@ -153,7 +173,7 @@ MainWindow::ScriptConsent MainWindow::scriptConsent(const ScriptFile& file, cons
     details += plain ? tl("It adds no command. It runs once, on the open drawing.")
                      : tl("Adds: %1.").arg(brings.join(QStringLiteral(", ")));
     details += automation::isLispFile(file.source.path) ? tl(
-        "\n\nA program in AutoLISP can change the drawing, run commands, and read and write files. Load only programs you trust."
+        "\n\nA program in AutoLISP can change the drawing, run commands, and read, write and delete files. Load only programs you trust."
     ) : tl(
         "\n\nA script can do the same things on the computer as any program, for example read and delete "
         "files. Load only scripts you trust."
@@ -365,11 +385,14 @@ void MainWindow::runScript(const automation::ScriptSource& source, const QString
         }
         canvasWidget_->updateTool([&](tools::Tool& tool, tools::ToolHost& host) { static_cast<ScriptTool&>(tool).ask(host, question); });
     });
-    connect(run, &ScriptRun::finished, this, [this, run, revision = document_.revision()] { finishScript(*run, revision); });
+    connect(run, &ScriptRun::finished, this, [this, run, path = source.path, revision = document_.revision()] {
+        finishScript(*run, revision);
+        scriptEditor_->showEnd(path, {}, 0);
+    });
     const auto keptFiles = [](const ScriptRun& ending) {
         return tl("Files saved by the script before were kept (%1).").arg(ending.written().size());
     };
-    connect(run, &ScriptRun::failed, this, [this, run, keptFiles](const QString& why) {
+    connect(run, &ScriptRun::failed, this, [this, run, keptFiles, path = source.path](const QString& why, int line) {
         const QString kept = run->written().isEmpty() ? QString{} : keptFiles(*run);
         canvasWidget_->updateTool([](tools::Tool& tool, tools::ToolHost&) { static_cast<ScriptTool&>(tool).done(); });
         appendHistory(why);
@@ -377,6 +400,7 @@ void MainWindow::runScript(const automation::ScriptSource& source, const QString
         if (!kept.isEmpty()) {
             appendHistory(kept);
         }
+        scriptEditor_->showEnd(path, why, line);
     });
 
     // The run lives as long as its tool: Esc, another command or another
@@ -393,8 +417,11 @@ void MainWindow::runScript(const automation::ScriptSource& source, const QString
                 guarded->answer(value);
             }
         },
-        [guarded, keptFiles, dock = QPointer<CommandLineDock>{commandDock_}] {
+        [guarded, keptFiles, path = source.path, editor = QPointer<ScriptEditorPanel>{scriptEditor_}, dock = QPointer<CommandLineDock>{commandDock_}] {
             if (guarded) {
+                if (editor && !guarded->hasEnded()) {
+                    editor->showEnd(path, tl("The program was stopped."), 0);
+                }
                 if (dock && !guarded->hasEnded() && !guarded->written().isEmpty()) {
                     dock->appendHistory(keptFiles(*guarded));
                 }

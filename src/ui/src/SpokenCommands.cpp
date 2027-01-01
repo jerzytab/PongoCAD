@@ -27,6 +27,8 @@
 #include <cmath>
 #include <functional>
 #include <iterator>
+#include <pongocad/core/model/Measure.hpp>
+
 #include <memory>
 #include <span>
 #include <utility>
@@ -644,6 +646,42 @@ std::vector<model::EntityId> objects(Desk& desk, Given& given, const SpokenComma
     }
 }
 
+/// AREA Object object, or the corners and Enter. The result is for (getvar "AREA") and for the user.
+void area(Desk& desk, Given& given) {
+    std::optional<model::AreaMeasure> found;
+    if (given.isPoint()) {
+        geo::Polyline outline{.closed = true};
+        while (given.isPoint()) {
+            outline.vertices.emplace_back(given.point());
+        }
+        (void)given.text();
+        found = model::measureArea(outline);
+    } else {
+        const auto option = given.word();
+        if (option != "O" && option != "OBJECT") {
+            refuse(tl("%1 does not know the choice “%2”.").arg(QStringLiteral("AREA"), shown(option)));
+        }
+        std::optional<model::EntityId> id;
+        if (given.isPoint()) {
+            id = desk.canvas.objectAt(given.point());
+        } else {
+            const auto& input = given.next(lisp::Question::Kind::Object);
+            const auto* object = std::get_if<lisp::Pointed>(&input);
+            const auto* text = std::get_if<std::string>(&input);
+            id = object != nullptr ? std::optional{model::EntityId{object->object.id}} : std::nullopt;
+            if (text != nullptr && (plainWord(*text) == "L" || plainWord(*text) == "LAST") && !desk.document.entities().empty()) {
+                id = desk.document.entities().back().id;
+            }
+        }
+        const auto* entity = id ? desk.document.findEntity(*id) : nullptr;
+        found = entity != nullptr ? model::measureArea(entity->geometry) : std::nullopt;
+    }
+    if (!found) {
+        refuse(tl("This has no area."));
+    }
+    desk.variables.setMeasured(found->area, found->length);
+}
+
 /// BLOCK name point objects, Enter. The objects go, as in AutoCAD.
 void block(Desk& desk, Given& given, const SpokenCommands& spoken) {
     commands::BlockRequest request;
@@ -859,7 +897,8 @@ void properties(Desk& desk, Given& given, const SpokenCommands& spoken, bool ask
     }
 }
 
-constexpr std::array<std::string_view, 41> kNames{
+constexpr std::array<std::string_view, 43> kNames{
+    "AREA",  "AA",
     "TEXT",  "DTEXT", "MTEXT", "T",      "MT",   "DT",     "LAYER",    "LA",       "INSERT",  "I",     "STYLE",  "ST",      "ZOOM", "Z",
     "UNDO",  "U",     "LINETYPE", "COLOR", "COLOUR", "SETVAR", "CHPROP", "CHANGE", "REGEN",   "REGENALL", "REDRAW", "GRAPHSCR", "TEXTSCR",
     "BLOCK", "B",     "HATCH", "H",      "BH",   "ARRAY",  "AR",
@@ -949,6 +988,8 @@ SpokenCommands::Outcome SpokenCommands::run(std::string_view name, const std::ve
             text(desk_, given);
         } else if (name == "MTEXT" || name == "T" || name == "MT") {
             paragraph(desk_, given);
+        } else if (name == "AREA" || name == "AA") {
+            area(desk_, given);
         } else if (name == "LAYER" || name == "LA") {
             layers(desk_, given);
         } else if (name == "INSERT" || name == "I") {

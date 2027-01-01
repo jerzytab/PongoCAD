@@ -28,6 +28,7 @@ add_executable(pongocad_tests
     core/model/test_slope_links.cpp
     core/model/test_seen_through.cpp
     core/model/test_curve_editing.cpp
+    core/model/test_curve_parameters.cpp
     core/model/test_hatch_model.cpp
     core/model/test_spline_model.cpp
     core/model/test_stretch.cpp
@@ -186,6 +187,7 @@ if(TARGET PongoCAD::ui)
         ui/test_insert.cpp
         ui/test_scripts_ui.cpp
         ui/test_lisp_ui.cpp
+        ui/test_script_editor.cpp
         ui/test_text_editor.cpp
         ui/test_layer_commands_ui.cpp
         ui/test_ucs_ui.cpp

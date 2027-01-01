@@ -4,6 +4,7 @@
 
 #include <chrono>
 #include <deque>
+#include <filesystem>
 #include <map>
 #include <string>
 #include <thread>
@@ -36,6 +37,8 @@ public:
     }
     std::optional<ObjectName> lastObject() override { return ObjectName{42}; }
     void withDrawing(const std::function<void(Drawing&)>&) override {}
+    std::optional<std::string> chooseFile(const FileQuestion& question) override { return question.isNew ? std::optional{"C:\\new." + question.extensions} : std::nullopt; }
+    std::optional<std::string> environment(const std::string& name) override { return name == "HERE" ? std::optional<std::string>{"yes"} : std::nullopt; }
     void alert(std::string_view text) override { alerts.emplace_back(text); }
     std::optional<std::string> findFile(const std::string& name) override { return name == "other.lsp" ? std::optional<std::string>{"C:/other.lsp"} : std::nullopt; }
     std::optional<std::string> sourceOf(const std::string& name) override {
@@ -176,6 +179,9 @@ TEST_CASE("AutoLISP says what is wrong and where", "[lisp]") {
     REQUIRE_FALSE(open);
     CHECK(open.error().kind == Failure::Kind::Syntax);
     CHECK(open.error().line == 2);
+    const auto outside = lisp.run("(setq a 1)\n\n(car a)");
+    REQUIRE_FALSE(outside);
+    CHECK(outside.error().line == 3);
     CHECK(result(")") == "; extra right paren on input");
     CHECK(result("(car)") == "; too few arguments");
     CHECK(result("(load \"none\")") == "; LOAD failed: \"none\"");
@@ -312,4 +318,38 @@ TEST_CASE("(entsel) and (ssget) ask the user", "[lisp]") {
     (void)result("(ssget \":S\" '((0 . \"LINE\")))", host);
     CHECK(host.asked.back().kind == Question::Kind::Objects);
     CHECK(host.asked.back().oneObject);
+}
+
+TEST_CASE("Names of files are taken apart, and files looked after", "[lisp]") {
+    CHECK(result(R"((vl-filename-base "C:\\a.b\\plan.dwg"))") == "\"plan\"");
+    CHECK(result(R"((vl-filename-extension "C:\\a.b\\plan"))") == "nil");
+    CHECK(result(R"((vl-filename-directory "C:\\a\\plan.dwg"))") == R"("C:\\a")");
+    CHECK(result(R"((vl-filename-directory "C:\\plan.dwg"))") == R"("C:\\")");
+    CHECK(result(R"((vl-filename-directory "plan.dwg"))") == "\"\"");
+    CHECK(result(R"((getfiled "Save" "" "csv" 1))") == R"("C:\\new.csv")");
+    CHECK(result(R"((getfiled "Open" "" "csv" 0))") == "nil");
+    CHECK(result(R"((list (getenv "HERE") (getenv "THERE")))") == "(\"yes\" nil)");
+    CHECK(result(R"((vl-file-size "no such file"))") == "nil");
+    const auto folder = std::filesystem::temp_directory_path() / "pongocad-lisp-files";
+    std::filesystem::remove_all(folder);
+    const auto at = folder.generic_string();
+    const auto told = result("(setq d \"" + at + "\") (list (vl-mkdir d) (progn (setq f (open (strcat d \"/a.txt\") \"w\")) (princ \"abc\" f) (close f))"
+        " (vl-file-copy (strcat d \"/a.txt\") (strcat d \"/b.csv\")) (vl-file-copy (strcat d \"/a.txt\") (strcat d \"/b.csv\"))"
+        " (vl-file-rename (strcat d \"/b.csv\") (strcat d \"/c.csv\")) (vl-directory-files d \"*.CSV\" 1) (vl-directory-files d nil 1)"
+        " (vl-file-size (strcat d \"/a.txt\")) (vl-file-delete (strcat d \"/a.txt\")) (vl-file-directory-p d))");
+    CHECK(told == "(T nil 3 nil T (\"c.csv\") (\"a.txt\" \"c.csv\") 3 T T)");
+    std::filesystem::remove_all(folder);
+}
+
+TEST_CASE("Smaller functions that programs for offices use", "[lisp]") {
+    CHECK(result(R"((acad_strlsort '("b" "C" "a")))") == R"(("a" "b" "C"))");
+    CHECK(result("(vl-sort-i '(30 10 20 10) '<)") == "(1 3 2 0)");
+    CHECK(result("(length (vl-sort-i '(3 1 2 1) '(lambda (a b) T)))") == "4");
+    CHECK(result("(list (vl-list-length '(1 2)) (vl-list-length nil) (vl-list-length '(1 . 2)))") == "(2 0 nil)");
+    CHECK(result(R"((vl-string-elt "abc" 1))") == "98");
+    CHECK(result(R"((list (snvalid "Walls") (snvalid "a*b") (snvalid "")))") == "(T nil nil)");
+    CHECK(result(R"((cvunit 1 "inch" "mm"))") == "25.4");
+    CHECK(result(R"((cvunit 1 "inch" "degree"))") == "nil");
+    CHECK(result("(dictsearch (namedobjdict) \"ACAD_GROUP\")") == "nil");
+    CHECK(result("(vlax-curve-getstartpoint 5)") == "; bad argument type: VLA-OBJECT 5");
 }

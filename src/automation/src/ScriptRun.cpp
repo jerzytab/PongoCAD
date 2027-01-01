@@ -183,7 +183,7 @@ void ScriptRun::handle(const QJsonObject& message) {
     }
     if (const auto failure = message.value(QStringLiteral("failed")); failure.isObject()) {
         ended_ = true;
-        emit failed(failureText(failure.toObject()));
+        emit failed(failureText(failure.toObject()), failure.toObject().value(QStringLiteral("line")).toInt());
         return;
     }
     const QString method = message.value(QStringLiteral("call")).toString();

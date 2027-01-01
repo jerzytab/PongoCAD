@@ -132,6 +132,8 @@ const char* svgIconName(CadIconId id) {
         case CadIconId::MapFields: return "map-fields";
         case CadIconId::Chat: return "chat";
         case CadIconId::ChatNew: return "chat-new";
+        case CadIconId::ScriptEditor: return "script-editor";
+        case CadIconId::ScriptStart: return "script-start";
         case CadIconId::PanelClose: return "panel-close";
         case CadIconId::PanelDock: return "panel-dock";
         case CadIconId::PanelUndock: return "panel-undock";

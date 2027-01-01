@@ -77,33 +77,6 @@ Value listFrom(Machine& m, const Record& record) {
     return m.list(out);
 }
 
-Record recordFrom(Machine& m, const Value& list) {
-    Record out;
-    for (const auto& item : m.items(list)) {
-        const auto* pair = listOf(item);
-        if (pair == nullptr) {
-            m.badType("consp", item);
-        }
-        Group group{.code = m.whole(pair->car)};
-        const auto& value = pair->cdr;
-        if (const auto* text = std::get_if<Text>(&value)) {
-            group.value = **text;
-        } else if (const auto* name = std::get_if<ObjectName>(&value)) {
-            group.value = *name;
-        } else if (const auto* whole = std::get_if<std::int32_t>(&value)) {
-            group.value = *whole;
-        } else if (const auto* real = std::get_if<double>(&value)) {
-            group.value = *real;
-        } else if (listOf(value) != nullptr && group.code != -3) {
-            group.value = m.point(value);
-        } else if (group.code != -3) {
-            m.badType("value of a DXF group", item);
-        }
-        out.push_back(std::move(group));
-    }
-    return out;
-}
-
 // One object
 
 Value entget(Machine& m, Arguments a) {
@@ -397,6 +370,33 @@ constexpr std::array kFunctions{
 };
 
 } // namespace
+
+Record recordFrom(Machine& m, const Value& list) {
+    Record out;
+    for (const auto& item : m.items(list)) {
+        const auto* pair = listOf(item);
+        if (pair == nullptr) {
+            m.badType("consp", item);
+        }
+        Group group{.code = m.whole(pair->car)};
+        const auto& value = pair->cdr;
+        if (const auto* text = std::get_if<Text>(&value)) {
+            group.value = **text;
+        } else if (const auto* name = std::get_if<ObjectName>(&value)) {
+            group.value = *name;
+        } else if (const auto* whole = std::get_if<std::int32_t>(&value)) {
+            group.value = *whole;
+        } else if (const auto* real = std::get_if<double>(&value)) {
+            group.value = *real;
+        } else if (listOf(value) != nullptr && group.code != -3) {
+            group.value = m.point(value);
+        } else if (group.code != -3) {
+            m.badType("value of a DXF group", item);
+        }
+        out.push_back(std::move(group));
+    }
+    return out;
+}
 
 std::span<const Builtin> objectFunctions() { return kFunctions; }
 

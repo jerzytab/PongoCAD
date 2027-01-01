@@ -25,6 +25,7 @@ struct ScriptFile {
     ScriptSource source;
     std::vector<ScriptCommand> commands{}; ///< none: a script that runs once, as a whole
     QString error{};                       ///< why it cannot be used
+    int errorLine{0};                      ///< 0 when it is not known
 };
 
 /// The commands brought by scripts: those of the user's folder, there after

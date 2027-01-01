@@ -28,6 +28,6 @@ draw with `(command ...)`. Rewriting them in Python is work that nobody pays for
 ## Consequences
 
 - `entget`, `entmod`, `ssget` and the tables of the drawing are described in [ADR 0157](0157-objects-in-autolisp.md).
-- Not planned: Visual LISP (`vla-`, `vlax-`), DCL windows, and compiled `.fas` and `.vlx` files. The first needs AutoCAD itself.
+- Not planned: Visual LISP (`vla-`, `vlax-` except `vlax-curve-`), DCL windows, and compiled `.fas` and `.vlx` files. The first needs AutoCAD itself.
 - A program that gives options of a command which PongoCAD does not have stops with a message, and the command is cancelled.
 - A program can read and write files with the rights of the user. The window that asks for the consent says so.

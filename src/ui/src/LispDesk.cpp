@@ -65,6 +65,7 @@ LispDesk::LispDesk(Window window, const QString& folder, QObject* parent)
                   flush();
                   window_.alert(text);
               },
+              .chooseFile = [this](const lisp::FileQuestion& question) { return window_.chooseFile(question); },
               .drawing = &drawing_,
           },
           folder
@@ -100,6 +101,7 @@ LispDesk::LispDesk(Window window, const QString& folder, QObject* parent)
 
 void LispDesk::run(const automation::ScriptSource& source, const QString& command) {
     if (begin(command.isEmpty() ? QStringLiteral("LISP") : command)) {
+        path_ = source.path;
         run_.start(source, command);
     }
 }
@@ -162,6 +164,11 @@ void LispDesk::end(const QString& value, const lisp::Failure* failure) {
         }
     } else if (showsValue_ && !value.isEmpty()) {
         window_.say(value);
+    }
+    if (!path_.isEmpty()) {
+        const bool failed = failure != nullptr && failure->kind != lisp::Failure::Kind::Quit;
+        const bool stopped = failed && failure->kind == lisp::Failure::Kind::Stopped;
+        window_.ended(std::exchange(path_, {}), failed ? automation::lispFailureText(*failure) : QString{}, failed && !stopped ? failure->line : 0);
     }
     window_.canvas.update();
 }

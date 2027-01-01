@@ -37,6 +37,14 @@ struct Pointed {
 /// question for one.
 using Answer = std::variant<std::monostate, Point, double, std::string, Pointed, std::vector<ObjectName>>;
 
+/// A question of (getfiled).
+struct FileQuestion {
+    std::string title{};
+    std::string name{};       ///< proposed, maybe with its folder
+    std::string extensions{}; ///< "txt;csv"
+    bool isNew{false};        ///< to be written
+};
+
 struct Pause {};
 /// What (command) gives to a command, as if it was typed or pointed at.
 using CommandInput = std::variant<std::string, double, Point, Pointed, Pause, std::vector<ObjectName>>;
@@ -68,6 +76,10 @@ public:
     [[nodiscard]] virtual std::optional<ObjectName> lastObject() = 0;
     /// Works on the drawing, at once.
     virtual void withDrawing(const std::function<void(Drawing&)>& work) = 0;
+    /// Nothing when the user gives up.
+    [[nodiscard]] virtual std::optional<std::string> chooseFile(const FileQuestion& question) = 0;
+    /// A variable of the system.
+    [[nodiscard]] virtual std::optional<std::string> environment(const std::string& name) = 0;
     virtual void alert(std::string_view text) = 0;
     /// The full path of a file, sought beside the file that is running too.
     [[nodiscard]] virtual std::optional<std::string> findFile(const std::string& name) = 0;

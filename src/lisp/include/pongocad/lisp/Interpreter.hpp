@@ -55,6 +55,9 @@ private:
     std::unique_ptr<Impl> impl_;
 };
 
+/// Of all functions that are built in, in upper case.
+[[nodiscard]] std::vector<std::string_view> functionNames();
+
 /// Without running anything.
 [[nodiscard]] std::expected<std::vector<CommandFound>, Failure> commandsIn(std::string_view source);
 

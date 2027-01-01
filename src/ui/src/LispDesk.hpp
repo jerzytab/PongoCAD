@@ -31,6 +31,9 @@ public:
         std::function<bool(const QString& name)> startCommand; ///< by its English name; false when there is none
         std::function<void(const QString& line)> say;
         std::function<void(const QString& text)> alert;
+        std::function<std::optional<QString>(const lisp::FileQuestion& question)> chooseFile;
+        /// Of a file that was run; `problem` is empty when it went well.
+        std::function<void(const QString& path, const QString& problem, int line)> ended;
     };
     /// Files are also sought in `folder`.
     LispDesk(Window window, const QString& folder, QObject* parent = nullptr);
@@ -75,6 +78,7 @@ private:
     automation::LispRun run_;
 
     QString what_{};
+    QString path_{}; ///< of the file that runs; empty for anything else
     bool showsValue_{false};
     QString line_{}; ///< printed, but not ended yet
 

@@ -50,6 +50,10 @@ private:
 
 } // namespace
 
+std::array<std::span<const Builtin>, 10> allFunctions() {
+    return {specialForms(), numberFunctions(), listFunctions(), textFunctions(), conversions(), fileFunctions(), drawingFunctions(), objectFunctions(), systemFunctions(), curveFunctions()};
+}
+
 Machine::Machine(Host& host, Limits limits) : host_{host}, limits_{limits} {
     maker_.symbol = [this](std::string_view name) { return symbol(name); };
     maker_.cons = [this](Value car, Value cdr) { return cons(std::move(car), std::move(cdr)); };
@@ -61,7 +65,7 @@ Machine::Machine(Host& host, Limits limits) : host_{host}, limits_{limits} {
     lambda_ = symbol("LAMBDA");
     symbol("PI")->value = std::numbers::pi;
     symbol("PAUSE")->value = text("\\");
-    for (const auto functions : {specialForms(), numberFunctions(), listFunctions(), textFunctions(), conversions(), fileFunctions(), drawingFunctions(), objectFunctions()}) {
+    for (const auto functions : allFunctions()) {
         define(functions);
     }
 }

@@ -46,6 +46,20 @@ struct PointedPart {
     bool attribute{false};         ///< of the insert itself, so there is no matrix
 };
 
+/// A question of (vlax-curve-...). Points are in the coordinate system of the world.
+struct CurveQuestion {
+    enum class What {
+        StartParam, EndParam, StartPoint, EndPoint, Area, IsClosed, PointAtParam, PointAtDistance, ParamAtDistance, DistanceAtParam,
+        FirstDerivative, ParamAtPoint, DistanceAtPoint, ClosestPoint,
+    };
+    ObjectName object{};
+    What what{What::StartParam};
+    double number{0.0}; ///< a parameter or a distance
+    Point point{};
+};
+/// Nothing when the object is no curve, or the place is not on it.
+using CurveAnswer = std::variant<std::monostate, double, Point, bool>;
+
 enum class Table { Layers, Linetypes, TextStyles, DimensionStyles, Blocks, Views, Other };
 
 /// What programs read of the drawing and change in it. Nothing here waits for the user. A text in place of a value is the
@@ -77,6 +91,10 @@ public:
     /// Shows them as selected.
     virtual void setSelected(const std::vector<ObjectName>& objects) = 0;
     [[nodiscard]] virtual std::optional<PointedPart> partAt(const ObjectName& insert, const Point& at) = 0;
+
+    [[nodiscard]] virtual CurveAnswer curve(const CurveQuestion& question) = 0;
+    /// The corners of the text that the record describes, from its insertion point and not turned.
+    [[nodiscard]] virtual std::optional<std::array<Point, 2>> textBox(const Record& record) = 0;
 
     [[nodiscard]] virtual std::vector<std::string> namesIn(Table table) = 0;
     [[nodiscard]] virtual std::optional<Record> entry(Table table, const std::string& name) = 0;

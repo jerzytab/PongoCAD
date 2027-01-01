@@ -65,6 +65,7 @@ add_library(pongocad_ui STATIC
     include/pongocad/ui/DrawingVersion.hpp
     include/pongocad/ui/GitVersions.hpp
     include/pongocad/ui/HistoryPanel.hpp
+    include/pongocad/ui/ScriptEditorPanel.hpp
     include/pongocad/ui/CommitPanel.hpp
     include/pongocad/ui/GitChanges.hpp
     include/pongocad/ui/FindDialog.hpp
@@ -230,6 +231,12 @@ add_library(pongocad_ui STATIC
     src/DwgCopy.hpp
     src/DrawingVersion.cpp
     src/HistoryPanel.cpp
+    src/CodeColors.cpp
+    src/CodeColors.hpp
+    src/CodeEdit.cpp
+    src/CodeEdit.hpp
+    src/MainWindowScriptEditor.cpp
+    src/ScriptEditorPanel.cpp
     src/CommitPanel.cpp
     src/DwgFile.cpp
     src/DwgFile.hpp

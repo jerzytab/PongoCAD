@@ -1,0 +1,99 @@
+// The script editor beside the drawing.
+
+#include <pongocad/automation/ScriptLibrary.hpp>
+#include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/CommandLineDock.hpp>
+#include <pongocad/ui/HistoryPanel.hpp>
+#include <pongocad/ui/MainWindow.hpp>
+#include <pongocad/ui/ScriptEditorPanel.hpp>
+
+#include "Translated.hpp"
+
+#include <QCursor>
+#include <QMenu>
+#include <QStandardPaths>
+
+#include <utility>
+
+namespace pongocad::ui {
+
+void MainWindow::setupScriptEditor() {
+    scriptEditor_ = new ScriptEditorPanel{
+        {
+            .run = [this](const automation::ScriptSource& source, bool isOwn) { runFromEditor(source, isOwn); },
+            .stop = [this] { canvasWidget_->cancelActiveTool(); },
+            .install = [this](const QString& path) { loadScripts({path}); },
+            .leave = [this] { giveKeyboardToDrawing(); },
+        },
+        QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + QStringLiteral("/PongoCAD"), this
+    };
+    addDockWidget(Qt::BottomDockWidgetArea, scriptEditor_);
+    tabifyDockWidget(historyPanel_, scriptEditor_);
+    scriptEditor_->hide();
+}
+
+void MainWindow::toggleScriptEditor() {
+    if (scriptEditor_->isHidden() || isBehindTab(scriptEditor_)) {
+        showPanel(*scriptEditor_);
+        scriptEditor_->giveKeyboard();
+    } else {
+        scriptEditor_->hide();
+        giveKeyboardToDrawing();
+    }
+}
+
+std::optional<QString> MainWindow::chosenCommand(const automation::ScriptFile& file) {
+    if (file.commands.size() == 1) {
+        return file.commands.front().name;
+    }
+    QMenu menu{this};
+    for (const auto& command : file.commands) {
+        menu.addAction(command.title.isEmpty() ? command.name : QStringLiteral("%1 (%2)").arg(command.name, command.title))->setData(command.name);
+    }
+    const auto* chosen = menu.exec(QCursor::pos());
+    return chosen != nullptr ? std::optional{chosen->data().toString()} : std::nullopt;
+}
+
+bool MainWindow::mayRun(const automation::ScriptFile& file) {
+    const auto& path = file.source.path;
+    if (scripts_->isInstalled(path) || trustedScripts_.contains(path)) {
+        return true;
+    }
+    const auto consent = scriptConsent(file, {});
+    if (consent == ScriptConsent::Cancel) {
+        return false;
+    }
+    trustedScripts_ << path;
+    return true;
+}
+
+void MainWindow::runFromEditor(const automation::ScriptSource& source, bool isOwn) {
+    if (activeDocTabIndex_ < 0) {
+        scriptEditor_->showMessage(tl("Open a drawing first."));
+        return;
+    }
+    scripts_->inspect({source}, [this, isOwn](const std::vector<automation::ScriptFile>& files) {
+        const auto& file = files.front();
+        if (!file.error.isEmpty()) {
+            appendHistory(file.error);
+            scriptEditor_->showEnd(file.source.path, file.error, file.errorLine);
+            return;
+        }
+        if (activeDocTabIndex_ < 0) {
+            return;
+        }
+        if (!isOwn && !mayRun(file)) {
+            scriptEditor_->showMessage({});
+            return;
+        }
+        const auto command = file.commands.empty() ? std::optional{QString{}} : chosenCommand(file);
+        if (!command) {
+            scriptEditor_->showMessage({});
+            return;
+        }
+        giveKeyboardToDrawing(); // for the questions of the script
+        runScript(file.source, *command);
+    });
+}
+
+} // namespace pongocad::ui

@@ -4,6 +4,7 @@
 
 #include <pongocad/lisp/Interpreter.hpp>
 
+#include <array>
 #include <atomic>
 #include <initializer_list>
 #include <map>
@@ -78,6 +79,7 @@ public:
     void checkStop() const;
     [[nodiscard]] Host& host() noexcept { return host_; }
     [[nodiscard]] std::atomic<bool>& stopFlag() noexcept { return stop_; }
+    [[nodiscard]] int line() const noexcept { return line_; } ///< that is or was evaluated
     [[nodiscard]] double variable(const char* name, double otherwise);
 
     /// Errors within do not reach *error*.
@@ -136,5 +138,11 @@ private:
 [[nodiscard]] std::span<const Builtin> fileFunctions();
 [[nodiscard]] std::span<const Builtin> drawingFunctions();
 [[nodiscard]] std::span<const Builtin> objectFunctions();
+[[nodiscard]] std::span<const Builtin> systemFunctions();
+[[nodiscard]] std::span<const Builtin> curveFunctions();
+[[nodiscard]] std::array<std::span<const Builtin>, 10> allFunctions();
+
+/// A list of pairs as (entget) gives it.
+[[nodiscard]] Record recordFrom(Machine& m, const Value& list);
 
 } // namespace pongocad::lisp

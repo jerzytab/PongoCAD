@@ -67,7 +67,8 @@ signals:
     void printed(const QString& text);
     void asked(const QJsonObject& question);
     void finished();
-    void failed(const QString& message);
+    /// `line` of the script, or 0.
+    void failed(const QString& message, int line = 0);
 
 private:
     void read();

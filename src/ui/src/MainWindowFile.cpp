@@ -4,6 +4,7 @@
 #include <pongocad/ui/CommitPanel.hpp>
 #include <pongocad/ui/HistoryPanel.hpp>
 #include <pongocad/ui/MainWindow.hpp>
+#include <pongocad/ui/ScriptEditorPanel.hpp>
 #include <pongocad/ui/MapPanel.hpp>
 
 #include <pongocad/core/commands/Paste.hpp>
@@ -608,6 +609,10 @@ void MainWindow::closeEvent(QCloseEvent* event) {
             event->ignore();
             return;
         }
+    }
+    if (!scriptEditor_->mayClose()) {
+        event->ignore();
+        return;
     }
     saveArrangement();
     discardAutosave();

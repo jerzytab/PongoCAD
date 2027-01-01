@@ -91,7 +91,7 @@ Specification, architecture and roadmap (version 1.0 of the plan).
 - Own automation, beside the scripts in Python that there already are:
   - AutoLISP: running `.lsp` files made for AutoCAD, as far as they use what a 2D drawing has.
   - Macros: a series of commands under one name.
-  - An editor of scripts in the program.
+  - An editor of scripts in the program. Done.
 
 **0.3 Lingua**
 - More languages of the program, its commands and its help.
@@ -267,3 +267,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - saving an opened DWG in its own file ([ADR 0155](adr/0155-saving-an-opened-dwg.md))
   - AutoLISP ([ADR 0156](adr/0156-autolisp.md))
   - objects of the drawing in AutoLISP ([ADR 0157](adr/0157-objects-in-autolisp.md))
+  - the script editor ([ADR 0158](adr/0158-script-editor.md))

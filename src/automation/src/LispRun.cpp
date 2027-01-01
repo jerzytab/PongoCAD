@@ -63,6 +63,7 @@ ScriptFile inspectLisp(ScriptSource source) {
     const auto found = lisp::commandsIn(readable(out.source.text));
     if (!found) {
         out.error = lispFailureText(found.error());
+        out.errorLine = found.error().line;
         return out;
     }
     std::ranges::transform(*found, std::back_inserter(out.commands), [](const auto& command) {
@@ -110,6 +111,15 @@ public:
                 work(*desk_.drawing);
             }
         });
+    }
+    std::optional<std::string> chooseFile(const lisp::FileQuestion& question) override {
+        std::optional<QString> out;
+        atOnce([&] { out = desk_.chooseFile ? desk_.chooseFile(question) : std::nullopt; });
+        return out ? std::optional{QDir::toNativeSeparators(*out).toStdString()} : std::nullopt;
+    }
+    std::optional<std::string> environment(const std::string& name) override {
+        const auto value = qEnvironmentVariable(name.c_str());
+        return value.isEmpty() ? std::nullopt : std::optional{value.toStdString()};
     }
     void alert(std::string_view text) override {
         const auto line = QString::fromUtf8(text.data(), static_cast<qsizetype>(text.size()));

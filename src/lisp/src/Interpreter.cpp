@@ -39,7 +39,12 @@ std::expected<std::string, Failure> guarded(Machine& machine, Work work) {
 } // namespace
 
 std::expected<std::string, Failure> Interpreter::run(std::string_view source) {
-    return guarded(impl_->machine, [&] { return impl_->machine.evaluateSource(source); });
+    auto out = guarded(impl_->machine, [&] { return impl_->machine.evaluateSource(source); });
+    // An error outside of every function; in a single line its number says nothing.
+    if (!out && out.error().kind == Failure::Kind::Wrong && out.error().line == 0 && source.contains('\n')) {
+        out.error().line = impl_->machine.line();
+    }
+    return out;
 }
 
 std::expected<std::string, Failure> Interpreter::runCommand(std::string_view name) {
@@ -49,6 +54,14 @@ std::expected<std::string, Failure> Interpreter::runCommand(std::string_view nam
 
 bool Interpreter::hasCommand(std::string_view name) const {
     return std::holds_alternative<std::shared_ptr<const Function>>(impl_->machine.symbol("C:" + std::string{name})->value);
+}
+
+std::vector<std::string_view> functionNames() {
+    std::vector<std::string_view> out;
+    for (const auto functions : allFunctions()) {
+        std::ranges::transform(functions, std::back_inserter(out), &Builtin::name);
+    }
+    return out;
 }
 
 std::expected<std::vector<CommandFound>, Failure> commandsIn(std::string_view source) {

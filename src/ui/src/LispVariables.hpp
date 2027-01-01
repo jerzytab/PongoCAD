@@ -31,6 +31,8 @@ public:
     bool set(const std::string& name, const lisp::Variable& value);
 
     void setFile(const QString& path, const QString& name) { path_ = path; name_ = name; }
+    /// By the last AREA.
+    void setMeasured(double area, double perimeter) { remembered_["AREA"] = area; remembered_["PERIMETER"] = perimeter; }
     void setLastPoint(const lisp::Point& point) noexcept { lastPoint_ = point; }
     [[nodiscard]] lisp::Point lastPoint() const noexcept { return lastPoint_; }
 
@@ -51,7 +53,8 @@ private:
         {"USERI1", 0},   {"USERI2", 0},   {"USERI3", 0},     {"USERI4", 0},     {"USERI5", 0},  {"USERR1", 0.0}, {"USERR2", 0.0},
         {"USERR3", 0.0}, {"USERR4", 0.0}, {"USERR5", 0.0},   {"USERS1", std::string{}}, {"USERS2", std::string{}},
         {"USERS3", std::string{}}, {"USERS4", std::string{}}, {"USERS5", std::string{}}, {"PLINEGEN", 0}, {"MIRRTEXT", 0},
-        {"SORTENTS", 127}, {"UCSDETECT", 0}, {"PEDITACCEPT", 0}, {"QAFLAGS", 0},
+        {"SORTENTS", 127}, {"UCSDETECT", 0}, {"PEDITACCEPT", 0}, {"QAFLAGS", 0}, {"AREA", 0.0}, {"PERIMETER", 0.0},
+        {"SNAPANG", 0.0}, {"ACADPREFIX", std::string{}}, {"MODEMACRO", std::string{}}, {"PROXYNOTICE", 0},
     };
 };
 

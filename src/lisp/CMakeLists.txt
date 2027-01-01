@@ -5,6 +5,7 @@ add_library(pongocad_lisp STATIC
     include/pongocad/lisp/Patterns.hpp
     include/pongocad/lisp/Value.hpp
     src/Conversions.cpp
+    src/CurveFunctions.cpp
     src/DrawingFunctions.cpp
     src/FileFunctions.cpp
     src/Interpreter.cpp
@@ -18,6 +19,7 @@ add_library(pongocad_lisp STATIC
     src/Reader.cpp
     src/Reader.hpp
     src/SpecialForms.cpp
+    src/SystemFunctions.cpp
     src/TextFunctions.cpp
     src/TextPattern.cpp
     src/TextPattern.hpp

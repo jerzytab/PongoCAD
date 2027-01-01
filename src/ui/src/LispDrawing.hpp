@@ -3,6 +3,7 @@
 #include <pongocad/core/model/Document.hpp>
 #include <pongocad/lisp/Drawing.hpp>
 
+#include <array>
 #include <map>
 #include <memory>
 #include <optional>
@@ -34,6 +35,8 @@ public:
     [[nodiscard]] std::vector<lisp::ObjectName> select(const lisp::Selecting& what) override;
     void setSelected(const std::vector<lisp::ObjectName>& objects) override;
     [[nodiscard]] std::optional<lisp::PointedPart> partAt(const lisp::ObjectName& insert, const lisp::Point& at) override;
+    [[nodiscard]] lisp::CurveAnswer curve(const lisp::CurveQuestion& question) override;
+    [[nodiscard]] std::optional<std::array<lisp::Point, 2>> textBox(const lisp::Record& record) override;
     [[nodiscard]] std::vector<std::string> namesIn(lisp::Table table) override;
     [[nodiscard]] std::optional<lisp::Record> entry(lisp::Table table, const std::string& name) override;
     [[nodiscard]] std::optional<lisp::ObjectName> entryObject(lisp::Table table, const std::string& name) override;

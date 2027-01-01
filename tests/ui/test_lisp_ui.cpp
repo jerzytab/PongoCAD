@@ -412,3 +412,22 @@ TEST_CASE("Points go from one coordinate system to another, and parts of blocks 
     REQUIRE(desk.wait([&] { return desk.history().contains(QStringLiteral("koniec)")); }));
     CHECK(desk.history().contains(QStringLiteral("(CIRCLE (100.0 0.0 0.0) T koniec)")));
 }
+
+TEST_CASE("Curves, areas and texts are measured for programs", "[lisp]") {
+    Desk desk;
+    const auto gives = [&](const QByteArray& code, const char* wanted) {
+        const auto said = desk.eval("(princ \"[\") (prin1 (progn " + code + ")) (princ \"]\")");
+        INFO(code.toStdString() << "\n" << said.toStdString());
+        CHECK(said.contains(QString::fromUtf8(wanted) + QLatin1Char{']'}));
+    };
+    gives("(vl-load-com) (command \"_.PLINE\" '(0 0) '(10 0) '(10 20) \"\") (setq e (entlast)) (vlax-curve-getDistAtParam e (vlax-curve-getEndParam e))", "30.0");
+    gives("(vlax-curve-getPointAtDist (vlax-ename->vla-object e) 15)", "(10.0 5.0 0.0)");
+    gives("(vlax-curve-getClosestPointTo e '(5 3))", "(5.0 0.0 0.0)");
+    gives("(list (vlax-curve-getParamAtPoint e '(10 10)) (vlax-curve-getParamAtPoint e '(11 10)) (vlax-curve-isClosed e))", "(1.5 nil nil)");
+    gives("(vlax-curve-getFirstDeriv e 0.5)", "(10.0 0.0 0.0)");
+    gives("(vlax-curve-getPointAtDist e 31)", "nil");
+    gives("(command \"_.RECTANG\" '(0 0) '(10 20)) (command \"_.AREA\" \"_O\" (entlast)) (list (getvar \"AREA\") (getvar \"PERIMETER\"))", "(200.0 60.0)");
+    gives("(command \"_.AREA\" '(0 0) '(4 0) '(4 3) \"\") (getvar \"AREA\")", "6.0");
+    gives("(setq b (textbox '((1 . \"Ala\") (40 . 10.0)))) (and (> (caadr b) 10.0) (< (caadr b) 40.0) (> (cadadr b) 5.0))", "T");
+    gives("(> (getvar \"DIMSCALE\") 0)", "T");
+}

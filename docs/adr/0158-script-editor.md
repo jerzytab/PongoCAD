@@ -1,0 +1,32 @@
+# ADR 0158: The script editor
+
+## Status
+
+Accepted. Continues [ADR 0051](0051-python-automation.md) and [ADR 0156](0156-autolisp.md).
+
+## Context
+
+Writing a script meant another program, saving, dropping the file on the window, and looking for the line that an error names. That is
+too much for a program of five lines, and those are the ones that people write for themselves.
+
+## Decision
+
+- A panel beside the drawing (SCRIPTEDITOR), at the bottom with the history. The drawing stays in sight, because a script asks for
+  points in it and its result is there.
+- The text is a `QPlainTextEdit` with a `QSyntaxHighlighter`, and not a library of an editor: two languages need two hundred lines, and a
+  library would be another thing to ship. One function, `readCodeLine`, tells what each piece of a line is. Colours, brackets and indents
+  use it, so that a bracket in a text is none of them.
+- The names of AutoLISP functions that get a colour come from the interpreter. A name without a colour does not exist here.
+- Running uses what is in the editor, saved or not, and goes the same way as any other script: one step to undo, Esc stops it.
+- What was begun in the editor runs without a question. A file opened from the disk needs the same consent as one dropped on the
+  window, once until the program closes: it may have come from somebody else.
+- The interpreters give the line of an error as a number beside the message. The editor goes there and marks it until the text changes.
+- Keys such as Ctrl+S and Ctrl+O belong to the script while the editor has the keyboard.
+- A file keeps its line ends and its encoding, unless it gets letters that the old encoding does not have. A file that another program
+  has changed in the meantime is not written over without a question.
+
+## Consequences
+
+- No stepping through a program, no breakpoints and no list of names while typing.
+- When a program in AutoLISP loads another file and the error is in that one, its line is marked in the file that was run.
+- Files that were open come back the next time. Text that was never saved does not survive a crash of the program.

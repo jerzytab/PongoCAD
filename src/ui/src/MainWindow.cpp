@@ -258,6 +258,7 @@ MainWindow::MainWindow(QWidget* parent)
     setupHelp();
     setupChat();
     setupHistory();
+    setupScriptEditor();
     setupCommit();
     setupMap();
     arrangePanels();
@@ -1618,6 +1619,7 @@ void MainWindow::registerCommandHandlers() {
     on("LIBRARY", [this] { toggleLibrary(); });
     on("QUICKCALC", [this] { toggleCalculator(); });
     on("HISTORY", [this] { toggleHistory(); });
+    on("SCRIPTEDITOR", [this] { toggleScriptEditor(); });
     on("COMMIT", [this] { toggleCommit(); });
     on("AICHAT", [this] { toggleChat(); });
     on("PACKAGE", [this] { makePackage(); });

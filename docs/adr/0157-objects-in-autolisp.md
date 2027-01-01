@@ -20,6 +20,8 @@ as lists of pairs in the codes of DXF, and expect these lists to look as AutoCAD
 - `entmod` gives `nil` when the record is wrong, as in AutoCAD. When PongoCAD does not have what the record asks for, the program ends
   with a message, so that nothing is lost in silence.
 - Every change goes through a command of the undo stack, and all changes of one run are one step to undo.
+- `vlax-curve-...` works on the names of objects, without `vlax-ename->vla-object` doing anything. The parameter of a curve runs as in
+  AutoCAD: by segments on a polyline, by angle on arcs and ellipses. Programs for lengths and stations use little else of Visual LISP.
 - Names of layers are found without regard to capitals.
 
 ## Consequences

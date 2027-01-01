@@ -176,6 +176,7 @@ void ScriptLibrary::inspect(std::vector<ScriptSource> sources, std::function<voi
             const auto found = read[static_cast<qsizetype>(i)].toObject();
             if (const auto error = found.value(QStringLiteral("error")); error.isObject()) {
                 out[i].error = failureText(error.toObject());
+                out[i].errorLine = error.toObject().value(QStringLiteral("line")).toInt();
             }
             for (const auto& command : found.value(QStringLiteral("commands")).toArray()) {
                 out[i].commands.push_back(ScriptCommand{

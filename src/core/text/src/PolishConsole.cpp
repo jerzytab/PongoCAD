@@ -1153,6 +1153,7 @@ constexpr auto kTranslations = std::to_array<Translation>({
     {"PongoCAD cannot change the objects inside of a block by (entmod).", "PongoCAD nie potrafi zmieniać obiektów wewnątrz bloku przez (entmod)."},
     {"Only the value of an attribute can be changed in PongoCAD: its place and height come from the block.", "W PongoCAD można zmienić tylko wartość atrybutu: jego miejsce i wysokość pochodzą z bloku."},
     {"PongoCAD does not have polylines in space or meshes.", "PongoCAD nie ma polilinii przestrzennych ani siatek."},
+    {"This has no area.", "To nie ma pola powierzchni."},
     {"There is no dimension style “%1”.", "Nie ma stylu wymiarowania „%1”."},
     {"There is no hatch pattern “%1”.", "Nie ma wzoru kreskowania „%1”."},
     {"There is no layer “%1”.", "Nie ma warstwy „%1”."},

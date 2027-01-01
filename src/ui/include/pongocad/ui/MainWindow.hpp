@@ -42,6 +42,10 @@ namespace pongocad::io::geo {
 struct FeatureSet;
 }
 
+namespace pongocad::lisp {
+struct FileQuestion;
+}
+
 class QAbstractButton;
 class QAction;
 class QCloseEvent;
@@ -85,6 +89,7 @@ class MapPanel;
 struct FoundFeature;
 struct RepositoryState;
 class HistoryPanel;
+class ScriptEditorPanel;
 class LibraryPanel;
 class LispDesk;
 class PropertiesPanel;
@@ -521,11 +526,22 @@ private:
     /// The drawing itself, also while a block is edited.
     [[nodiscard]] const core::model::Document& drawing() const noexcept { return blockEdit_ ? blockEdit_->drawing : document_; }
 
+    // Script editor (MainWindowScriptEditor.cpp)
+    void setupScriptEditor();
+    void toggleScriptEditor();
+    /// `isOwn`: begun in the editor, so nobody has to be asked whether to trust it.
+    void runFromEditor(const automation::ScriptSource& source, bool isOwn);
+    [[nodiscard]] bool mayRun(const automation::ScriptFile& file);
+    /// One of those that the file adds; none when given up.
+    [[nodiscard]] std::optional<QString> chosenCommand(const automation::ScriptFile& file);
+
     // Scripts (MainWindowScripts.cpp)
     void setupScripts();
     [[nodiscard]] ScriptConsent scriptConsent(const automation::ScriptFile& file, const QString& reason);
     /// False when no script has such a command.
     bool runScriptCommand(const QString& name);
+    /// Asks for the file of (getfiled).
+    [[nodiscard]] std::optional<QString> fileForLisp(const lisp::FileQuestion& question);
     /// What begins with a bracket is AutoLISP; false when it does not.
     bool runLisp(const QString& typed);
     /// Ends its program, unless that is what gives the command.
@@ -902,6 +918,8 @@ private:
     LibraryPanel* libraryPanel_{nullptr};
     CalculatorPanel* calculatorPanel_{nullptr};
     HistoryPanel* historyPanel_{nullptr};
+    ScriptEditorPanel* scriptEditor_{nullptr};
+    QStringList trustedScripts_{}; ///< files that may be run from the editor until the program closes
     CommitPanel* commitPanel_{nullptr};
     MapPanel* mapPanel_{nullptr};
     QStringList refusedServers_{}; ///< of maps, already asked about

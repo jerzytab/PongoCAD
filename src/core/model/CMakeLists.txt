@@ -21,6 +21,7 @@ add_library(pongocad_core_model STATIC
     src/LayerHistory.cpp
     src/LayerState.cpp
     src/Layout.cpp
+    src/CurveParameters.cpp
     src/Measure.cpp
     src/Multiline.cpp
     src/ObjectData.cpp

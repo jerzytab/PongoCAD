@@ -100,6 +100,8 @@ enum class CadIconId {
     BlockEditor,
     DataExtraction,
     ScriptRun,
+    ScriptEditor,
+    ScriptStart,
     NamedUcs,
     UcsNew,
     UcsPlan,

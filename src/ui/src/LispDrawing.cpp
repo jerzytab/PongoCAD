@@ -6,7 +6,9 @@
 
 #include <pongocad/core/commands/Command.hpp>
 #include <pongocad/core/model/Block.hpp>
+#include <pongocad/core/model/CurveParameters.hpp>
 #include <pongocad/core/model/Lasso.hpp>
+#include <pongocad/core/model/Measure.hpp>
 #include <pongocad/core/model/Names.hpp>
 #include <pongocad/io/dxf/AciColors.hpp>
 #include <pongocad/io/dxf/DxfText.hpp>
@@ -230,6 +232,91 @@ std::optional<lisp::PointedPart> LispDrawing::partAt(const ObjectName& object, c
         .part = {.id = nearest->id.value, .where = placeOf(insert->blockName())},
         .matrix = {lisp::Point{x.x, x.y, 0.0}, lisp::Point{y.x, y.y, 0.0}, lisp::Point{0.0, 0.0, 1.0}, lisp::Point{origin.x, origin.y, 0.0}},
     };
+}
+
+lisp::CurveAnswer LispDrawing::curve(const lisp::CurveQuestion& question) {
+    using What = lisp::CurveQuestion::What;
+    const auto block = blockOf(question.object);
+    const model::Entity* entity = nullptr;
+    if (question.object.where == 0 && question.object.part == 0) {
+        entity = document_.findEntity(model::EntityId{question.object.id});
+    } else if (block != nullptr) {
+        const auto at = std::ranges::find(block->entities, model::EntityId{question.object.id}, &model::Entity::id);
+        entity = at != block->entities.end() ? &*at : nullptr;
+    }
+    const auto curve = entity != nullptr ? model::ParametricCurve::of(entity->geometry) : std::nullopt;
+    if (!curve) {
+        return {};
+    }
+    const auto pointAt = [&](std::optional<double> param) -> lisp::CurveAnswer {
+        if (!param || !curve->has(*param)) {
+            return {};
+        }
+        const auto point = curve->pointAt(std::clamp(*param, curve->first(), curve->last()));
+        return lisp::Point{point.x, point.y, 0.0};
+    };
+    const geo::Vec2 point{question.point[0], question.point[1]};
+    const auto paramOf = [&]() -> std::optional<double> {
+        const double param = curve->paramNearest(point);
+        const double reach = 1e-6 * std::max({1.0, std::abs(point.x), std::abs(point.y)});
+        return geo::areClose(curve->pointAt(param), point, reach) ? std::optional{param} : std::nullopt;
+    };
+    switch (question.what) {
+        case What::StartParam: return curve->first();
+        case What::EndParam: return curve->last();
+        case What::StartPoint: return pointAt(curve->first());
+        case What::EndPoint: return pointAt(curve->last());
+        case What::Area: {
+            const auto area = model::measureArea(entity->geometry);
+            return area ? area->area : 0.0;
+        }
+        case What::IsClosed: return curve->isClosed();
+        case What::PointAtParam: return pointAt(question.number);
+        case What::PointAtDistance: return pointAt(curve->paramAtLength(question.number));
+        case What::ParamAtDistance: {
+            const auto param = curve->paramAtLength(question.number);
+            return param ? lisp::CurveAnswer{*param} : lisp::CurveAnswer{};
+        }
+        case What::DistanceAtParam: return curve->has(question.number) ? lisp::CurveAnswer{curve->lengthTo(question.number)} : lisp::CurveAnswer{};
+        case What::FirstDerivative: {
+            if (!curve->has(question.number)) {
+                return {};
+            }
+            const auto along = curve->derivativeAt(std::clamp(question.number, curve->first(), curve->last()));
+            return lisp::Point{along.x, along.y, 0.0};
+        }
+        case What::ParamAtPoint: {
+            const auto param = paramOf();
+            return param ? lisp::CurveAnswer{*param} : lisp::CurveAnswer{};
+        }
+        case What::DistanceAtPoint: {
+            const auto param = paramOf();
+            return param ? lisp::CurveAnswer{curve->lengthTo(*param)} : lisp::CurveAnswer{};
+        }
+        case What::ClosestPoint: return pointAt(curve->paramNearest(point));
+    }
+    return {};
+}
+
+std::optional<std::array<lisp::Point, 2>> LispDrawing::textBox(const Record& record) {
+    Record upright;
+    std::ranges::copy_if(record, std::back_inserter(upright), [](const auto& group) {
+        return group.code == 0 || group.code == 1 || group.code == 7 || group.code == 40 || group.code == 41 || group.code == 51;
+    });
+    if (kindOf(upright).empty()) {
+        upright.push_back({0, std::string{"TEXT"}});
+    }
+    upright.push_back({10, lisp::Point{}});
+    if (lisp::groupOf(upright, 40) == nullptr) {
+        upright.push_back({40, canvas_.toolSettings().textHeight});
+    }
+    const auto made = objectFrom(document_, upright);
+    const auto* text = made && *made ? std::get_if<geo::Text>(&(*made)->geometry) : nullptr;
+    if (text == nullptr) {
+        return std::nullopt;
+    }
+    const auto box = text->boundingBox();
+    return std::array{lisp::Point{box.min.x, box.min.y, 0.0}, lisp::Point{box.max.x, box.max.y, 0.0}};
 }
 
 // Changing

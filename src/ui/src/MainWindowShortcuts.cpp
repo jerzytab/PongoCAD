@@ -1,6 +1,7 @@
 // MainWindow: what the keys start, and where they are shown.
 
 #include <pongocad/ui/MainWindow.hpp>
+#include <pongocad/ui/ScriptEditorPanel.hpp>
 
 #include <pongocad/ui/CanvasWidget.hpp>
 #include <pongocad/ui/CommandLineDock.hpp>
@@ -180,7 +181,7 @@ void MainWindow::toggleCleanScreen() {
 }
 
 void MainWindow::togglePalettes() {
-    QList<QWidget*> shown{propertiesPanel_, libraryPanel_, calculatorPanel_, chatPanel_, historyPanel_, commitPanel_, mapPanel_};
+    QList<QWidget*> shown{propertiesPanel_, libraryPanel_, calculatorPanel_, chatPanel_, historyPanel_, scriptEditor_, commitPanel_, mapPanel_};
     shown.removeIf([](const QWidget* widget) { return widget->isHidden(); });
     if (shown.isEmpty()) {
         for (auto* widget : std::exchange(hiddenPalettes_, {})) {
