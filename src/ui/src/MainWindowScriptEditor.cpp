@@ -92,8 +92,7 @@ void MainWindow::openScript(const QString& path) {
     switchToScript(scriptEditor_->current());
 }
 
-bool MainWindow::openScriptVersion(const DrawingVersion& version) {
-    const QString path = fileInView();
+bool MainWindow::openScriptVersion(const QString& path, const DrawingVersion& version) {
     const auto bytes = versionOfFile(path, version);
     if (!bytes) {
         QMessageBox::warning(this, tl("The script cannot be opened"), bytes.error());
@@ -102,6 +101,7 @@ bool MainWindow::openScriptVersion(const DrawingVersion& version) {
     const QFileInfo file{path};
     // Under another name: saving must not write an old version over the script.
     const QString name = QStringLiteral("%1 (%2).%3").arg(file.completeBaseName(), version.date.toString(QStringLiteral("yyyy-MM-dd HH.mm")), file.suffix());
+    scriptEditor_->prepare();
     scriptEditor_->openCopy(file.dir().filePath(name), *bytes);
     return true;
 }

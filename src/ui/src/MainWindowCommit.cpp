@@ -63,14 +63,8 @@ void MainWindow::setupCommit() {
             .askAuthor = [this](const QString& root) { return askAuthor(root); },
             .save = [this](const QStringList& paths) { return saveOpenFiles(paths); },
             .show = [this](const QString& path, PastChange change) {
-                const int open = findOpenDrawing(toPath(path));
-                if ((open >= 0 && open == activeDocTabIndex_) || openDrawingFile(path)) {
-                    if (isScriptShown()) {
-                        switchToDrawingTab(activeDocTabIndex_);
-                    }
-                    historyPanel_->forgetChange();
-                    showPastChange(std::move(change));
-                }
+                historyPanel_->forgetChange();
+                showChangeOf(path, std::move(change));
             },
             .hide = [this] { hidePastChange(); },
             .saveFile = [this] { saveFileInView(); },

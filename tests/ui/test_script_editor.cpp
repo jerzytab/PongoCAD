@@ -17,6 +17,7 @@
 #include <QKeyEvent>
 #include <QLabel>
 #include <QSettings>
+#include <QRegularExpression>
 #include <QTabBar>
 #include <QTemporaryDir>
 #include <QTextBlock>
@@ -215,9 +216,9 @@ TEST_CASE("Scripts have tabs between the drawings and the settings", "[ui][scrip
     desk.command("_SCRIPTEDITOR");
     desk.panel->newFile(true);
     REQUIRE(desk.tabs()->count() == 5);
-    CHECK(desk.tab(1) == QStringLiteral("skrypt1.py"));
+    CHECK(desk.tab(1).endsWith(QStringLiteral(".py")));
     CHECK(desk.tabs()->currentIndex() == 3);
-    CHECK(desk.window.windowTitle().contains(QStringLiteral("skrypt1.py")));
+    CHECK(desk.window.windowTitle().contains(desk.tab(1)));
     desk.edit()->insertPlainText(QStringLiteral("x"));
     desk.command("_UNDO"); // in the script, and not in the drawing
     CHECK(desk.edit()->toPlainText().startsWith(QStringLiteral("import")));
@@ -247,7 +248,8 @@ TEST_CASE("Tabs of scripts stand in any order", "[ui][scripteditor]") {
     const auto names = [&] {
         QStringList out;
         for (int i = 1; i < desk.tabs()->count(); ++i) {
-            out << desk.tabs()->tabText(i);
+            // Scripts of the user in the folder for them change the numbers of new ones.
+            out << desk.tabs()->tabText(i).replace(QRegularExpression{QStringLiteral("skrypt[0-9]+")}, QStringLiteral("skrypt"));
         }
         return out.join(QLatin1Char{' '});
     };
@@ -255,11 +257,11 @@ TEST_CASE("Tabs of scripts stand in any order", "[ui][scripteditor]") {
     desk.command("_SCRIPTEDITOR");
     desk.panel->newFile(true);
     desk.command("_OPTIONS");
-    REQUIRE(names() == QStringLiteral("Rysunek1 Rysunek2 skrypt1.lsp skrypt1.py Ustawienia"));
+    REQUIRE(names() == QStringLiteral("Rysunek1 Rysunek2 skrypt.lsp skrypt.py Ustawienia"));
     desk.tabs()->moveTab(4, 1); // Python before everything
     desk.tabs()->moveTab(5, 2);
     desk.tabs()->moveTab(4, 3);
-    CHECK(names() == QStringLiteral("skrypt1.py Ustawienia Rysunek2 Rysunek1 skrypt1.lsp"));
+    CHECK(names() == QStringLiteral("skrypt.py Ustawienia Rysunek2 Rysunek1 skrypt.lsp"));
     CHECK(desk.tabs()->currentIndex() == 2); // the settings are still shown
     desk.tabs()->setCurrentIndex(1);
     CHECK(desk.edit()->language() == CodeLanguage::Python);
@@ -268,10 +270,10 @@ TEST_CASE("Tabs of scripts stand in any order", "[ui][scripteditor]") {
     desk.tabs()->setCurrentIndex(3);
     CHECK(desk.window.windowTitle().contains(QStringLiteral("Rysunek2")));
     desk.command("_NEW"); // beside the last drawing
-    CHECK(names() == QStringLiteral("skrypt1.py Ustawienia Rysunek2 Rysunek1 Rysunek3 skrypt1.lsp"));
+    CHECK(names() == QStringLiteral("skrypt.py Ustawienia Rysunek2 Rysunek1 Rysunek3 skrypt.lsp"));
     qobject_cast<QToolButton*>(desk.tabs()->tabButton(1, QTabBar::RightSide))->click();
     qobject_cast<QToolButton*>(desk.tabs()->tabButton(3, QTabBar::RightSide))->click();
-    CHECK(names() == QStringLiteral("Ustawienia Rysunek2 Rysunek3 skrypt1.lsp"));
+    CHECK(names() == QStringLiteral("Ustawienia Rysunek2 Rysunek3 skrypt.lsp"));
     desk.tabs()->setCurrentIndex(4);
     CHECK(desk.edit()->language() == CodeLanguage::Lisp);
 }

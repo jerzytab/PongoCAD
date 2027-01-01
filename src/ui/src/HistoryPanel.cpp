@@ -4,6 +4,7 @@
 #include "DifferenceList.hpp"
 #include "DifferenceText.hpp"
 #include "DockTitle.hpp"
+#include "FileGroups.hpp"
 #include "RepositoryHint.hpp"
 #include "Translated.hpp"
 
@@ -12,12 +13,17 @@
 #include <pongocad/ui/GitVersions.hpp>
 
 #include <QAction>
+#include <QCheckBox>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QLabel>
 #include <QLineEdit>
 #include <QPlainTextEdit>
 #include <QResizeEvent>
+#include <QSettings>
 #include <QSignalBlocker>
 #include <QSplitter>
 #include <QStackedWidget>
@@ -34,6 +40,11 @@
 namespace pongocad::ui {
 
 namespace {
+
+using Kind = ChangedFile::Kind;
+
+const QString kOnlyFileKey = QStringLiteral("history/onlyFile");
+constexpr int kDescriptionLines = 4;
 
 QString shownDate(const DrawingVersion& version) { return programLocale().toString(version.date, QLocale::ShortFormat); }
 
@@ -66,6 +77,7 @@ QToolButton* buttonOf(QAction* action, QWidget* parent) {
 /// What a version changed since the one before, or since the other chosen one.
 struct HistoryPanel::Contents {
     QString trouble{};
+    bool isDeleted{false};
     std::optional<DrawingVersion> older{}; ///< none: nothing to compare with
     core::model::Document before{};
     core::commands::Comparison comparison{};
@@ -100,16 +112,18 @@ HistoryPanel::HistoryPanel(Actions actions, QWidget* parent) : QDockWidget{tl("H
     splitter_->setObjectName(QStringLiteral("historySplitter"));
     splitter_->setChildrenCollapsible(false);
     splitter_->addWidget(createList());
+    splitter_->addWidget(createFiles());
     splitter_->addWidget(createDetails());
-    splitter_->setStretchFactor(0, 3);
-    splitter_->setStretchFactor(1, 2);
+    splitter_->setStretchFactor(0, 4);
+    splitter_->setStretchFactor(1, 3);
+    splitter_->setStretchFactor(2, 4);
     setWidget(body);
     setMinimumWidth(260);
 
     wait_ = new QTimer{this}; // going through the list with the arrow keys reads only the last one
     wait_->setSingleShot(true);
     wait_->setInterval(std::chrono::milliseconds{200});
-    connect(wait_, &QTimer::timeout, this, &HistoryPanel::readContents);
+    connect(wait_, &QTimer::timeout, this, &HistoryPanel::readChosen);
     connect(this, &QDockWidget::visibilityChanged, this, [this](bool visible) {
         if (visible && stale_) {
             read();
@@ -139,7 +153,11 @@ void HistoryPanel::createActions() {
     remove_ = add(CadIconId::ModErase, tl("Delete Version..."), "historyRemove");
     connect(save_, &QAction::triggered, this, [this] { actions_.save(); });
     connect(compare_, &QAction::triggered, this, &HistoryPanel::compareChosen);
-    connect(open_, &QAction::triggered, this, [this] { actions_.open(DrawingVersion{list_.versions[chosen().front()]}); });
+    connect(open_, &QAction::triggered, this, [this] {
+        if (const auto wanted = subject(); wanted && wanted->newer) {
+            actions_.open(wanted->path, *wanted->newer);
+        }
+    });
     connect(remove_, &QAction::triggered, this, [this] { actions_.remove(DrawingVersion{list_.versions[chosen().front()]}); });
 }
 
@@ -159,6 +177,15 @@ QWidget* HistoryPanel::createList() {
         top->addWidget(buttonOf(action, side));
     }
     layout->addLayout(top);
+    onlyFile_ = new QCheckBox{tl("Only this file"), side};
+    onlyFile_->setObjectName(QStringLiteral("historyOnlyFile"));
+    onlyFile_->setToolTip(tl("Only the versions of the open file, also those saved without git, in place of all commits of the repository"));
+    onlyFile_->setChecked(QSettings{}.value(kOnlyFileKey, false).toBool());
+    layout->addWidget(onlyFile_);
+    connect(onlyFile_, &QCheckBox::clicked, this, [this](bool only) {
+        QSettings{}.setValue(kOnlyFileKey, only);
+        follow();
+    });
 
     state_ = new QLabel{side};
     state_->setObjectName(QStringLiteral("historyState"));
@@ -182,7 +209,47 @@ QWidget* HistoryPanel::createList() {
 
     connect(search_, &QLineEdit::textChanged, this, &HistoryPanel::filter);
     connect(versions_, &QTreeWidget::itemSelectionChanged, this, &HistoryPanel::choiceChanged);
-    connect(versions_, &QTreeWidget::itemDoubleClicked, this, &HistoryPanel::compareChosen);
+    connect(versions_, &QTreeWidget::itemDoubleClicked, this, [this] {
+        if (!isWhole_) { // a commit has many files
+            compareChosen();
+        }
+    });
+    return side;
+}
+
+QWidget* HistoryPanel::createFiles() {
+    auto* side = new QWidget{this};
+    auto* layout = new QVBoxLayout{side};
+    layout->setContentsMargins(4, 6, 4, 8);
+    layout->setSpacing(6);
+    fileList_ = createFileGroups(QStringLiteral("historyFiles"), side);
+    layout->addWidget(fileList_, 1);
+    description_ = new QPlainTextEdit{side};
+    description_->setObjectName(QStringLiteral("historyDescription"));
+    description_->setReadOnly(true);
+    description_->setMinimumHeight((description_->fontMetrics().lineSpacing() * kDescriptionLines) + 12);
+    layout->addWidget(description_);
+    connect(fileList_, &QTreeWidget::currentItemChanged, this, [this](const QTreeWidgetItem* row) {
+        const auto* file = fileOfRow(files_, row);
+        if (file == nullptr) {
+            return;
+        }
+        chosenFile_ = file->name;
+        askedContents_ = askedContents_ + 1;
+        contents_.reset();
+        changes_->clear();
+        lines_->clear();
+        summary_->setText(tl("Reading the changes..."));
+        updateActions();
+        wait_->start();
+    });
+    connect(fileList_, &QTreeWidget::itemDoubleClicked, this, [this](const QTreeWidgetItem* row) {
+        if (const auto* file = fileOfRow(files_, row); file != nullptr && (isDrawing(*file) || isScript(*file))) {
+            if (const auto path = QDir{root_}.filePath(file->name); QFileInfo::exists(path)) {
+                actions_.openFile(path);
+            }
+        }
+    });
     return side;
 }
 
@@ -191,12 +258,6 @@ QWidget* HistoryPanel::createDetails() {
     auto* layout = new QVBoxLayout{side};
     layout->setContentsMargins(4, 6, 8, 8);
     layout->setSpacing(6);
-    description_ = new QPlainTextEdit{side};
-    description_->setObjectName(QStringLiteral("historyDescription"));
-    description_->setReadOnly(true);
-    constexpr int kLines = 4;
-    description_->setFixedHeight((description_->fontMetrics().lineSpacing() * kLines) + 12);
-    layout->addWidget(description_);
     summary_ = new QLabel{side};
     summary_->setObjectName(QStringLiteral("historySummary"));
     summary_->setTextFormat(Qt::PlainText);
@@ -209,8 +270,10 @@ QWidget* HistoryPanel::createDetails() {
     changes->setObjectName(QStringLiteral("historyChanges"));
     changes_ = new PastDifferences{*changes, {
         .show = [this](PastChange change) {
-            emit changeShown();
-            actions_.show(std::move(change));
+            if (const auto wanted = subject()) {
+                emit changeShown();
+                actions_.show(wanted->path, std::move(change));
+            }
         },
         .hide = actions_.hide,
     }};
@@ -232,15 +295,39 @@ void HistoryPanel::setFile(const QString& path) {
     }
     path_ = path;
     isScript_ = isScriptFile(path);
-    save_->setVisible(!isScript_);
-    remove_->setVisible(!isScript_);
-    details_->setCurrentIndex(isScript_ ? 1 : 0);
+    if (const auto wanted = subject(); wanted && QFileInfo{path}.canonicalFilePath() != QFileInfo{wanted->path}.canonicalFilePath()) {
+        changes_->forget(); // it was over that drawing
+    }
+    follow();
+}
+
+void HistoryPanel::follow() {
+    root_ = path_.isEmpty() || !hasGit() ? QString{} : repositoryOf(path_);
+    onlyFile_->setVisible(!root_.isEmpty());
+    isWhole_ = !root_.isEmpty() && !onlyFile_->isChecked();
+    save_->setVisible(!isWhole_ && !isScript_);
+    remove_->setVisible(!isWhole_ && !isScript_);
+    const QString source = isWhole_ ? root_ + QLatin1Char{'/'} : path_;
+    if (source == source_) {
+        updateActions();
+        return;
+    }
+    source_ = source;
+    fileList_->setVisible(isWhole_);
+    description_->setMaximumHeight(isWhole_ ? description_->minimumHeight() : QWIDGETSIZE_MAX);
+    chosenFile_.clear();
     showVersions({});
     choiceChanged();
-    refresh();
+    stale_ = true;
+    if (isVisible()) {
+        read();
+    } else {
+        showState();
+    }
 }
 
 void HistoryPanel::refresh() {
+    follow(); // there may be a repository now
     stale_ = true;
     if (isVisible()) {
         read();
@@ -264,8 +351,16 @@ void HistoryPanel::read() {
         return;
     }
     constexpr int kFirst = 1; // before the contents of versions
-    pool_.start([this, asked, path = path_] {
-        QMetaObject::invokeMethod(this, [this, asked, list = allVersions(path)]() mutable {
+    pool_.start([this, asked, path = path_, root = isWhole_ ? root_ : QString{}] {
+        VersionList read;
+        if (root.isEmpty()) {
+            read = allVersions(path);
+        } else if (auto commits = repositoryVersions(root)) {
+            read.versions = std::move(*commits);
+        } else {
+            read.troubles << commits.error();
+        }
+        QMetaObject::invokeMethod(this, [this, asked, list = std::move(read)]() mutable {
             if (asked == asked_) {
                 reading_ = false;
                 showVersions(std::move(list));
@@ -319,6 +414,7 @@ void HistoryPanel::showState() {
         text = tl("Save the file first: its versions are kept beside it.");
     } else if (list_.versions.empty() && text.isEmpty()) {
         text = reading_ ? tl("Reading the versions...")
+                        : isWhole_ ? tl("This repository has no commits yet. COMMIT makes the first one.")
                         : isScript_ ? tl("This script has no commits yet. COMMIT makes one.")
                         : tl("This drawing has no versions yet. Save one before a larger change, to compare it or bring parts of it back later.");
     }
@@ -360,64 +456,164 @@ std::vector<std::size_t> HistoryPanel::chosen() const {
     return out;
 }
 
+std::optional<HistoryPanel::Subject> HistoryPanel::subject() const {
+    const auto rows = chosen();
+    if (path_.isEmpty() || rows.empty() || rows.size() > 2) {
+        return std::nullopt;
+    }
+    const auto& newer = list_.versions[rows.front()];
+    if (!isWhole_) {
+        const std::size_t before = rows.size() > 1 ? rows.back() : rows.front() + 1;
+        return Subject{path_, {path_}, before < list_.versions.size() ? std::optional{list_.versions[before]} : std::nullopt, newer};
+    }
+    const auto* file = fileOfRow(files_, fileList_->currentItem());
+    if (file == nullptr) {
+        return std::nullopt;
+    }
+    Subject out{QDir{root_}.filePath(file->name), *file, std::nullopt, std::nullopt};
+    if (file->kind != Kind::New) {
+        out.older = rows.size() > 1 ? list_.versions[rows.back()] : DrawingVersion{.commit = newer.commit + QLatin1Char{'^'}, .date = {}, .author = {}, .description = {}, .file = {}};
+        out.older->file = file->before.isEmpty() ? file->name : file->before;
+    }
+    if (file->kind != Kind::Deleted) {
+        out.newer = newer;
+        out.newer->file = file->name;
+    }
+    return out;
+}
+
+void HistoryPanel::updateActions() {
+    const auto rows = chosen();
+    const bool two = rows.size() == 2;
+    const auto wanted = subject();
+    const bool drawing = wanted ? isDrawing(wanted->file) : !isScript_;
+    const bool there = wanted && wanted->newer && rows.size() == 1;
+    compare_->setEnabled((there && QFileInfo::exists(wanted->path)) || (two && drawing && !isWhole_)); // others are compared by choosing them
+    compare_->setText(!drawing ? tl("Compare with the Present Text") : two ? tl("Compare Both Versions") : tl("Compare with the Drawing"));
+    compare_->setToolTip(!drawing ? tl("Shows how the text as it is now differs from this version.")
+                         : two    ? tl("Opens the newer of the two as a copy and shows how it differs from the older one.")
+                                  : tl("Shows on the drawing what has changed since this version. Choose two versions to compare them with each other."));
+    open_->setEnabled(there && (drawing || isScript(wanted->file)));
+    remove_->setEnabled(there && !wanted->newer->saved.isEmpty());
+    remove_->setToolTip(tl("Only versions saved here can be deleted, not those in git."));
+}
+
 void HistoryPanel::choiceChanged() {
     const auto rows = chosen();
-    const bool one = rows.size() == 1;
-    const bool two = rows.size() == 2;
-    compare_->setEnabled(one || (two && !isScript_)); // two of a script are compared by choosing them
-    compare_->setText(isScript_ ? tl("Compare with the Script") : two ? tl("Compare Both Versions") : tl("Compare with the Drawing"));
-    compare_->setToolTip(isScript_ ? tl("Shows how the script in the editor differs from this version.") : two ? tl("Opens the newer of the two as a copy and shows how it differs from the older one.")
-                             : tl("Shows on the drawing what has changed since this version. Choose two versions to compare them with each other."));
-    open_->setEnabled(one);
-    const bool saved = one && !list_.versions[rows.front()].saved.isEmpty();
-    remove_->setEnabled(saved);
-    remove_->setToolTip(tl("Only versions saved here can be deleted, not those in git."));
-
+    const bool some = rows.size() == 1 || rows.size() == 2;
     askedContents_ = askedContents_ + 1;
     contents_.reset();
     changes_->clear();
     lines_->clear();
+    filesRead_ = false;
+    files_.clear();
+    {
+        const QSignalBlocker quiet{fileList_};
+        fileList_->clear();
+    }
     QStringList texts;
-    if (one || two) {
+    if (some) {
         for (const auto row : rows) {
             texts << textOf(list_.versions[row]);
         }
     }
     description_->setPlainText(texts.join(QStringLiteral("\n\n")));
-    summary_->setText(one || two ? tl("Reading the changes...") : rows.empty() ? tl("Choose a version to see what it changed.") : QString{});
-    if (one || two) {
+    summary_->setText(some ? tl("Reading the changes...") : rows.empty() ? tl("Choose a version to see what it changed.") : QString{});
+    updateActions();
+    if (some) {
         wait_->start();
     } else {
         wait_->stop();
     }
 }
 
-void HistoryPanel::readContents() {
+void HistoryPanel::readChosen() {
+    if (isWhole_ && !filesRead_) {
+        readFiles();
+    } else {
+        readContents();
+    }
+}
+
+void HistoryPanel::readFiles() {
     const auto rows = chosen();
-    if (rows.empty() || path_.isEmpty()) {
+    if (rows.empty()) {
         return;
     }
-    if (isScript_) {
+    const auto older = rows.size() > 1 ? list_.versions[rows.back()].commit : QString{};
+    pool_.start([this, asked = askedContents_.load(), root = root_, commit = list_.versions[rows.front()].commit, older] {
+        if (asked != askedContents_) {
+            return;
+        }
+        QMetaObject::invokeMethod(this, [this, asked, files = filesOfVersion(root, commit, older)]() mutable {
+            if (asked == askedContents_) {
+                showFiles(std::move(files));
+            }
+        }, Qt::QueuedConnection);
+    });
+}
+
+void HistoryPanel::showFiles(std::expected<std::vector<ChangedFile>, QString> files) {
+    filesRead_ = true;
+    if (!files) {
+        summary_->setText(files.error());
+        return;
+    }
+    files_ = std::move(*files);
+    QTreeWidgetItem* first = nullptr;
+    QTreeWidgetItem* same = nullptr; // as in the commit before, or the one at hand
+    QTreeWidgetItem* here = nullptr;
+    {
+        const QSignalBlocker quiet{fileList_};
+        fillFileGroups(*fileList_, files_, [&](QTreeWidgetItem& row, std::size_t i) {
+            const auto& name = files_[i].name;
+            first = first != nullptr ? first : &row;
+            same = name == chosenFile_ ? &row : same;
+            here = QDir{root_}.filePath(name) == QFileInfo{path_}.absoluteFilePath() ? &row : here;
+        });
+    }
+    if (first == nullptr) {
+        summary_->setText(tl("No files have changed."));
+        return;
+    }
+    const auto wanted = chosenFile_; // only what the user has chosen is looked for again
+    auto* row = same != nullptr ? same : here != nullptr ? here : first;
+    row->parent()->setExpanded(true);
+    fileList_->setCurrentItem(row);
+    chosenFile_ = same != nullptr ? wanted : QString{};
+    wait_->stop();
+    readContents();
+}
+
+void HistoryPanel::readContents() {
+    const auto wanted = subject();
+    if (!wanted) {
+        return;
+    }
+    const bool drawing = isDrawing(wanted->file);
+    details_->setCurrentIndex(drawing ? 0 : 1);
+    if (!drawing) {
         readLines(false);
         return;
     }
-    const std::size_t before = rows.size() > 1 ? rows.back() : rows.front() + 1;
-    const auto older = before < list_.versions.size() ? std::optional{list_.versions[before]} : std::nullopt;
-    pool_.start([this, asked = askedContents_.load(), path = path_, newer = list_.versions[rows.front()], older] {
+    pool_.start([this, asked = askedContents_.load(), path = wanted->path, newer = wanted->newer, older = wanted->older] {
         if (asked != askedContents_) {
             return;
         }
         auto out = std::make_shared<Contents>();
         out->older = older;
-        const auto now = loadAnyVersion(path, newer);
-        auto then = older ? loadAnyVersion(path, *older) : std::expected<LoadedDrawing, QString>{};
-        if (!now || !then) {
-            out->trouble = now ? then.error() : now.error();
-        } else {
-            out->objects = now->document.entityCount();
-            out->before = std::move(then->document);
-            if (older) {
-                out->comparison = core::commands::compareDrawings(out->before, now->document);
+        out->isDeleted = !newer;
+        if (newer) {
+            const auto now = loadAnyVersion(path, *newer);
+            auto then = older ? loadAnyVersion(path, *older) : std::expected<LoadedDrawing, QString>{};
+            if (!now || !then) {
+                out->trouble = now ? then.error() : now.error();
+            } else {
+                out->objects = now->document.entityCount();
+                out->before = std::move(then->document);
+                if (older) {
+                    out->comparison = core::commands::compareDrawings(out->before, now->document);
+                }
             }
         }
         QMetaObject::invokeMethod(this, [this, asked, contents = std::shared_ptr<const Contents>{std::move(out)}] {
@@ -434,49 +630,60 @@ void HistoryPanel::showContents(std::shared_ptr<const Contents> contents) {
         summary_->setText(contents_->trouble);
         return;
     }
+    if (contents_->isDeleted) {
+        summary_->setText(tl("This drawing was deleted."));
+        return;
+    }
     if (!contents_->older) {
-        summary_->setText(tl("The first version. Objects: %1").arg(contents_->objects));
+        summary_->setText((isWhole_ ? tl("A new drawing. Objects: %1") : tl("The first version. Objects: %1")).arg(contents_->objects));
         return;
     }
     changes_->fill({contents_, &contents_->before}, contents_->comparison);
     QStringList lines;
     const auto count = contents_->comparison.changes.size();
-    lines << (count == 0 ? tl("No objects have changed since the version of %1.") : tl("Changes since the version of %1: %2"))
-                 .arg(shownDate(*contents_->older));
-    if (count != 0) {
-        lines.last() = lines.last().arg(count);
+    if (!contents_->older->date.isValid()) { // the commit before, of which only its files matter
+        lines << (count == 0 ? tl("No objects have changed in this commit.") : tl("Objects changed in this commit: %1").arg(count));
+    } else if (count == 0) {
+        lines << tl("No objects have changed since the version of %1.").arg(shownDate(*contents_->older));
+    } else {
+        lines << tl("Changes since the version of %1: %2").arg(shownDate(*contents_->older)).arg(count);
     }
     lines << otherDifferences(contents_->comparison);
     summary_->setText(lines.join(QLatin1Char{'\n'}));
 }
 
 void HistoryPanel::readLines(bool untilNow) {
-    const auto rows = chosen();
+    const auto wanted = subject();
+    if (!wanted) {
+        return;
+    }
     askedContents_ = askedContents_ + 1;
-    const auto newer = untilNow ? std::nullopt : std::optional{list_.versions[rows.front()]};
-    const std::size_t before = untilNow || rows.size() > 1 ? rows.back() : rows.front() + 1;
-    const auto older = before < list_.versions.size() ? std::optional{list_.versions[before]} : std::nullopt;
-    pool_.start([this, asked = askedContents_.load(), path = path_, newer, older, open = untilNow ? actions_.text(path_) : std::nullopt] {
+    const auto newer = untilNow ? std::nullopt : wanted->newer;
+    const auto older = untilNow ? wanted->newer : wanted->older;
+    pool_.start([this, asked = askedContents_.load(), path = wanted->path, newer, older, untilNow, open = untilNow ? actions_.text(wanted->path) : std::nullopt] {
         if (asked != askedContents_) {
             return;
         }
         auto out = std::make_shared<TextContents>();
-        out->untilNow = !newer;
-        const auto read = [&](const std::optional<DrawingVersion>& version, QStringList& lines) {
-            if (!version) {
-                return; // nothing was there before the first one
-            }
-            auto text = versionOfFile(path, *version).and_then(shownLines);
+        out->untilNow = untilNow;
+        const auto take = [&](std::expected<QStringList, QString> text, QStringList& lines) {
             if (text) {
                 lines = std::move(*text);
             } else {
                 out->trouble = text.error();
             }
         };
-        read(older, out->before);
-        read(newer, out->now);
-        if (!newer) {
-            out->now = linesOf(open.value_or(QString{}));
+        if (older) {
+            take(versionOfFile(path, *older).and_then(shownLines), out->before);
+        }
+        if (newer) {
+            take(versionOfFile(path, *newer).and_then(shownLines), out->now);
+        }
+        if (open) {
+            out->now = linesOf(*open);
+        } else if (untilNow) {
+            QFile file{path};
+            take(file.open(QIODevice::ReadOnly) ? shownLines(file.read(kLargestShown + 1)) : std::unexpected{file.errorString()}, out->now);
         }
         if (out->trouble.isEmpty()) {
             out->changes = differentLines(out->before, out->now);
@@ -504,14 +711,17 @@ void HistoryPanel::forgetChange() { changes_->forget(); }
 void HistoryPanel::compareChosen() {
     // Copies: the list may be read again in the meantime.
     const auto rows = chosen();
-    if (isScript_) {
-        if (rows.size() == 1) {
-            wait_->stop();
-            readLines(true);
-        }
+    const auto wanted = subject();
+    if (!wanted || !compare_->isEnabled()) {
+        return;
+    }
+    if (!isDrawing(wanted->file)) {
+        wait_->stop();
+        details_->setCurrentIndex(1);
+        readLines(true);
     } else if (rows.size() == 1) {
-        actions_.compare(DrawingVersion{list_.versions[rows.front()]});
-    } else if (rows.size() == 2) {
+        actions_.compare(wanted->path, *wanted->newer);
+    } else {
         actions_.compareBoth(DrawingVersion{list_.versions[rows.back()]}, DrawingVersion{list_.versions[rows.front()]});
     }
 }

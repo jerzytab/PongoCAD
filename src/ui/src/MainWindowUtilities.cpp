@@ -18,6 +18,7 @@
 #include <pongocad/ui/TransmitDialog.hpp>
 
 #include "MainWindowShared.hpp"
+#include "CodeColors.hpp"
 #include "Translated.hpp"
 
 #include <QDateTime>
@@ -222,13 +223,22 @@ void MainWindow::setupHistory() {
     historyPanel_ = new HistoryPanel{
         {
             .save = [this] { askForVersion(); },
-            .compare = [this](const DrawingVersion& version) { compareWithVersion(version); },
-            .compareBoth = [this](const DrawingVersion& older, const DrawingVersion& newer) { compareVersions(older, newer); },
-            .open = [this](const DrawingVersion& version) { isScriptShown() ? openScriptVersion(version) : openVersion(version); },
-            .remove = [this](const DrawingVersion& version) { removeVersion(version); },
-            .show = [this](PastChange change) {
-                showPastChange(std::move(change));
+            .compare = [this](const QString& path, const DrawingVersion& version) {
+                if (showDrawingFile(path)) {
+                    compareWithVersion(version);
+                }
             },
+            .compareBoth = [this](const DrawingVersion& older, const DrawingVersion& newer) { compareVersions(older, newer); },
+            .open = [this](const QString& path, const DrawingVersion& version) { isScriptFile(path) ? openScriptVersion(path, version) : openVersionOf(path, version); },
+            .openFile = [this](const QString& path) {
+                if (isScriptFile(path)) {
+                    openScript(path);
+                } else {
+                    showDrawingFile(path);
+                }
+            },
+            .remove = [this](const DrawingVersion& version) { removeVersion(version); },
+            .show = [this](const QString& path, PastChange change) { showChangeOf(path, std::move(change)); },
             .hide = [this] { hidePastChange(); },
             .text = [this](const QString& path) {
                 const int open = scriptEditor_->find(path);
@@ -350,7 +360,7 @@ bool MainWindow::saveVersion(const QString& description) {
         return false;
     }
     historyPanel_->refresh();
-    appendHistory(tl("Version saved in %1. HISTORY shows the versions.").arg(QDir::toNativeSeparators(history.file())));
+    appendHistory(tl("Version saved in %1. HISTORY shows the versions of this file.").arg(QDir::toNativeSeparators(history.file())));
     return true;
 }
 
@@ -382,9 +392,9 @@ bool MainWindow::compareWith(const QString& path) {
     return showComparison(std::move(loaded), other.fileName(), newer);
 }
 
-std::expected<LoadedDrawing, QString> MainWindow::loadedVersion(const DrawingVersion& version) const {
+std::expected<LoadedDrawing, QString> MainWindow::loadedVersion(const QString& path, const DrawingVersion& version) const {
     QGuiApplication::setOverrideCursor(Qt::WaitCursor);
-    auto loaded = loadAnyVersion(toQString(*filePath_), version);
+    auto loaded = loadAnyVersion(path, version);
     QGuiApplication::restoreOverrideCursor();
     return loaded;
 }
@@ -397,40 +407,59 @@ bool MainWindow::compareWithVersion(const DrawingVersion& version) {
         appendHistory(tl("COMPARE Close the block editor first."));
         return false;
     }
-    return showComparison(loadedVersion(version), nameOf(version), false);
+    return showComparison(loadedVersion(toQString(*filePath_), version), nameOf(version), false);
 }
 
 bool MainWindow::compareVersions(const DrawingVersion& older, const DrawingVersion& newer) {
     if (activeDocTabIndex_ < 0 || !filePath_) {
         return false;
     }
-    auto before = loadedVersion(older);
-    auto after = loadedVersion(newer);
+    const QString path = toQString(*filePath_);
+    auto before = loadedVersion(path, older);
+    auto after = loadedVersion(path, newer);
     if (!before || !after) {
         const auto& failed = before ? newer : older;
         return showComparison(std::unexpected{before ? after.error() : before.error()}, nameOf(failed), false);
     }
-    addVersion(std::move(*after), newer);
+    addVersion(std::move(*after), path, newer);
     return showComparison(std::move(before), nameOf(older), false);
 }
 
 bool MainWindow::openVersion(const DrawingVersion& version) {
-    if (activeDocTabIndex_ < 0 || !filePath_) {
-        return false;
+    return activeDocTabIndex_ >= 0 && filePath_ && openVersionOf(toQString(*filePath_), version);
+}
+
+bool MainWindow::showDrawingFile(const QString& path) {
+    const int open = findOpenDrawing(toPath(path));
+    if (open < 0) {
+        return openDrawingFile(path);
     }
-    auto loaded = loadedVersion(version);
+    if (open != activeDocTabIndex_ || isScriptShown()) {
+        switchToDrawingTab(open);
+    }
+    return true;
+}
+
+void MainWindow::showChangeOf(const QString& path, PastChange change) {
+    if (QFileInfo::exists(path) && showDrawingFile(path)) {
+        showPastChange(std::move(change));
+    }
+}
+
+bool MainWindow::openVersionOf(const QString& path, const DrawingVersion& version) {
+    auto loaded = loadedVersion(path, version);
     if (!loaded) {
         QMessageBox::warning(this, tl("The drawing cannot be opened"), QStringLiteral("%1\n\n%2").arg(nameOf(version), loaded.error()));
         return false;
     }
-    addVersion(std::move(*loaded), version);
+    addVersion(std::move(*loaded), path, version);
     return true;
 }
 
-void MainWindow::addVersion(LoadedDrawing loaded, const DrawingVersion& version) {
+void MainWindow::addVersion(LoadedDrawing loaded, const QString& path, const DrawingVersion& version) {
     // Without its file: saving must not write an old version over the drawing.
     const QString name = QStringLiteral("%1 (%2)").arg(
-        QFileInfo{toQString(*filePath_)}.completeBaseName(), programLocale().toString(version.date, QLocale::ShortFormat)
+        QFileInfo{path}.completeBaseName(), programLocale().toString(version.date, QLocale::ShortFormat)
     );
     addDrawing(std::move(loaded.document), std::nullopt, name);
     showMissingReferences(loaded.missingReferences);

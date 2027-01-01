@@ -1,9 +1,9 @@
 #include <pongocad/ui/CommitPanel.hpp>
 
-#include "CodeColors.hpp"
 #include "DifferenceList.hpp"
 #include "DifferenceText.hpp"
 #include "DockTitle.hpp"
+#include "FileGroups.hpp"
 #include "RepositoryHint.hpp"
 #include "Translated.hpp"
 
@@ -14,7 +14,6 @@
 #include <QDir>
 #include <QFile>
 #include <QHBoxLayout>
-#include <QHeaderView>
 #include <QLabel>
 #include <QPlainTextEdit>
 #include <QPushButton>
@@ -35,22 +34,6 @@ namespace pongocad::ui {
 namespace {
 
 using Kind = ChangedFile::Kind;
-
-constexpr int kFileRole = Qt::UserRole; ///< the index in RepositoryState::files
-
-bool isDrawing(const ChangedFile& file) { return formatForPath(toPath(file.name)).has_value(); }
-
-bool isScript(const ChangedFile& file) { return isScriptFile(file.name); }
-
-QString shownKind(Kind kind) {
-    switch (kind) {
-        case Kind::New: return tl("new file");
-        case Kind::Changed: return tl("changed file");
-        case Kind::Deleted: return tl("deleted file");
-        case Kind::Unsaved: return tl("not saved yet");
-    }
-    return {};
-}
 
 QLabel* plainLabel(const char* name, QWidget* parent) {
     auto* label = new QLabel{parent};
@@ -132,15 +115,7 @@ CommitPanel::~CommitPanel() {
 }
 
 QWidget* CommitPanel::createFiles() {
-    files_ = new QTreeWidget{this};
-    files_->setObjectName(QStringLiteral("commitFiles"));
-    files_->setHeaderHidden(true);
-    files_->setColumnCount(2);
-    files_->setUniformRowHeights(true);
-    files_->header()->setStretchLastSection(false);
-    files_->header()->setSectionResizeMode(0, QHeaderView::Stretch);
-    files_->header()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
-    files_->setTextElideMode(Qt::ElideMiddle);
+    files_ = createFileGroups(QStringLiteral("commitFiles"), this);
     connect(files_, &QTreeWidget::itemChanged, this, &CommitPanel::tickChanged);
     connect(files_, &QTreeWidget::currentItemChanged, this, [this](const QTreeWidgetItem* row) {
         const auto* file = fileOf(row);
@@ -302,39 +277,13 @@ bool CommitPanel::isTickedAtFirst(const ChangedFile& file) const {
 
 void CommitPanel::fillFiles() {
     const QSignalBlocker quiet{files_};
-    const bool othersOpen = files_->topLevelItemCount() > 0 && files_->topLevelItem(files_->topLevelItemCount() - 1)->isExpanded();
-    files_->clear();
     QTreeWidgetItem* current = nullptr;
-    const auto addGroup = [&](const QString& title, auto belongs, std::optional<CadIconId> icon) {
-        QList<QTreeWidgetItem*> rows;
-        for (std::size_t i = 0; i < state_.files.size(); ++i) {
-            const auto& file = state_.files[i];
-            if (!belongs(file)) {
-                continue;
-            }
-            auto* row = new QTreeWidgetItem{{QDir::toNativeSeparators(file.name), shownKind(file.kind)}};
-            const auto tick = ticks_.find(file.name);
-            row->setCheckState(0, (tick != ticks_.end() ? tick->second : isTickedAtFirst(file)) ? Qt::Checked : Qt::Unchecked);
-            row->setData(0, kFileRole, static_cast<int>(i));
-            row->setToolTip(0, QDir::toNativeSeparators(file.name).toHtmlEscaped());
-            if (icon) {
-                row->setIcon(0, CadIcons::icon(*icon, 16));
-            }
-            current = file.name == chosen_ ? row : current;
-            rows << row;
-        }
-        if (rows.isEmpty()) {
-            return;
-        }
-        auto* heading = new QTreeWidgetItem{files_, {title.arg(rows.size())}};
-        heading->setFlags(Qt::ItemIsEnabled);
-        heading->addChildren(rows);
-        heading->setExpanded(icon || othersOpen);
-        heading->setFirstColumnSpanned(true);
-    };
-    addGroup(tl("Drawings: %1"), isDrawing, CadIconId::FileDrawing);
-    addGroup(tl("Scripts: %1"), isScript, CadIconId::ScriptEditor);
-    addGroup(tl("Other files: %1"), [](const auto& file) { return !isDrawing(file) && !isScript(file); }, std::nullopt);
+    fillFileGroups(*files_, state_.files, [&](QTreeWidgetItem& row, std::size_t i) {
+        const auto& file = state_.files[i];
+        const auto tick = ticks_.find(file.name);
+        row.setCheckState(0, (tick != ticks_.end() ? tick->second : isTickedAtFirst(file)) ? Qt::Checked : Qt::Unchecked);
+        current = file.name == chosen_ ? &row : current;
+    });
     files_->setCurrentItem(current);
     chosen_ = current != nullptr ? chosen_ : QString{};
 }
@@ -371,10 +320,7 @@ void CommitPanel::showState() {
 
 QString CommitPanel::pathOf(const ChangedFile& file) const { return QDir{state_.root}.filePath(file.name); }
 
-const ChangedFile* CommitPanel::fileOf(const QTreeWidgetItem* row) const {
-    const auto at = row != nullptr ? row->data(0, kFileRole) : QVariant{};
-    return at.isValid() ? &state_.files[static_cast<std::size_t>(at.toInt())] : nullptr;
-}
+const ChangedFile* CommitPanel::fileOf(const QTreeWidgetItem* row) const { return fileOfRow(state_.files, row); }
 
 std::vector<ChangedFile> CommitPanel::ticked() const {
     std::vector<ChangedFile> out;

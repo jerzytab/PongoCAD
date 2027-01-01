@@ -447,8 +447,13 @@ private:
     [[nodiscard]] AuditDialog::Drawing auditedDrawing();
     void askForVersion();
     void removeVersion(const DrawingVersion& version);
-    [[nodiscard]] std::expected<LoadedDrawing, QString> loadedVersion(const DrawingVersion& version) const;
-    void addVersion(LoadedDrawing loaded, const DrawingVersion& version);
+    [[nodiscard]] std::expected<LoadedDrawing, QString> loadedVersion(const QString& path, const DrawingVersion& version) const;
+    void addVersion(LoadedDrawing loaded, const QString& path, const DrawingVersion& version);
+    /// Of any drawing, whether it is open or not.
+    bool openVersionOf(const QString& path, const DrawingVersion& version);
+    /// Opens the drawing when it is not open yet.
+    bool showDrawingFile(const QString& path);
+    void showChangeOf(const QString& path, PastChange change);
     void askForComparison();
     void setupHistory();
     void toggleHistory();
@@ -474,7 +479,7 @@ private:
     void shareRepositoryHere();
     void saveFileInView();
     void helpWithGit();
-    bool openScriptVersion(const DrawingVersion& version);
+    bool openScriptVersion(const QString& path, const DrawingVersion& version);
 
     /// Of drawings: `name` is what the user knows the other one by.
     bool showComparison(std::expected<LoadedDrawing, QString> loaded, const QString& name, bool newer);
@@ -870,8 +875,8 @@ private:
     bool consoleTall_{false};
     enum class Parts { All, CleanScreen, Script, NoDrawing };
     Parts parts_{Parts::All};
-    bool commitWithScripts_{false}; ///< the panel was open beside them
-    bool historyWithScripts_{false};
+    /// Whether the panels COMMIT and HISTORY were open beside the last drawing or script: they belong to the repository of both.
+    std::optional<std::pair<bool, bool>> gitPanels_{};
     bool drawingShown_{true};
     QByteArray arrangement_{};        ///< of all the parts, while some are hidden
     QByteArray defaultArrangement_{};

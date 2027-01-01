@@ -98,7 +98,7 @@ TEST_CASE("HISTORY lists the versions and what each of them changed", "[ui][hist
     shown.choose({0});
     REQUIRE(waitFor([&] { return shown.changes->topLevelItemCount() == 1; }));
     CHECK(shown.changes->topLevelItem(0)->text(0) == QStringLiteral("Dodane (2)")); // since the version before, not till now
-    CHECK(shown.panel->findChild<QPlainTextEdit*>()->toPlainText().startsWith(QStringLiteral("Okna\n")));
+    CHECK(shown.panel->findChild<QPlainTextEdit*>(QStringLiteral("historyDescription"))->toPlainText().startsWith(QStringLiteral("Okna\n")));
     const auto view = shown.window.findChild<ui::CanvasWidget*>()->shownArea();
     shown.changes->setCurrentItem(shown.changes->topLevelItem(0)->child(0));
     CHECK(shown.window.findChild<ui::CanvasWidget*>()->shownArea().width != view.width);

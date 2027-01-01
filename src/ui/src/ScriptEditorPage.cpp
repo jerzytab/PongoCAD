@@ -157,7 +157,7 @@ QWidget* ScriptEditorPage::createTop() {
     button(CadIconId::SearchMagnifier, tl("Find in the script (Ctrl+F)"), "scriptFind", [this] { showFind(); });
     button(CadIconId::PackageInstalled, tl("Keep the commands of the script after PongoCAD is closed"), "scriptInstall", [this] { install(); });
     button(CadIconId::Commit, tl("Changes in the repository, and a commit"), "scriptCommit", [this] { actions_.showChanges(); });
-    button(CadIconId::History, tl("History of the script: its commits in git"), "scriptHistory", [this] { actions_.showHistory(); });
+    button(CadIconId::History, tl("History: the commits of the repository"), "scriptHistory", [this] { actions_.showHistory(); });
     button(CadIconId::Terminal, tl("Terminal (Alt+F12)"), "scriptTerminal", [this] { toggleTerminal(); });
 
     layout->addStretch();

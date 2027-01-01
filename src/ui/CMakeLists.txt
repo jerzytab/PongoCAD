@@ -236,6 +236,7 @@ add_library(pongocad_ui STATIC
     src/CodeColors.hpp
     src/CodeEdit.cpp
     src/DifferenceText.cpp
+    src/FileGroups.cpp
     src/RepositoryHint.cpp
     src/TerminalPanel.cpp
     src/TerminalPanel.hpp

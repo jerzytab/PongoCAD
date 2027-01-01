@@ -17,10 +17,12 @@
 #include <QAction>
 #include <QApplication>
 #include <QDialog>
+#include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
 #include <QKeyEvent>
+#include <QCheckBox>
 #include <QInputDialog>
 #include <QLabel>
 #include <QLineEdit>
@@ -561,8 +563,10 @@ TEST_CASE("Changes of scripts are shown line by line and committed", "[ui][commi
     auto* page = shown.window.findChild<ui::ScriptEditorPage*>();
     shown.run("_SCRIPTEDITOR");
     page->openFile(repository.folder.filePath(QStringLiteral("plan.lsp")));
+    REQUIRE(shown.panel->isVisible()); // beside the script as beside the drawing
     page->findChild<QToolButton*>(QStringLiteral("scriptCommit"))->click();
-    REQUIRE(shown.panel->isVisible()); // beside the script
+    CHECK_FALSE(shown.panel->isVisible());
+    page->findChild<QToolButton*>(QStringLiteral("scriptCommit"))->click();
     REQUIRE(waitFor([&] { return shown.about->text().contains(QStringLiteral("Od ostatniego commita nic")); }));
 
     auto* edit = page->findChildren<ui::CodeEdit*>().constLast();
@@ -585,7 +589,7 @@ TEST_CASE("Changes of scripts are shown line by line and committed", "[ui][commi
     CHECK(waitFor([&] { return edit->changes().empty(); }));
 
     shown.window.findChild<QTabBar*>(QStringLiteral("drawingTabs"))->setCurrentIndex(0);
-    CHECK_FALSE(shown.panel->isVisible());
+    CHECK_FALSE(shown.panel->isVisible()); // the start page has no panels
     shown.run("_SCRIPTEDITOR");
     CHECK(shown.panel->isVisible()); // as it was left
     QSettings{}.remove(QStringLiteral("scriptEditor"));
@@ -644,6 +648,7 @@ TEST_CASE("HISTORY shows the commits of a script", "[ui][commit][history][script
     auto* history = shown.window.findChild<ui::HistoryPanel*>();
     REQUIRE(history->isVisible());
     auto* versions = history->findChild<QTreeWidget*>(QStringLiteral("versions"));
+    history->findChild<QCheckBox*>(QStringLiteral("historyOnlyFile"))->click();
     REQUIRE(waitFor([&] { return versions->topLevelItemCount() == 2; }));
     CHECK_FALSE(history->findChild<QAction*>(QStringLiteral("historySave"))->isVisible());
 
@@ -664,4 +669,127 @@ TEST_CASE("HISTORY shows the commits of a script", "[ui][commit][history][script
     CHECK(page->text(open) == QStringLiteral("(a)\n(b)\n"));
     CHECK(page->path(open).isEmpty()); // not over the script
     QSettings{}.remove(QStringLiteral("scriptEditor"));
+    QSettings{}.remove(QStringLiteral("history"));
+}
+
+TEST_CASE("HISTORY shows the same commits beside a drawing and a script", "[ui][commit][history][scripteditor]") {
+    const Repository repository; // one commit, with plan.pongo
+    repository.write(QStringLiteral("plan.lsp"), "(a)\n(b)\n");
+    repository.git({"add", "plan.lsp"});
+    repository.git({"commit", "-q", "-m", "Script"});
+    repository.save(lines(3), QStringLiteral("plan.pongo"));
+    repository.write(QStringLiteral("plan.lsp"), "(a)\n(x)\n");
+    repository.write(QStringLiteral("notes.txt"), "one\n");
+    repository.git({"add", "-A"});
+    repository.git({"commit", "-q", "-m", "Both"});
+    repository.write(QStringLiteral("new.lsp"), "(new)\n");
+
+    QSettings{}.remove(QStringLiteral("scriptEditor"));
+    QSettings{}.remove(QStringLiteral("history"));
+    Shown shown{repository};
+    shown.run("_HISTORY");
+    auto* history = shown.window.findChild<ui::HistoryPanel*>();
+    auto* versions = history->findChild<QTreeWidget*>(QStringLiteral("versions"));
+    auto* files = history->findChild<QTreeWidget*>(QStringLiteral("historyFiles"));
+    auto* changes = history->findChild<QTreeWidget*>(QStringLiteral("historyChanges"));
+    const auto* changed = history->findChild<QPlainTextEdit*>(QStringLiteral("historyLines"));
+    const auto* summary = history->findChild<QLabel*>(QStringLiteral("historySummary"));
+    const auto row = [&](const char* name) {
+        const auto found = files->findItems(QString::fromUtf8(name), Qt::MatchExactly | Qt::MatchRecursive);
+        return found.isEmpty() ? nullptr : found.front();
+    };
+    const auto subjects = [&] {
+        QStringList out;
+        for (int i = 0; i < versions->topLevelItemCount(); ++i) {
+            out << versions->topLevelItem(i)->text(0);
+        }
+        return out;
+    };
+    REQUIRE(waitFor([&] { return versions->topLevelItemCount() == 3; }));
+    const auto all = subjects();
+    CHECK(all.front() == QStringLiteral("Both"));
+
+    versions->topLevelItem(0)->setSelected(true);
+    REQUIRE(waitFor([&] { return row("plan.pongo") != nullptr; }));
+    CHECK(row("plan.lsp") != nullptr);
+    CHECK(row("notes.txt") != nullptr);
+    CHECK(files->currentItem() == row("plan.pongo")); // the one at hand
+    REQUIRE(waitFor([&] { return changes->topLevelItemCount() > 0; }));
+    CHECK(summary->text().startsWith(QStringLiteral("Obiekty zmienione w tym commicie: ")));
+    files->setCurrentItem(row("plan.lsp"));
+    CHECK(waitFor([&] { return changed->toPlainText() == QStringLiteral("Wiersz 1\n  (a)\n- (b)\n+ (x)"); }));
+
+    // A script that is not in any commit: the repository is the same.
+    auto* page = shown.window.findChild<ui::ScriptEditorPage*>();
+    shown.run("_SCRIPTEDITOR");
+    page->openFile(repository.folder.filePath(QStringLiteral("new.lsp")));
+    CHECK(history->isVisible());
+    REQUIRE(waitFor([&] { return versions->topLevelItemCount() == 3; }));
+    CHECK(subjects() == all);
+
+    // A change of a drawing is shown in the drawing, with the panel still there.
+    versions->clearSelection();
+    versions->topLevelItem(0)->setSelected(true);
+    REQUIRE(waitFor([&] { return row("plan.pongo") != nullptr; }));
+    files->setCurrentItem(row("plan.pongo"));
+    REQUIRE(waitFor([&] { return changes->topLevelItemCount() > 0; }));
+    changes->setCurrentItem(changes->topLevelItem(0)->child(0));
+    CHECK(shown.window.findChild<ui::CanvasWidget*>()->isVisible());
+    CHECK(shown.window.findChild<ui::CanvasWidget*>()->showsPastChange());
+    CHECK(history->isVisible());
+    CHECK(subjects() == all);
+
+    // Two commits: what has changed between them.
+    versions->clearSelection();
+    versions->topLevelItem(0)->setSelected(true);
+    versions->topLevelItem(2)->setSelected(true);
+    REQUIRE(waitFor([&] { return row("plan.lsp") != nullptr && row("plan.lsp")->text(1) == QStringLiteral("nowy"); }));
+
+    shown.run("_SCRIPTEDITOR");
+    page->openFile(repository.folder.filePath(QStringLiteral("new.lsp")));
+    history->findChild<QCheckBox*>(QStringLiteral("historyOnlyFile"))->click();
+    CHECK(waitFor([&] { return history->findChild<QLabel*>(QStringLiteral("historyState"))->text().startsWith(QStringLiteral("Ten skrypt nie ma")); }));
+    CHECK(versions->topLevelItemCount() == 0);
+    QSettings{}.remove(QStringLiteral("scriptEditor"));
+    QSettings{}.remove(QStringLiteral("history"));
+}
+
+TEST_CASE("The files of a commit are listed", "[ui][commit][history]") {
+    using Kind = ui::ChangedFile::Kind;
+    const Repository repository;
+    const auto root = ui::repositoryOf(repository.plan);
+    const auto head = [&] { return repository.git({"rev-parse", "HEAD"}).trimmed(); };
+    const auto first = head();
+    CHECK(ui::filesOfVersion(root, first) == std::vector<ui::ChangedFile>{{QStringLiteral("notes.txt"), Kind::New}, {QStringLiteral("plan.pongo"), Kind::New}});
+    repository.git({"branch", "side"});
+    REQUIRE(QDir{root}.mkpath(QStringLiteral("żółte")));
+    repository.write(QStringLiteral("żółte/a b.lsp"), "(one)\n(two)\n(three)\n");
+    repository.git({"add", "-A"});
+    repository.git({"commit", "-q", "-m", "Folder"});
+    const auto second = head();
+    repository.git({"mv", "żółte/a b.lsp", "c.lsp"});
+    repository.git({"rm", "-q", "plan.pongo"});
+    repository.git({"commit", "-q", "-m", "Moved"});
+    const auto third = head();
+    CHECK(ui::filesOfVersion(root, third) == std::vector<ui::ChangedFile>{
+        {QStringLiteral("c.lsp"), Kind::Changed, QStringLiteral("żółte/a b.lsp")}, {QStringLiteral("plan.pongo"), Kind::Deleted}
+    });
+    CHECK(ui::filesOfVersion(root, third, first) == std::vector<ui::ChangedFile>{{QStringLiteral("c.lsp"), Kind::New}, {QStringLiteral("plan.pongo"), Kind::Deleted}});
+    // Its folder is not there any more.
+    const auto then = ui::versionOfFile(QDir{root}.filePath(QStringLiteral("żółte/a b.lsp")), {.commit = third + QLatin1Char{'^'}, .date = {}, .author = {}, .description = {}, .file = QStringLiteral("żółte/a b.lsp")});
+    REQUIRE(then.has_value());
+    CHECK(then->startsWith("(one)"));
+
+    repository.git({"checkout", "-q", "side"});
+    repository.write(QStringLiteral("side.txt"), "x");
+    repository.git({"add", "-A"});
+    repository.git({"commit", "-q", "-m", "Side"});
+    repository.git({"checkout", "-q", "main"});
+    repository.git({"merge", "-q", "--no-ff", "-m", "Merged", "side"});
+    CHECK(ui::filesOfVersion(root, head()) == std::vector<ui::ChangedFile>{{QStringLiteral("side.txt"), Kind::New}}); // what it brought
+    const auto commits = ui::repositoryVersions(root);
+    REQUIRE(commits.has_value());
+    CHECK(commits->size() == 5);
+    CHECK(commits->front().description == QStringLiteral("Merged"));
+    CHECK(ui::filesOfVersion(root, second).has_value());
 }

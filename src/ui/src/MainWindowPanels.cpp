@@ -75,9 +75,8 @@ void MainWindow::showParts() {
     if (wanted == parts_) {
         return;
     }
-    if (parts_ == Parts::Script) {
-        commitWithScripts_ = !commitPanel_->isHidden();
-        historyWithScripts_ = !historyPanel_->isHidden();
+    if (parts_ == Parts::Script || parts_ == Parts::All) {
+        gitPanels_ = {!commitPanel_->isHidden(), !historyPanel_->isHidden()};
     }
     if (std::exchange(parts_, wanted) == Parts::All) {
         arrangement_ = saveState(kArrangementVersion);
@@ -87,7 +86,22 @@ void MainWindow::showParts() {
     } else {
         arrangeParts(arrangement_);
     }
+    const auto showGitPanels = [this] {
+        for (const auto& [panel, shown] : {std::pair<QDockWidget*, bool>{commitPanel_, gitPanels_ && gitPanels_->first}, {historyPanel_, gitPanels_ && gitPanels_->second}}) {
+            if (shown == !panel->isHidden()) {
+                continue;
+            }
+            if (shown) {
+                showPanel(*panel);
+            } else {
+                panel->hide();
+            }
+        }
+    };
     if (wanted == Parts::All) {
+        if (gitPanels_) {
+            showGitPanels();
+        }
         return;
     }
     for (auto* bar : findChildren<QToolBar*>(Qt::FindDirectChildrenOnly)) {
@@ -99,11 +113,8 @@ void MainWindow::showParts() {
     if (wanted != Parts::CleanScreen) {
         commandDock_->hide();
     }
-    if (wanted == Parts::Script && commitWithScripts_) {
-        showPanel(*commitPanel_);
-    }
-    if (wanted == Parts::Script && historyWithScripts_) {
-        showPanel(*historyPanel_);
+    if (wanted == Parts::Script) {
+        showGitPanels();
     }
 }
 
@@ -136,12 +147,14 @@ void MainWindow::restoreArrangement() {
     }
     if (const auto saved = settings.value(kArrangementKey).toByteArray(); !saved.isEmpty()) {
         arrangement_ = saved; // used with the first drawing: the start page has no toolbars
+        gitPanels_.reset();
         sizedPanelAreas_ = Qt::DockWidgetAreas::fromInt(settings.value(kSizedKey).toUInt());
     }
 }
 
 void MainWindow::restoreDefaultArrangement() {
     sizedPanelAreas_ = {};
+    gitPanels_.reset();
     if (parts_ == Parts::All) {
         arrangeParts(defaultArrangement_);
     } else {

@@ -18,6 +18,7 @@ struct ChangedFile {
     };
     QString name; ///< from the root of the repository
     Kind kind{};
+    QString before{}; ///< its name before, when it was another
 
     bool operator==(const ChangedFile&) const = default;
 };
