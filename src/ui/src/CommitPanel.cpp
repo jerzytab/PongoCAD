@@ -5,6 +5,7 @@
 #include "DockTitle.hpp"
 #include "FileDifference.hpp"
 #include "FileGroups.hpp"
+#include "GitMerge.hpp"
 #include "MainWindowShared.hpp"
 #include "RepositoryHint.hpp"
 #include "Translated.hpp"
@@ -139,6 +140,8 @@ QWidget* CommitPanel::createTools() {
         }
     });
     layout->addStretch(1);
+    merge_ = add(CadIconId::Merge, tl("Merge: adds the changes from another branch to this one"), "commitMerge");
+    connect(merge_, &QToolButton::clicked, this, &CommitPanel::mergeBranches);
     branch_ = add(CadIconId::Branch, {}, "commitBranch");
     branch_->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     branch_->setPopupMode(QToolButton::InstantPopup);
@@ -158,6 +161,10 @@ void CommitPanel::fillBranches() {
         return action;
     };
     connect(menu->addAction(CadIcons::icon(CadIconId::Branch, 16), tl("New Branch...")), &QAction::triggered, this, &CommitPanel::addBranch);
+    connect(menu->addAction(CadIcons::icon(CadIconId::Merge, 16), tl("Merge Changes...")), &QAction::triggered, this, &CommitPanel::mergeBranches);
+    if (!state_.beforeMerge.isEmpty()) {
+        connect(menu->addAction(CadIcons::icon(CadIconId::RollBack, 16), tl("Withdraw the Merge")), &QAction::triggered, this, &CommitPanel::withdrawMerge);
+    }
     menu->addSeparator();
     for (const auto& name : state_.branches) {
         auto* action = add(name);
@@ -403,6 +410,7 @@ void CommitPanel::updateButtons() {
     commitAndSend_->setToolTip(tl("The same, and then the commits go to the server."));
     rollBack_->setEnabled(!committing_ && !state_.merging && std::ranges::any_of(state_.files, [](const auto& file) { return file.kind != Kind::New; }));
     branch_->setEnabled(!committing_ && !state_.merging);
+    merge_->setEnabled(!committing_ && !state_.merging && onBranch && state_.hasCommits);
     difference_->setEnabled(fileOf(files_->currentItem()) != nullptr);
     send_->setIcon(CadIcons::icon(sending_ ? CadIconId::ChatStop : CadIconId::Push, 16));
     send_->setText(!sending_ && state_.unsent > 0 ? QString::number(state_.unsent) : QString{});
@@ -597,7 +605,10 @@ void CommitPanel::rollBack() {
         for (const auto& file : files) {
             paths << QDir{state.root}.filePath(file.name);
         }
-        changeFiles(*trusted, [files](const RepositoryState& from, bool mayRun) { return ui::rollBack(from, files, mayRun); }, paths, tl("Files rolled back: %1").arg(files.size()));
+        changeFiles(
+            state, *trusted, [files](const RepositoryState& from, bool mayRun) { return ui::rollBack(from, files, mayRun); },
+            {.done = tl("Files rolled back: %1").arg(files.size()), .given = paths}
+        );
         return true;
     });
 }
@@ -611,7 +622,9 @@ void CommitPanel::switchTo(const QString& branch) {
         if (!trusted || !actions_.saveAll(state_.root)) {
             return false;
         }
-        changeFiles(*trusted, [branch](const RepositoryState& from, bool mayRun) { return switchBranch(from, branch, mayRun); }, {}, tl("Now on the branch: %1").arg(branch));
+        changeFiles(
+            state_, *trusted, [branch](const RepositoryState& from, bool mayRun) { return switchBranch(from, branch, mayRun); }, {.done = tl("Now on the branch: %1").arg(branch)}
+        );
         return true;
     });
 }
@@ -623,23 +636,106 @@ void CommitPanel::addBranch() {
         if (!name) {
             return false;
         }
-        changeFiles(*trusted, [name = *name](const RepositoryState& from, bool mayRun) { return createBranch(from, name, mayRun); }, {}, tl("Now on the branch: %1").arg(*name));
+        changeFiles(
+            state_, *trusted, [name = *name](const RepositoryState& from, bool mayRun) { return createBranch(from, name, mayRun); }, {.done = tl("Now on the branch: %1").arg(*name)}
+        );
         return true;
     });
 }
 
-void CommitPanel::changeFiles(bool trusted, Work work, const QStringList& given, const QString& said) {
+void CommitPanel::changeFiles(const RepositoryState& state, bool trusted, Work work, Said said) {
     showResult(tl("Git is working..."));
     actions_.filesMayChange();
-    pool_.start([this, state = state_, trusted, work = std::move(work), given, said] {
-        QMetaObject::invokeMethod(this, [this, given, said, done = work(state, trusted)] {
+    pool_.start([this, state, trusted, work = std::move(work), said = std::move(said)] {
+        QMetaObject::invokeMethod(this, [this, said, done = work(state, trusted)] {
             committing_ = false;
-            showResult(done ? said : done.error());
-            actions_.filesChanged(done ? given : QStringList{});
+            showResult(done ? said.done : done.error());
+            actions_.filesChanged(done ? said.given : QStringList{});
             actions_.committed(); // another branch has other commits
             refresh();
             updateButtons();
+            if (said.then) {
+                said.then(done);
+            }
         }, Qt::QueuedConnection);
+    });
+}
+
+void CommitPanel::mergeBranches() {
+    if (state_.root.isEmpty() || !merge_->isEnabled()) {
+        return; // the panel tells about it
+    }
+    if (state_.branches.size() + state_.serverBranches.size() < 2) {
+        showResult(tl("There is only one branch here, so there is nothing to merge. You make another one with New Branch."));
+        return;
+    }
+    begin([this] {
+        const auto trusted = askForPrograms(!needsPrograms(state_));
+        if (!trusted || !actions_.saveAll(state_.root)) {
+            return false;
+        }
+        showResult({});
+        auto merge = actions_.chooseMerge(state_, *trusted);
+        if (!merge) {
+            refresh(); // files may have been saved
+            return false;
+        }
+        if (merge->questions() > 0) {
+            actions_.askAboutMerge(std::move(merge));
+            return false;
+        }
+        return beginMerge(std::move(merge), {});
+    });
+}
+
+void CommitPanel::finishMerge(std::shared_ptr<const BranchMerge> merge, MergeAnswers answers) {
+    if (committing_) {
+        actions_.notMerged(tl("Git is working..."));
+        return;
+    }
+    begin([&] { return beginMerge(std::move(merge), std::move(answers)); });
+    if (!committing_) {
+        actions_.notMerged({});
+    }
+}
+
+bool CommitPanel::beginMerge(std::shared_ptr<const BranchMerge> merge, MergeAnswers answers) {
+    if (!actions_.saveAll(merge->state.root) || (!merge->forward && !actions_.askAuthor(merge->state.root))) {
+        return false;
+    }
+    const auto said = tl("Changes from %1 are in %2.").arg(merge->other, merge->state.branch);
+    changeFiles(
+        merge->state, merge->trusted, [merge, answers = std::move(answers)](const RepositoryState&, bool) { return ui::finishMerge(*merge, answers); },
+        {.done = said, .then = [this, merge](const auto& done) { done ? actions_.merged(merge) : actions_.notMerged(done.error()); }}
+    );
+    return true;
+}
+
+void CommitPanel::withdrawMerge() {
+    if (reading_) {
+        next_ = [this] { withdrawMerge(); };
+        return;
+    }
+    if (state_.root.isEmpty() || committing_) {
+        return;
+    }
+    begin([this] {
+        if (!state_.beforeMerge.isEmpty() && !actions_.mayWithdrawMerge()) {
+            return false;
+        }
+        const auto trusted = askForPrograms(!needsPrograms(state_));
+        if (!trusted || !actions_.saveAll(state_.root)) {
+            return false;
+        }
+        changeFiles(
+            state_, *trusted, [](const RepositoryState& from, bool mayRun) { return ui::withdrawMerge(from, mayRun); },
+            {.done = tl("The merge was withdrawn."), .then = [this](const auto& done) {
+                if (done) {
+                    actions_.mergeWithdrawn();
+                }
+            }}
+        );
+        return true;
     });
 }
 

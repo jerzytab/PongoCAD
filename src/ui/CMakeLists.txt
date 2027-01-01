@@ -240,8 +240,10 @@ add_library(pongocad_ui STATIC
     src/DifferencePage.cpp
     src/DifferenceText.cpp
     src/DrawingSides.cpp
+    src/DrawingView.cpp
     src/FileDifference.cpp
     src/LinesSides.cpp
+    src/LinesView.cpp
     src/RollBackDialog.cpp
     src/FileGroups.cpp
     src/RepositoryHint.cpp
@@ -264,6 +266,12 @@ add_library(pongocad_ui STATIC
     src/DwgFile.hpp
     src/Git.cpp
     src/GitBranches.cpp
+    src/GitMerge.cpp
+    src/FileMerge.cpp
+    src/MainWindowMerge.cpp
+    src/MergeDialog.cpp
+    src/MergePage.cpp
+    src/MergeSides.cpp
     src/GitChanges.cpp
     src/GitPrograms.cpp
     src/MainWindowCommit.cpp

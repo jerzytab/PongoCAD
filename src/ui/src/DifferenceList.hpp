@@ -34,6 +34,8 @@ constexpr int kChangeRole = Qt::UserRole;
 /// In a heading: core::commands::Difference.
 constexpr int kDifferenceRole = Qt::UserRole + 1;
 
+/// What it is, and a little of what it says.
+[[nodiscard]] QString nameOfObject(const core::model::Entity& entity);
 void setUpDifferences(QTreeWidget& list);
 void fillDifferences(QTreeWidget& list, const Differences& differences);
 /// `here` is the drawing that was compared.

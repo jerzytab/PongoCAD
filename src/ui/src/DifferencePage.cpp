@@ -34,7 +34,7 @@ using Kind = ChangedFile::Kind;
 namespace {
 
 /// A new file may have been committed in the meantime.
-Kind kindNow(const QString& path, Kind kind) { return kind == Kind::New && committedFile(path) ? Kind::Changed : kind; }
+Kind kindNow(const QString& path, Kind kind, const QString& since) { return kind == Kind::New && since.isEmpty() && committedFile(path) ? Kind::Changed : kind; }
 
 } // namespace
 
@@ -48,7 +48,8 @@ DifferencePage::DifferencePage(Actions actions, QWidget* parent) : QWidget{paren
     auto* sides = new QWidget{this};
     auto* names = new QHBoxLayout{sides};
     names->setContentsMargins(8, 2, 8, 4);
-    names->addWidget(new QLabel{tl("In the last commit"), sides}, 1);
+    before_ = new QLabel{sides};
+    names->addWidget(before_, 1);
     names->addWidget(new QLabel{tl("Now"), sides}, 1);
     layout->addWidget(sides);
     views_ = new QStackedWidget{this};
@@ -117,12 +118,14 @@ QString DifferencePage::path() const { return root_.isEmpty() ? QString{} : QDir
 
 QString DifferencePage::name() const { return file_.name.section(QLatin1Char{'/'}, -1); }
 
-void DifferencePage::showFile(const QString& root, const ChangedFile& file) {
-    if (root != root_ || file.name != file_.name) {
+void DifferencePage::showFile(const QString& root, const ChangedFile& file, const QString& since) {
+    before_->setText(since.isEmpty() ? tl("In the last commit") : tl("Before the merge"));
+    if (root != root_ || file.name != file_.name || since != since_) {
         anew_ = true;
     }
     root_ = root;
     file_ = file;
+    since_ = since;
     title_->setText(QDir::toNativeSeparators(file.name));
     read();
 }
@@ -162,9 +165,11 @@ void DifferencePage::read() {
         });
     };
     if (isDrawing(file_)) {
-        start([path, kind = file_.kind, open = actions_.document(path)]() mutable { return differenceOfDrawing(path, kindNow(path, kind), std::move(open)); });
+        start([path, kind = file_.kind, since = since_, open = actions_.document(path)]() mutable {
+            return differenceOfDrawing(path, kindNow(path, kind, since), std::move(open), since);
+        });
     } else {
-        start([path, kind = file_.kind, open = actions_.text(path)] { return differenceOfLines(path, kindNow(path, kind), open); });
+        start([path, kind = file_.kind, since = since_, open = actions_.text(path)] { return differenceOfLines(path, kindNow(path, kind, since), open, since); });
     }
 }
 

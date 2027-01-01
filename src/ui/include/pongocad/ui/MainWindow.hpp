@@ -14,6 +14,7 @@
 #include <pongocad/ui/AuditDialog.hpp>
 #include <pongocad/ui/CanvasWidget.hpp>
 #include <pongocad/ui/CompareDialog.hpp>
+#include <pongocad/ui/DifferencePage.hpp>
 #include <pongocad/ui/PastChange.hpp>
 #include <pongocad/ui/DrawingVersion.hpp>
 #include <pongocad/ui/ModelDivision.hpp>
@@ -89,7 +90,8 @@ struct ChatServices;
 class CommitPanel;
 class MapPanel;
 struct FoundFeature;
-class DifferencePage;
+class MergePage;
+struct BranchMerge;
 struct ChangedFile;
 struct RepositoryState;
 class HistoryPanel;
@@ -481,9 +483,25 @@ private:
 
     // The tab with differences, and files that git writes (MainWindowDifference.cpp)
     void showDifferenceOf(const QString& root, const ChangedFile& file);
+    [[nodiscard]] DifferencePage::Actions filesForDifferences();
     void switchToDifference();
     [[nodiscard]] bool isDifferenceShown() const;
     void closeDifference();
+    /// Made when first needed.
+    [[nodiscard]] MergePage& mergePage();
+    void askAboutMerge(std::shared_ptr<const BranchMerge> merge);
+    void showMerged(std::shared_ptr<const BranchMerge> merge);
+    void switchToMerge();
+    [[nodiscard]] bool isMergeShown() const;
+    /// False when the user wants to go on merging.
+    [[nodiscard]] bool mayDropMerge();
+    bool closeMerge();
+    [[nodiscard]] bool mayWithdrawMerge();
+    /// A page of git, which has neither the drawing nor its tools.
+    void showGitPage(QWidget* page);
+    void leaveGitPage();
+    /// The one shown, if any.
+    void refreshGitPage();
     /// As they are in the program; none when the file is not open.
     [[nodiscard]] std::optional<core::model::Document> openDocument(const QString& path) const;
     [[nodiscard]] std::optional<QString> openText(const QString& path) const;
@@ -580,7 +598,7 @@ private:
     [[nodiscard]] bool isScriptShown() const;
     /// The tabs have changed; when no script is left, the drawing is shown.
     void followScripts();
-    enum class TabKind { Drawing, Script, Settings, Difference };
+    enum class TabKind { Drawing, Script, Settings, Difference, Merge };
     /// What a tab is of, and which one of its kind. Not for the start page.
     struct TabOf {
         TabKind kind{};
@@ -886,6 +904,8 @@ private:
     bool settingsOpen_{false}; ///< has a tab
     DifferencePage* differencePage_{nullptr}; ///< made when first needed
     bool differenceOpen_{false}; ///< has a tab
+    MergePage* mergePage_{nullptr};
+    bool mergeOpen_{false};
     bool scriptBehind_{false};   ///< the tab with differences was opened from a script, not from a drawing
     struct FileOnDisk {
         QString path;

@@ -10,6 +10,7 @@
 #include <pongocad/ui/CadIcons.hpp>
 #include <pongocad/ui/CanvasWidget.hpp>
 #include <pongocad/ui/DifferencePage.hpp>
+#include "MergePage.hpp"
 
 #include <pongocad/ui/DrawingDraft.hpp>
 #include "MainWindowShared.hpp"
@@ -194,6 +195,7 @@ void MainWindow::showTab(int tab) {
         case TabKind::Script: switchToScript(index); break;
         case TabKind::Settings: switchToSettingsTab(); break;
         case TabKind::Difference: switchToDifference(); break;
+        case TabKind::Merge: switchToMerge(); break;
     }
 }
 
@@ -204,6 +206,7 @@ void MainWindow::closeTab(int tab) {
         case TabKind::Script: scriptEditor_->closeFile(index); break;
         case TabKind::Settings: closeSettings(); break;
         case TabKind::Difference: closeDifference(); break;
+        case TabKind::Merge: closeMerge(); break;
     }
 }
 
@@ -231,7 +234,7 @@ void MainWindow::addMissingTabs() {
     };
     fill(TabKind::Drawing, static_cast<int>(drawings_.size()), TabKind::Drawing);
     fill(TabKind::Script, scriptEditor_ != nullptr ? scriptEditor_->count() : 0, TabKind::Drawing);
-    for (const auto& [kind, open] : {std::pair{TabKind::Settings, settingsOpen_}, std::pair{TabKind::Difference, differenceOpen_}}) {
+    for (const auto& [kind, open] : {std::pair{TabKind::Settings, settingsOpen_}, std::pair{TabKind::Difference, differenceOpen_}, std::pair{TabKind::Merge, mergeOpen_}}) {
         const auto tab = std::ranges::find(tabOrder_, kind);
         if (open && tab == tabOrder_.end()) {
             tabOrder_.push_back(kind);
@@ -282,6 +285,7 @@ void MainWindow::refreshDrawingTabs() {
     const bool onStart = centralStack_ == nullptr || centralStack_->currentWidget() == startPageWidget_;
     const int shown = isSettingsShown() ? tabFor(TabKind::Settings)
         : isDifferenceShown()           ? tabFor(TabKind::Difference)
+        : isMergeShown()                ? tabFor(TabKind::Merge)
         : isScriptShown()               ? tabFor(TabKind::Script, scriptEditor_->current())
                                         : tabFor(TabKind::Drawing, activeDocTabIndex_);
     drawingTabs_->setCurrentIndex(onStart ? 0 : std::max(0, shown));
@@ -293,6 +297,7 @@ QString MainWindow::tabText(int tab) const {
         case TabKind::Drawing: return withoutMnemonics(drawingName(index)) + (isDrawingModified(index) ? QStringLiteral("*") : QString{});
         case TabKind::Script: return withoutMnemonics(scriptEditor_->name(index)) + (scriptEditor_->isModified(index) ? QStringLiteral(" •") : QString{});
         case TabKind::Difference: return withoutMnemonics(tl("Changes: %1").arg(differencePage_->name()));
+        case TabKind::Merge: return withoutMnemonics(tl("Merge: %1").arg(mergePage_->other()));
         case TabKind::Settings: break;
     }
     return tl("Settings");
@@ -307,6 +312,7 @@ QString MainWindow::tabTip(int tab) const {
         }
         case TabKind::Script: return scriptEditor_->tip(index);
         case TabKind::Difference: return QDir::toNativeSeparators(differencePage_->path());
+        case TabKind::Merge: return tl("Merging changes from the branch %1").arg(mergePage_->other());
         case TabKind::Settings: break;
     }
     return tl("Program settings");
@@ -521,6 +527,7 @@ bool MainWindow::closeDrawing(int docIndex) {
     const bool onSettings = isSettingsShown();
     const bool onScript = isScriptShown();
     const bool onDifference = isDifferenceShown();
+    const bool onMerge = isMergeShown();
     int back = activeDocTabIndex_;
     if (docIndex == activeDocTabIndex_) {
         canvasWidget_->finishTextEditing(); // may be a change
@@ -571,6 +578,8 @@ bool MainWindow::closeDrawing(int docIndex) {
         switchToSettingsTab();
     } else if (onDifference) {
         switchToDifference();
+    } else if (onMerge) {
+        switchToMerge();
     } else if (onScript) {
         switchToScript(scriptEditor_->current());
     }

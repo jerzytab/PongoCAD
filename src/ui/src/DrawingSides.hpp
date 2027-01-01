@@ -11,6 +11,8 @@
 
 namespace pongocad::ui {
 
+class DrawingView;
+
 /// Two drawings beside each other, the one before on the left, seen from the same place: what moves one of them moves
 /// the other. What has changed is in colours over the rest, which is paler.
 class DrawingSides final : public QWidget {
@@ -24,14 +26,13 @@ public:
     void showAllChanges();
 
 private:
-    class Side;
     void showWhole();
     /// The other side goes after this one.
-    void follow(const Side& moved);
+    void follow(const DrawingView& moved);
 
     std::shared_ptr<const DrawingDifference> difference_{};
-    Side* before_;
-    Side* now_;
+    DrawingView* before_;
+    DrawingView* now_;
     core::model::SpaceId space_{};
     bool whole_{true}; ///< nobody has moved it yet, so all is shown in whatever size
 };

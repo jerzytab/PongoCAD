@@ -272,3 +272,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - the history of the whole repository ([ADR 0161](adr/0161-history-of-the-repository.md))
   - branches, rolling back and differences in a tab ([ADR 0162](adr/0162-branches-and-differences-in-a-tab.md))
   - merging two versions of a drawing or a script, without windows so far ([ADR 0163](adr/0163-merging-drawings-and-scripts.md))
+  - merging branches, with questions where they clash ([ADR 0164](adr/0164-merging-branches-in-a-tab.md))

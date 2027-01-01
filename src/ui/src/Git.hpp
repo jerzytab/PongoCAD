@@ -21,6 +21,7 @@ struct GitCall {
     int alsoFine{0};                          ///< an exit code that is not a failure either
     int longest{60'000};                      ///< in milliseconds
     const std::atomic<bool>* stop{nullptr}; ///< gives up once it is true
+    QString index{};                         ///< a file in place of the list of files to commit
 };
 
 /// What git has written. Errors are messages for the user. The repository may

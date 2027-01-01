@@ -38,6 +38,8 @@ struct RepositoryState {
     /// The same as `runs` for sending. An address on this computer is one of
     /// them: the repository there has its own programs.
     QStringList sendingRuns{};
+    /// The commit from before a merge that was the last thing done on the branch and is not on the server; else empty.
+    QString beforeMerge{};
     QStringList branches{}; ///< on this computer
     /// Those of servers that are not on this computer yet, as "origin/name", as far as is known here.
     QStringList serverBranches{};

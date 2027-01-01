@@ -31,6 +31,7 @@ enum class CadIconId {
     Refresh,
     RollBack,
     Branch,
+    Merge,
     Push,
     PreviousChange,
     NextChange,

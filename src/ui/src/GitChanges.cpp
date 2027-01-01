@@ -101,6 +101,20 @@ void readBranches(RepositoryState& state, const std::atomic<bool>* stop) {
     });
 }
 
+void readLastMerge(RepositoryState& state, const std::atomic<bool>* stop) {
+    const auto ask = [&](const QStringList& arguments, int alsoFine) {
+        const auto answer = askGit({.folder = state.root, .arguments = arguments, .alsoFine = alsoFine, .stop = stop});
+        return answer ? QString::fromUtf8(*answer).trimmed() : QString{};
+    };
+    const auto branch = QStringLiteral("refs/heads/") + state.branch;
+    if (!state.hasCommits || !ask(words("log -g -1 --no-show-signature --format=%gs") << branch << QStringLiteral("--"), 0).startsWith(QStringLiteral("merge "))) {
+        return;
+    }
+    const auto before = ask(words("rev-parse --verify --quiet") << branch + QStringLiteral("@{1}"), 1);
+    const bool sent = !state.serverBranch.isEmpty() && state.unsent == 0;
+    state.beforeMerge = sent ? QString{} : before;
+}
+
 /// One entry of `git status --porcelain=v2`, a header or a file.
 void readEntry(const QString& entry, RepositoryState& state) {
     const auto fieldsBefore = [&]() -> int { // the name may have spaces
@@ -187,10 +201,11 @@ std::expected<RepositoryState, QString> readRepository(
     }
     std::ranges::sort(state.files, {}, &ChangedFile::name);
     state.runs = hooksOf(
-        state.root, words("pre-commit prepare-commit-msg commit-msg post-commit post-index-change reference-transaction pre-auto-gc post-rewrite post-checkout"), stop
+        state.root, words("pre-commit prepare-commit-msg commit-msg post-commit post-index-change reference-transaction pre-auto-gc post-rewrite post-checkout post-merge"), stop
     ) + programs->names;
     readServer(state, stop);
     readBranches(state, stop);
+    readLastMerge(state, stop);
     return state;
 }
 

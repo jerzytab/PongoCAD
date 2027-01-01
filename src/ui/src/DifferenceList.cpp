@@ -190,6 +190,8 @@ void addKind(QTreeWidget& list, const Differences& of, Difference kind) {
 
 } // namespace
 
+QString nameOfObject(const model::Entity& entity) { return kindName(entity.geometry); }
+
 void setUpDifferences(QTreeWidget& list) {
     list.setHeaderLabels({tl("Object"), tl("Difference"), tl("Layer"), tl("Space")});
     list.setUniformRowHeights(true);

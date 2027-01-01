@@ -4,6 +4,8 @@
 #include <pongocad/ui/GitChanges.hpp>
 #include <pongocad/ui/PastChange.hpp>
 
+#include <pongocad/io/native/DrawingMerge.hpp>
+
 #include <QDockWidget>
 #include <QElapsedTimer>
 #include <QThreadPool>
@@ -30,6 +32,7 @@ namespace pongocad::ui {
 class DifferenceText;
 class PastDifferences;
 class RepositoryHint;
+struct BranchMerge;
 struct DrawingDifference;
 struct LinesDifference;
 
@@ -68,6 +71,15 @@ public:
         std::function<std::vector<ChangedFile>(const std::vector<ChangedFile>& files, const QString& chosen)> chooseForRollBack;
         /// Saves the open files of the repository, once the user agrees.
         std::function<bool(const QString& root)> saveAll;
+        /// Which branch to take changes from; null: none.
+        std::function<std::shared_ptr<const BranchMerge>(const RepositoryState&, bool trusted)> chooseMerge;
+        /// There are questions to the user; then finishMerge() is called.
+        std::function<void(std::shared_ptr<const BranchMerge>)> askAboutMerge;
+        std::function<void(std::shared_ptr<const BranchMerge>)> merged;
+        /// What was asked about is not merged. The trouble is empty when the user has given up.
+        std::function<void(const QString& trouble)> notMerged;
+        std::function<bool()> mayWithdrawMerge;
+        std::function<void()> mergeWithdrawn;
         std::function<void()> filesMayChange; ///< git is about to write
         /// It has written. The `given` ones are read again even when they have changes that are not saved.
         std::function<void(const QStringList& given)> filesChanged;
@@ -88,6 +100,10 @@ public:
     /// From the menu; when it cannot be done, the panel says why.
     void sendWaiting();
     void askForServer();
+    void mergeBranches();
+    void withdrawMerge();
+    /// With an answer to each question.
+    void finishMerge(std::shared_ptr<const BranchMerge> merge, std::vector<std::vector<io::native::Keep>> answers);
     /// Before something changes that reading a drawing uses.
     void waitUntilRead();
 
@@ -123,7 +139,13 @@ private:
     void switchTo(const QString& branch);
     void addBranch();
     using Work = std::function<std::expected<void, QString>(const RepositoryState& state, bool trusted)>;
-    void changeFiles(bool trusted, Work work, const QStringList& given, const QString& said);
+    struct Said {
+        QString done;
+        QStringList given{}; ///< files to be read again whatever they are now
+        std::function<void(const std::expected<void, QString>&)> then{};
+    };
+    void changeFiles(const RepositoryState& state, bool trusted, Work work, Said said);
+    [[nodiscard]] bool beginMerge(std::shared_ptr<const BranchMerge> merge, std::vector<std::vector<io::native::Keep>> answers);
     [[nodiscard]] std::optional<bool> askForPrograms(bool canDoWithout);
     /// Asks for a server; then the repository is read again and `next` done.
     void addServerAnd(std::function<void()> next);
@@ -162,6 +184,7 @@ private:
     QLabel* result_{nullptr};
     QToolButton* rollBack_{nullptr};
     QToolButton* difference_{nullptr};
+    QToolButton* merge_{nullptr};
     QToolButton* branch_{nullptr};
     QPushButton* commit_{nullptr};
     QPushButton* commitAndSend_{nullptr};

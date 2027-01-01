@@ -2,6 +2,7 @@
 // autosave. Reading and writing files is in DocumentFile.cpp.
 
 #include <pongocad/ui/DifferencePage.hpp>
+#include "MergePage.hpp"
 #include <pongocad/ui/CommitPanel.hpp>
 #include <pongocad/ui/HistoryPanel.hpp>
 #include <pongocad/ui/MainWindow.hpp>
@@ -130,6 +131,8 @@ void MainWindow::registerFileCommands() {
             closeSettings();
         } else if (isDifferenceShown()) {
             closeDifference();
+        } else if (isMergeShown()) {
+            (void)closeMerge();
         } else if (isScriptShown()) {
             scriptEditor_->closeFile(scriptEditor_->current());
         } else {
@@ -186,8 +189,9 @@ void MainWindow::updateDocumentTitle() {
         refreshDrawingTabs();
         return;
     }
-    if (isDifferenceShown()) {
-        setWindowTitle(QStringLiteral("PongoCAD - %1[*]").arg(tl("Changes: %1").arg(differencePage_->name())));
+    if (isDifferenceShown() || isMergeShown()) {
+        const auto shown = isMergeShown() ? tl("Merge: %1").arg(mergePage_->other()) : tl("Changes: %1").arg(differencePage_->name());
+        setWindowTitle(QStringLiteral("PongoCAD - %1[*]").arg(shown));
         setWindowModified(false);
         refreshDrawingTabs();
         return;
@@ -664,7 +668,7 @@ void MainWindow::closeEvent(QCloseEvent* event) {
             return;
         }
     }
-    if (!scriptEditor_->mayClose()) {
+    if (!scriptEditor_->mayClose() || !mayDropMerge()) {
         event->ignore();
         return;
     }

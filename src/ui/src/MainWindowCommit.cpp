@@ -11,7 +11,10 @@
 
 #include <pongocad/ui/CadIcons.hpp>
 
+#include "GitMerge.hpp"
 #include "MainWindowShared.hpp"
+#include "MergeDialog.hpp"
+#include "MergePage.hpp"
 #include "RollBackDialog.hpp"
 #include "Translated.hpp"
 
@@ -68,14 +71,22 @@ void MainWindow::setupCommit() {
             .nameBranch = [this](const RepositoryState& state) { return askForBranch(state); },
             .chooseForRollBack = [this](const std::vector<ChangedFile>& files, const QString& chosen) { return askForRollBack(files, chosen, this); },
             .saveAll = [this](const QString& root) { return saveFilesOf(root); },
+            .chooseMerge = [this](const RepositoryState& state, bool trusted) { return askForMerge(state, trusted, this); },
+            .askAboutMerge = [this](std::shared_ptr<const BranchMerge> merge) { askAboutMerge(std::move(merge)); },
+            .merged = [this](std::shared_ptr<const BranchMerge> merge) { showMerged(std::move(merge)); },
+            .notMerged = [this](const QString& trouble) {
+                if (mergeOpen_) {
+                    mergePage_->showTrouble(trouble);
+                }
+            },
+            .mayWithdrawMerge = [this] { return mayWithdrawMerge(); },
+            .mergeWithdrawn = [this] { (void)closeMerge(); },
             .filesMayChange = [this] { noteOpenFiles(); },
             .filesChanged = [this](const QStringList& given) { readChangedFiles(given); },
             .committed = [this] {
                 historyPanel_->refresh();
                 scriptEditor_->readCommitted();
-                if (isDifferenceShown()) {
-                    differencePage_->refresh();
-                }
+                refreshGitPage();
             },
             .waiting = [this](bool any) {
                 commitAction_->setIcon(CadIcons::icon(any ? CadIconId::CommitWaiting : CadIconId::Commit, 20));
@@ -91,9 +102,7 @@ void MainWindow::setupCommit() {
         if (state == Qt::ApplicationActive) { // files may have been changed by another program
             commitPanel_->refresh();
             scriptEditor_->readCommitted();
-            if (isDifferenceShown()) {
-                differencePage_->refresh();
-            }
+            refreshGitPage();
         }
     });
 }
@@ -305,6 +314,8 @@ void MainWindow::addGitMenu(QMenu* menu) {
     };
     addMenuItem(git, QStringLiteral("Co&mmit"), QStringLiteral("COMMIT"), CadIconId::Commit);
     add(CadIconId::Push, tl("&Push Commits"), [this] { commitPanel_->sendWaiting(); });
+    add(CadIconId::Merge, tl("&Merge Changes..."), [this] { commitPanel_->mergeBranches(); });
+    add(CadIconId::RollBack, tl("&Withdraw the Merge..."), [this] { commitPanel_->withdrawMerge(); });
     addMenuItem(git, tl("&History"), QStringLiteral("HISTORY"), CadIconId::History);
     git->addAction(CadIcons::icon(CadIconId::FileCompare, 16), tl("Compare with the &Last Commit"), this, [this] { compareWithCommitted(); });
     git->addSeparator();

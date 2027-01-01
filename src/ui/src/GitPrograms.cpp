@@ -68,4 +68,21 @@ QStringList withoutPrograms(const QString& root, const OwnPrograms& programs) {
     return programs.without + QStringList{QStringLiteral("-c"), QStringLiteral("core.hooksPath=") + nowhere};
 }
 
+std::expected<void, QString> writeFiles(const RepositoryState& state, const QStringList& arguments, bool trusted, const QByteArray& input) {
+    const auto programs = ownPrograms(state.root, nullptr);
+    if (!programs) {
+        return std::unexpected{programs.error()};
+    }
+    constexpr int kTenMinutes = 600'000; // there may be many large files
+    const auto done = askGit({
+        .folder = state.root,
+        .arguments = words("-c gc.auto=0 -c maintenance.auto=false -c advice.detachedHead=false")
+            + (trusted ? QStringList{} : withoutPrograms(state.root, *programs)) + arguments,
+        .input = input,
+        .inEnglish = true,
+        .longest = kTenMinutes,
+    });
+    return done ? std::expected<void, QString>{} : std::unexpected{done.error()};
+}
+
 } // namespace pongocad::ui

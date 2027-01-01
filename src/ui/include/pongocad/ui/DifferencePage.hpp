@@ -39,7 +39,8 @@ public:
     explicit DifferencePage(Actions actions, QWidget* parent = nullptr);
     ~DifferencePage() override;
 
-    void showFile(const QString& root, const ChangedFile& file);
+    /// `since`: the commit from before a merge, in place of the last one.
+    void showFile(const QString& root, const ChangedFile& file, const QString& since = {});
     /// The file may have changed.
     void refresh();
     /// Before something changes that reading a drawing uses.
@@ -61,6 +62,8 @@ private:
     Actions actions_;
     QString root_{};
     ChangedFile file_{};
+    QString since_{};
+    QLabel* before_{nullptr};
     bool anew_{true}; ///< not shown yet
     int at_{-1};      ///< the change of a text last gone to
     std::atomic<int> asked_{0};

@@ -8,6 +8,7 @@
 
 #include "CodeColors.hpp"
 #include "MainWindowShared.hpp"
+#include "MergePage.hpp"
 #include "Translated.hpp"
 
 #include <QDir>
@@ -19,16 +20,25 @@
 
 namespace pongocad::ui {
 
+DifferencePage::Actions MainWindow::filesForDifferences() {
+    return {
+        .document = [this](const QString& path) { return openDocument(path); },
+        .text = [this](const QString& path) { return openText(path); },
+        .open = [this](const QString& path) { isScriptFile(path) ? openScript(path) : static_cast<void>(showDrawingFile(path)); },
+    };
+}
+
+void MainWindow::refreshGitPage() {
+    if (isDifferenceShown()) {
+        differencePage_->refresh();
+    } else if (isMergeShown()) {
+        mergePage_->refresh();
+    }
+}
+
 void MainWindow::showDifferenceOf(const QString& root, const ChangedFile& file) {
     if (differencePage_ == nullptr) {
-        differencePage_ = new DifferencePage{
-            {
-                .document = [this](const QString& path) { return openDocument(path); },
-                .text = [this](const QString& path) { return openText(path); },
-                .open = [this](const QString& path) { isScriptFile(path) ? openScript(path) : static_cast<void>(showDrawingFile(path)); },
-            },
-            centralStack_
-        };
+        differencePage_ = new DifferencePage{filesForDifferences(), centralStack_};
         centralStack_->addWidget(differencePage_);
     }
     differenceOpen_ = true;
@@ -38,11 +48,7 @@ void MainWindow::showDifferenceOf(const QString& root, const ChangedFile& file) 
 
 void MainWindow::switchToDifference() {
     if (!isDifferenceShown()) {
-        scriptBehind_ = isScriptShown();
-        canvasWidget_->finishTextEditing();
-        canvasWidget_->cancelActiveTool();
-        centralStack_->setCurrentWidget(differencePage_);
-        showDrawingControls(false);
+        showGitPage(differencePage_);
         differencePage_->refresh();
     }
     updateDocumentTitle();
@@ -54,22 +60,20 @@ void MainWindow::closeDifference() {
     differenceOpen_ = false;
     if (!isDifferenceShown()) {
         refreshDrawingTabs();
-    } else if (scriptBehind_ && scriptEditor_->current() >= 0) {
-        switchToScript(scriptEditor_->current());
     } else {
-        leaveScripts();
+        leaveGitPage();
     }
 }
 
 std::function<void()> MainWindow::wayBack() {
-    return [this, drawing = activeDocTabIndex_, script = isScriptShown(), difference = isDifferenceShown(), behind = scriptBehind_] {
+    return [this, drawing = activeDocTabIndex_, script = isScriptShown(), difference = isDifferenceShown(), merge = isMergeShown(), behind = scriptBehind_] {
         if (drawing >= 0) {
             switchToDrawingTab(drawing);
         }
         if (script) {
             switchToScript(scriptEditor_->current());
-        } else if (difference) {
-            switchToDifference();
+        } else if (difference || merge) {
+            difference ? switchToDifference() : switchToMerge();
             scriptBehind_ = behind;
             updateDocumentTitle();
         }
@@ -137,9 +141,7 @@ void MainWindow::readChangedFiles(const QStringList& given) {
     if (anyDrawing) {
         goBack();
     }
-    if (isDifferenceShown()) {
-        differencePage_->refresh();
-    }
+    refreshGitPage();
 }
 
 } // namespace pongocad::ui

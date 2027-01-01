@@ -1,5 +1,7 @@
 #pragma once
 
+#include <pongocad/ui/GitChanges.hpp>
+
 #include <QByteArray>
 #include <QString>
 #include <QStringList>
@@ -26,5 +28,7 @@ struct OwnPrograms {
 [[nodiscard]] QStringList hooksOf(const QString& root, const QStringList& wanted, const std::atomic<bool>* stop);
 /// What to put before a command of git so that none of the programs runs, hooks too.
 [[nodiscard]] QStringList withoutPrograms(const QString& root, const OwnPrograms& programs);
+/// Git with a command that writes files of the repository.
+[[nodiscard]] std::expected<void, QString> writeFiles(const RepositoryState& state, const QStringList& arguments, bool trusted, const QByteArray& input = {});
 
 } // namespace pongocad::ui

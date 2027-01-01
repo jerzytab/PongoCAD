@@ -10,6 +10,8 @@
 
 namespace pongocad::ui {
 
+class LinesView;
+
 /// Two texts beside each other, the one before on the left. What has changed stands at the same height on both sides.
 class LinesSides final : public QWidget {
 public:
@@ -21,9 +23,8 @@ public:
     void showChange(int index);
 
 private:
-    class Side;
-    Side* before_;
-    Side* now_;
+    LinesView* before_;
+    LinesView* now_;
     std::vector<int> starts_{}; ///< rows at which the changes begin
 };
 

@@ -2,6 +2,7 @@
 
 #include <pongocad/automation/ScriptLibrary.hpp>
 #include <pongocad/ui/DifferencePage.hpp>
+#include "MergePage.hpp"
 #include <pongocad/ui/CanvasWidget.hpp>
 #include <pongocad/ui/CommandLineDock.hpp>
 #include <pongocad/ui/GitVersions.hpp>
@@ -108,6 +109,9 @@ bool MainWindow::openScriptVersion(const QString& path, const DrawingVersion& ve
 }
 
 QString MainWindow::fileInView() const {
+    if (isMergeShown()) {
+        return mergePage_->path(); // the drawing behind may lie in another repository
+    }
     if ((isScriptShown() || (isDifferenceShown() && scriptBehind_)) && scriptEditor_->current() >= 0) {
         return scriptEditor_->path(scriptEditor_->current());
     }

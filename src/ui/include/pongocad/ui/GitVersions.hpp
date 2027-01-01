@@ -33,9 +33,9 @@ namespace pongocad::ui {
 /// The same for any file.
 [[nodiscard]] std::expected<QByteArray, QString> versionOfFile(const QString& path, const DrawingVersion& version);
 
-/// As it is in the last commit.
-[[nodiscard]] std::expected<LoadedDrawing, QString> loadCommitted(const QString& path);
+/// As it is in the last commit, or in another one.
+[[nodiscard]] std::expected<LoadedDrawing, QString> loadCommitted(const QString& path, const QString& commit = QStringLiteral("HEAD"));
 /// The same for any file.
-[[nodiscard]] std::expected<QByteArray, QString> committedFile(const QString& path);
+[[nodiscard]] std::expected<QByteArray, QString> committedFile(const QString& path, const QString& commit = QStringLiteral("HEAD"));
 
 } // namespace pongocad::ui

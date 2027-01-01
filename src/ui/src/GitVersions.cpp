@@ -158,12 +158,12 @@ std::expected<QByteArray, QString> versionOfFile(const QString& path, const Draw
     return bytesFrom(path, version.commit, version.file);
 }
 
-std::expected<LoadedDrawing, QString> loadCommitted(const QString& path) {
-    return loadFrom(path, QStringLiteral("HEAD"), QStringLiteral("./") + QFileInfo{path}.fileName());
+std::expected<LoadedDrawing, QString> loadCommitted(const QString& path, const QString& commit) {
+    return loadFrom(path, commit, QStringLiteral("./") + QFileInfo{path}.fileName());
 }
 
-std::expected<QByteArray, QString> committedFile(const QString& path) {
-    return bytesFrom(path, QStringLiteral("HEAD"), QStringLiteral("./") + QFileInfo{path}.fileName());
+std::expected<QByteArray, QString> committedFile(const QString& path, const QString& commit) {
+    return bytesFrom(path, commit, QStringLiteral("./") + QFileInfo{path}.fileName());
 }
 
 } // namespace pongocad::ui

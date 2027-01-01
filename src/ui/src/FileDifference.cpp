@@ -15,13 +15,19 @@ namespace pongocad::ui {
 
 using Kind = ChangedFile::Kind;
 
-DrawingDifference differenceOfDrawing(const QString& path, Kind kind, std::optional<core::model::Document> open) {
-    DrawingDifference out{.kind = kind};
+namespace {
+
+QString commitOr(const QString& since) { return since.isEmpty() ? QStringLiteral("HEAD") : since; }
+
+} // namespace
+
+DrawingDifference differenceOfDrawing(const QString& path, Kind kind, std::optional<core::model::Document> open, const QString& since) {
+    DrawingDifference out{.kind = kind, .merged = !since.isEmpty()};
     std::expected<LoadedDrawing, QString> now;
     if (kind != Kind::Deleted) {
         now = open ? std::expected<LoadedDrawing, QString>{LoadedDrawing{.document = std::move(*open)}} : loadDrawing(toPath(path));
     }
-    auto then = kind == Kind::New ? std::expected<LoadedDrawing, QString>{} : loadCommitted(path);
+    auto then = kind == Kind::New ? std::expected<LoadedDrawing, QString>{} : loadCommitted(path, commitOr(since));
     if (!now || !then) {
         out.trouble = now ? then.error() : now.error();
         return out;
@@ -32,8 +38,8 @@ DrawingDifference differenceOfDrawing(const QString& path, Kind kind, std::optio
     return out;
 }
 
-LinesDifference differenceOfLines(const QString& path, Kind kind, const std::optional<QString>& open) {
-    LinesDifference out{.kind = kind};
+LinesDifference differenceOfLines(const QString& path, Kind kind, const std::optional<QString>& open, const QString& since) {
+    LinesDifference out{.kind = kind, .merged = !since.isEmpty()};
     const auto take = [&](const std::expected<QByteArray, QString>& bytes, QStringList& lines) {
         auto read = bytes.and_then(shownLines);
         if (read) {
@@ -50,7 +56,7 @@ LinesDifference differenceOfLines(const QString& path, Kind kind, const std::opt
         take(opened ? std::expected<QByteArray, QString>{file.read(kLargestShown + 1)} : std::unexpected{file.errorString()}, out.now);
     }
     if (kind != Kind::New) {
-        take(committedFile(path), out.before);
+        take(committedFile(path, commitOr(since)), out.before);
     }
     if (out.trouble.isEmpty()) {
         out.changes = differentLines(out.before, out.now);
@@ -69,6 +75,11 @@ QString summaryOf(const DrawingDifference& difference) {
         return tl("This drawing was deleted.");
     }
     const auto count = difference.comparison.changes.size();
+    if (difference.merged) {
+        QStringList lines{tl("Changed objects: %1").arg(count)};
+        lines << otherDifferences(difference.comparison);
+        return lines.join(QLatin1Char{'\n'});
+    }
     QStringList lines{count == 0 ? tl("No objects have changed since the last commit.") : tl("Changes since the last commit: %1").arg(count)};
     lines << otherDifferences(difference.comparison);
     return lines.join(QLatin1Char{'\n'});
@@ -79,7 +90,7 @@ QString summaryOf(const LinesDifference& difference) {
         return difference.trouble;
     }
     const auto [added, removed] = countLines(difference.changes);
-    return difference.changes.empty() ? tl("No lines have changed since the last commit.") : tl("Lines added: %1, removed: %2").arg(added).arg(removed);
+    return difference.changes.empty() && !difference.merged ? tl("No lines have changed since the last commit.") : tl("Lines added: %1, removed: %2").arg(added).arg(removed);
 }
 
 } // namespace pongocad::ui

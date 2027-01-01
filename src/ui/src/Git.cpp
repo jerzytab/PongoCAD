@@ -35,6 +35,9 @@ std::expected<QByteArray, QString> askGit(const GitCall& call) {
     if (call.network || call.inEnglish) {
         environment.insert(QStringLiteral("LC_ALL"), QStringLiteral("C.UTF-8")); // the answer is looked into
     }
+    if (!call.index.isEmpty()) {
+        environment.insert(QStringLiteral("GIT_INDEX_FILE"), call.index);
+    }
     git.setProcessEnvironment(environment);
     git.setWorkingDirectory(call.folder);
     const QStringList safely{
