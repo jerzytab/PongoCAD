@@ -23,6 +23,9 @@ constexpr std::array kTopics = std::to_array<HelpTopic>({
     {"snapping", "Exact points of objects",
      "Snapping catches ends, middles, centers and crossings, so that lines really meet. It is turned on and off on the status bar at the bottom.",
      "The arrow beside the button, or {OSNAP} - chooses which points are caught|Tracking - hold the cursor on a point for a moment, then move away level or upright from it|END, MID, CEN... typed when a point is asked for - only such a point is taken, once; Shift and the right button show them all|{ORTHO} - lines go only along the axes"},
+    {"gestures", "Mouse gestures",
+     "The most used commands start without a click on a button: hold the right button over the drawing and move the mouse to one of eight sides.",
+     "Hold the button for a moment - shows what waits on each side|Let go on a side - starts its command|Go back to the middle and let go, or press Esc - nothing happens|A click of the right button alone - works as always|{OPTIONS} - Mouse Gestures: choose the commands or switch the gestures off"},
 });
 
 constexpr std::array kCommands = std::to_array<CommandHelp>({
@@ -1246,7 +1249,7 @@ constexpr std::array kCommands = std::to_array<CommandHelp>({
      "Look through the list of files. Tick the files of hyperlinks that are to go; those in the folder of the drawing are ticked already.|Add a DXF copy, a PDF or font files if you like.|Choose where to save the package.|The other person unpacks it to any folder, installs the fonts from the Fonts folder if there are any, and opens the drawing.",
      ""},
     {"OPTIONS", "File and program",
-     "Opens the settings of the program: look, cursor, language, keyboard shortcuts.",
+     "Opens the settings of the program: look, cursor, language, keyboard shortcuts, mouse gestures.",
      "Changes work at once. The language changes after a restart.",
      ""},
     {"SCRIPT", "File and program",

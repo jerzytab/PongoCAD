@@ -2,6 +2,7 @@
 
 #include <pongocad/assistant/ChatProvider.hpp>
 #include <pongocad/core/text/Language.hpp>
+#include <pongocad/ui/MouseGestures.hpp>
 #include <pongocad/ui/Shortcuts.hpp>
 
 #include <pongocad/ui/Theme.hpp>
@@ -39,6 +40,7 @@ struct ProgramSettings {
     assistant::ChatChoice chatChoice{};
     QString chatInstructions{}; ///< the user's own, for every new chat
     Shortcuts shortcuts{};
+    MouseGestures gestures{};
 
     bool operator==(const ProgramSettings&) const = default;
 

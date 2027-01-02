@@ -7,12 +7,19 @@
 #include <pongocad/ui/Shortcuts.hpp>
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <QAction>
+#include <QApplication>
 #include <QCheckBox>
+#include <QComboBox>
+#include <QContextMenuEvent>
+#include <QKeyEvent>
 #include <QKeySequenceEdit>
 #include <QLabel>
+#include <QLineEdit>
 #include <QMenu>
+#include <QMouseEvent>
 #include <QPushButton>
 #include <QSettings>
 #include <QShortcut>
@@ -22,6 +29,7 @@
 #include <QTreeWidget>
 
 #include <set>
+#include <vector>
 
 using namespace pongocad;
 using ui::Shortcuts;
@@ -255,4 +263,125 @@ TEST_CASE("Shortcuts are changed in the settings and shown everywhere", "[ui][sh
     CHECK(desk.press("F7") == 1);
     CHECK(desk.menuKeys("PROPERTIES") == QStringLiteral("Ctrl+1"));
     CHECK(Shortcuts::load() == Shortcuts{});
+}
+
+TEST_CASE("The right button drawn to a side starts a command", "[ui][gestures]") {
+    QSettings{}.clear(); // each part begins anew
+    Desk desk;
+    desk.window.show();
+    desk.run("_NEW");
+    auto* canvas = desk.canvas;
+    int menus = 0;
+    QObject::disconnect(canvas, &ui::CanvasWidget::canvasContextMenuRequested, &desk.window, nullptr); // it would wait for a click
+    QObject::connect(canvas, &ui::CanvasWidget::canvasContextMenuRequested, canvas, [&] { ++menus; });
+    const QPointF from = canvas->rect().center();
+    const auto mouse = [&](QEvent::Type type, const QPointF& at, Qt::MouseButton button = Qt::RightButton) {
+        const auto held = type == QEvent::MouseButtonRelease ? Qt::MouseButtons{} : Qt::MouseButtons{Qt::RightButton};
+        QMouseEvent event{type, at, canvas->mapToGlobal(at), type == QEvent::MouseMove ? Qt::NoButton : button, held, Qt::NoModifier};
+        QApplication::sendEvent(canvas, &event);
+    };
+    const auto askForMenu = [&] {
+        QContextMenuEvent event{QContextMenuEvent::Mouse, from.toPoint(), canvas->mapToGlobal(from.toPoint())};
+        QApplication::sendEvent(canvas, &event);
+    };
+    const bool menuAtPress = GENERATE(false, true); // Windows and Linux
+    const auto drag = [&](std::initializer_list<QPointF> ways) {
+        mouse(QEvent::MouseButtonPress, from);
+        if (menuAtPress) {
+            askForMenu();
+        }
+        QPointF at = from;
+        for (const auto& way : ways) {
+            at = from + way;
+            mouse(QEvent::MouseMove, at);
+        }
+        CHECK(menus == 0);
+        mouse(QEvent::MouseButtonRelease, at);
+        if (!menuAtPress) {
+            askForMenu();
+        }
+        QApplication::processEvents();
+    };
+    std::vector<QString> started;
+    QObject::connect(canvas, &ui::CanvasWidget::gestureMade, canvas, [&](int side) { started.push_back(QString::number(side)); });
+
+    SECTION("a click is a click") {
+        drag({{5, 3}});
+        CHECK(menus == 1);
+        menus = 0;
+        drag({{0, 20}}); // not far enough
+        CHECK(menus == 1);
+        CHECK(started.empty());
+    }
+    SECTION("each side") {
+        drag({{0, -80}});
+        drag({{80, -80}});
+        drag({{80, 5}});
+        drag({{80, 80}});
+        drag({{-5, 80}});
+        drag({{-80, 80}});
+        drag({{-80, 0}});
+        drag({{-80, -80}});
+        CHECK(started == std::vector<QString>{"0", "1", "2", "3", "4", "5", "6", "7"});
+        CHECK(menus == 0);
+    }
+    SECTION("the command") {
+        drag({{0, -20}, {0, -80}});
+        CHECK(canvas->activeDrawTool() == ui::ActiveDrawTool::Line);
+        drag({{-60, -60}}); // in place of the one under way
+        CHECK(canvas->activeDrawTool() == ui::ActiveDrawTool::Circle);
+    }
+    SECTION("given up") {
+        drag({{0, -80}, {0, -4}});
+        mouse(QEvent::MouseButtonPress, from);
+        mouse(QEvent::MouseMove, from + QPointF{0, -80});
+        QKeyEvent escape{QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier};
+        QApplication::sendEvent(canvas, &escape);
+        mouse(QEvent::MouseButtonRelease, from + QPointF{0, -80});
+        askForMenu();
+        QApplication::processEvents();
+        CHECK(started.empty());
+        CHECK(menus == 0);
+        drag({{1, 1}});
+        CHECK(menus == 1);
+    }
+    SECTION("switched off") {
+        auto preferences = canvas->preferences();
+        preferences.gestures = false;
+        canvas->setPreferences(preferences);
+        mouse(QEvent::MouseButtonPress, from);
+        mouse(QEvent::MouseMove, from + QPointF{0, -80});
+        mouse(QEvent::MouseButtonRelease, from + QPointF{0, -80});
+        QApplication::processEvents();
+        CHECK(started.empty());
+    }
+}
+
+TEST_CASE("Gestures are chosen in the settings", "[ui][gestures]") {
+    {
+        Desk desk;
+        desk.run("_OPTIONS");
+        auto* up = desk.find<QComboBox>("gesture0");
+        CHECK(up->currentData().toString() == QStringLiteral("LINE"));
+        CHECK_FALSE(desk.find<QPushButton>("gesturesRestore")->isEnabled());
+        up->lineEdit()->setText(QStringLiteral("nothing like that"));
+        emit up->lineEdit()->editingFinished();
+        CHECK(up->currentData().toString() == QStringLiteral("LINE"));
+        CHECK(up->lineEdit()->text() == up->itemText(up->currentIndex()));
+        up->lineEdit()->setText(up->itemText(up->findData(QStringLiteral("ARC"))));
+        emit up->lineEdit()->editingFinished();
+        auto* down = desk.find<QComboBox>("gesture4");
+        emit down->activated(0);
+        CHECK(ui::MouseGestures::load().at(0) == QStringLiteral("ARC"));
+        CHECK(ui::MouseGestures::load().at(4).isEmpty());
+    }
+    Desk next;
+    next.run("_OPTIONS");
+    CHECK(next.find<QComboBox>("gesture0")->currentData().toString() == QStringLiteral("ARC"));
+    CHECK(next.find<QComboBox>("gesture4")->currentIndex() == 0);
+    next.find<QPushButton>("gesturesRestore")->click();
+    CHECK(ui::MouseGestures::load() == ui::MouseGestures{});
+    next.find<QCheckBox>("gestures")->setChecked(false);
+    CHECK_FALSE(next.canvas->preferences().gestures);
+    CHECK_FALSE(next.find<QComboBox>("gesture0")->isEnabled());
 }

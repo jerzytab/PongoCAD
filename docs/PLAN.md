@@ -88,6 +88,7 @@ Specification, architecture and roadmap (version 1.0 of the plan).
     is downloaded in advance. Done.
   - Objects from the internet: WFS, and finding a plot by its number (ULDK). The same applies to them. Done.
   - Left out: GDAL, which reads nearly everything but is large; editing data on a server; services of ArcGIS.
+- Mouse gestures: the right button held and moved to one of eight sides starts a command. Done.
 - Own automation, beside the scripts in Python that there already are:
   - AutoLISP: running `.lsp` files made for AutoCAD, as far as they use what a 2D drawing has. Done.
   - Macros: a series of commands under one name. Done.
@@ -277,3 +278,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - cloning, and merging repositories that began separately ([ADR 0166](adr/0166-cloning-and-separate-beginnings.md))
   - commits signed off by their authors, and releases with a signed list of sums
     ([ADR 0167](adr/0167-signed-off-commits-and-signed-releases.md))
+  - commands started by gestures of the mouse ([ADR 0168](adr/0168-mouse-gestures.md))

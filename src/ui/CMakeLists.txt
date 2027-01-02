@@ -193,6 +193,10 @@ add_library(pongocad_ui STATIC
     src/Shortcuts.cpp
     src/ShortcutsPage.hpp
     src/ShortcutsPage.cpp
+    include/pongocad/ui/MouseGestures.hpp
+    src/MouseGestures.cpp
+    src/GesturesPage.hpp
+    src/GesturesPage.cpp
     include/pongocad/ui/SettingsPage.hpp
     src/SettingsPage.cpp
     src/MainWindowSettings.cpp

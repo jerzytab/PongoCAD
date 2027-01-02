@@ -95,6 +95,9 @@ void CanvasWidget::paintEvent(QPaintEvent* /*event*/) {
     if (dynamicInputActive_ && !isPanning_) {
         drawDynamicInput(painter);
     }
+    if (gesture_.isShown()) {
+        gesture_.paint(painter, paintedRect().adjusted(6, 6, -6, -6), shownTitles_);
+    }
     emit repainted();
 }
 

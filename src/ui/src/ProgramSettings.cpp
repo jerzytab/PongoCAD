@@ -86,6 +86,7 @@ ProgramSettings ProgramSettings::load() {
         {settings.value(kChatProviderKey).toString(), settings.value(kChatModelKey).toString(), settings.value(kChatEffortKey).toString()},
         settings.value(kChatInstructionsKey).toString(),
         Shortcuts::load(),
+        MouseGestures::load(),
     };
 }
 
@@ -102,6 +103,7 @@ void ProgramSettings::save() const {
     settings.setValue(kChatEffortKey, chatChoice.effort);
     settings.setValue(kChatInstructionsKey, chatInstructions);
     shortcuts.save();
+    gestures.save();
 }
 
 } // namespace pongocad::ui

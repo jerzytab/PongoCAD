@@ -27,6 +27,7 @@ void eachField(Preferences& p, Visit visit) {
     visit("cursor/grip", p.grip);
     visit("cursor/zoomStep", p.zoomStep);
     visit("cursor/wheelReversed", p.wheelReversed);
+    visit("cursor/gestures", p.gestures);
     visit("precision/ortho", p.ortho);
     visit("precision/polar", p.polar);
     visit("precision/polarStep", p.polarStep);

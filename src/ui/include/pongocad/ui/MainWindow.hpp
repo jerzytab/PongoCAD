@@ -272,6 +272,8 @@ private:
     void showKeys(QAction* action);
     /// What can be given a shortcut now.
     [[nodiscard]] std::vector<KeyActionRow> keyActionRows() const;
+    /// Short, for the picture beside the cursor.
+    [[nodiscard]] MouseGestures::Actions gestureTitles() const;
     /// Where a command is in the menus; nullptr when it is not there.
     [[nodiscard]] const QAction* menuActionOf(const QString& command) const;
     void toggleCleanScreen();

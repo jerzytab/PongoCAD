@@ -80,6 +80,25 @@ void MainWindow::setupShortcuts() {
     });
     canvasWidget_->setCommandKeys([this](const QString& command) { return program_.shortcuts.text(command); });
     applyShortcuts();
+    canvasWidget_->setGestureTitles([this] { return gestureTitles(); });
+    // Later: a window opened by the command must not keep the mouse waiting.
+    connect(canvasWidget_, &CanvasWidget::gestureMade, this, [this](int side) { runShortcut(program_.gestures.at(side)); }, Qt::QueuedConnection);
+}
+
+MouseGestures::Actions MainWindow::gestureTitles() const {
+    MouseGestures::Actions out;
+    const auto rows = keyActionRows();
+    for (int side = 0; side < MouseGestures::kCount; ++side) {
+        const auto& action = program_.gestures.at(side);
+        const auto row = std::ranges::find(rows, action, &KeyActionRow::action);
+        if (!action.isEmpty() && row != rows.end()) {
+            // "Center, Radius" alone would not tell that it is a circle.
+            const auto* item = menuActionOf(action);
+            const bool isDeeper = item != nullptr && qobject_cast<QMenu*>(item->parent()->parent()) != nullptr;
+            out[static_cast<std::size_t>(side)] = isDeeper ? row->title : row->title.section(QStringLiteral(" › "), -1);
+        }
+    }
+    return out;
 }
 
 void MainWindow::applyShortcuts() {

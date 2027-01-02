@@ -2,6 +2,7 @@
 
 #include "ColorCombo.hpp"
 #include "OsnapModes.hpp"
+#include "GesturesPage.hpp"
 #include "ShortcutsPage.hpp"
 #include "ChatPage.hpp"
 #include "Translated.hpp"
@@ -151,6 +152,7 @@ SettingsPage::SettingsPage(const ChatServices& chat, QWidget* parent) : QWidget{
     addScriptsPage();
     addChatPage(chat);
     addShortcutsPage();
+    addGesturesPage();
     addLanguagePage();
     connect(list_, &QListWidget::currentRowChanged, pages_, &QStackedWidget::setCurrentIndex);
     list_->setCurrentRow(0);
@@ -509,7 +511,27 @@ void SettingsPage::addShortcutsPage() {
     refreshers_.emplace_back([this] { shortcuts_->setValue(program_.shortcuts); });
 }
 
+void SettingsPage::addGesturesPage() {
+    auto* page = addPage(
+        tl("Mouse Gestures"),
+        tl("Hold the right button, move the mouse to one of the sides and let go. A click of the right button works as before.")
+    );
+    addCheck(page, "gestures", tl("Start commands with the right button held"), {}, &CanvasPreferences::gestures);
+    gestures_ = new GesturesPage;
+    page->addWidget(gestures_);
+    page->addStretch(1);
+    connect(gestures_, &GesturesPage::edited, this, [this](const MouseGestures& now) {
+        program_.gestures = now;
+        edited();
+    });
+    refreshers_.emplace_back([this] {
+        gestures_->setValue(program_.gestures);
+        gestures_->setEnabled(preferences_.gestures);
+    });
+}
+
 void SettingsPage::setKeyActions(std::vector<KeyActionRow> rows) {
+    gestures_->setActions(rows);
     shortcuts_->setActions(std::move(rows));
 }
 

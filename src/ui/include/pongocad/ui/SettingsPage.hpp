@@ -18,6 +18,7 @@ namespace pongocad::ui {
 
 class ColorCombo;
 struct ChatServices;
+class GesturesPage;
 class ShortcutsPage;
 
 /// A line of the list of shortcuts.
@@ -70,6 +71,7 @@ private:
     void addScriptsPage();
     void addChatPage(const ChatServices& chat);
     void addShortcutsPage();
+    void addGesturesPage();
 
     template <typename Member>
     void addCheck(QVBoxLayout* layout, const char* name, const QString& text, const QString& hint, Member member);
@@ -86,6 +88,7 @@ private:
     bool filling_{false}; ///< the controls change, not the user
     std::vector<std::function<void()>> refreshers_{};
     ShortcutsPage* shortcuts_{nullptr};
+    GesturesPage* gestures_{nullptr};
     int chatPage_{0}; ///< its place on the list
     int shortcutsPage_{0};
     QListWidget* list_{nullptr};

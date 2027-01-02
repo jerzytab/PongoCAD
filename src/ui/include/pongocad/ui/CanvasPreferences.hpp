@@ -22,6 +22,7 @@ struct CanvasPreferences {
     int grip{7};
     int zoomStep{18}; ///< percent for a notch of the wheel
     bool wheelReversed{false};
+    bool gestures{true}; ///< with the right button held
 
     bool ortho{false};
     bool polar{true};

@@ -13,6 +13,7 @@
 #include <pongocad/ui/CommandPrompt.hpp>
 #include <pongocad/ui/EntityPainter.hpp>
 #include <pongocad/ui/GlyphPainter.hpp>
+#include <pongocad/ui/MouseGestures.hpp>
 #include <pongocad/ui/Viewport.hpp>
 
 #include <QColor>
@@ -243,6 +244,8 @@ public:
     [[nodiscard]] QStringList suggestedCommands() const;
     /// Tells the shortcut shown next to a suggested command.
     void setCommandKeys(std::function<QString(const QString& command)> keys) { commandKeys_ = std::move(keys); }
+    /// Tells what the sides of the gestures are called, asked when they are shown.
+    void setGestureTitles(std::function<MouseGestures::Actions()> titles) { gestureTitles_ = std::move(titles); }
     void finishActiveTool();
     void cancelActiveTool();
     /// Undo inside the command that goes on, e.g. of the last point of a line.
@@ -428,6 +431,8 @@ signals:
     void viewTurned();
     void dynamicCommandSubmitted(const QString& commandText);
     void consoleMessageRequested(const QString& message);
+    /// The right button was drawn to this side of MouseGestures.
+    void gestureMade(int side);
     /// G was typed while a command waits for objects.
     void groupRequested();
     /// Just before the running command gets it; empty when it had no use for it.
@@ -667,6 +672,20 @@ private:
     std::optional<core::model::EntityId> hoveredEntityId_{};
     std::optional<GripHandle> hoveredGrip_{};
     std::optional<GripHandle> activeGrip_{};
+
+    /// What a click of the right button does, once it is known to be one.
+    void rightClicked(const QPoint& globalPos, Qt::KeyboardModifiers modifiers);
+    [[nodiscard]] bool canBeginGesture(const QMouseEvent& event) const;
+    void beginGesture(const QPointF& at);
+    void showGesture();
+    void endGesture();
+    GestureWheel gesture_{};
+    std::function<MouseGestures::Actions()> gestureTitles_{};
+    MouseGestures::Actions shownTitles_{};
+    QTimer* gestureTimer_{nullptr};
+    /// Linux asks for the menu at the press of the button, Windows after it is let go.
+    std::optional<QPoint> menuWaits_{};
+    bool menuUnwanted_{false};
 
     bool selectionBoxActive_{false};
     QPointF selectionBoxStartScreen_{};

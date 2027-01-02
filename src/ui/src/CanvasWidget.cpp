@@ -2522,33 +2522,61 @@ void CanvasWidget::selectMatching(
 }
 
 void CanvasWidget::contextMenuEvent(QContextMenuEvent* event) {
-    if ((event->modifiers() & Qt::ShiftModifier) != 0 && isPointAcquisitionActive()) {
-        emit snapMenuRequested(event->globalPos());
-        event->accept();
-        return;
-    }
-    if (panHand_) {
-        endPanning();
-        event->accept();
-        return;
-    }
-    if (request_) {
-        giveUpRequest();
-        event->accept();
-        return;
-    }
-    if (awaitingToolSelection_ ||
-        (tool_ && tool_->lastPoint().has_value())) {
-        finishActiveTool();
-        event->accept();
-        return;
-    }
-    if (isOnUcsIcon(event->pos())) {
-        emit ucsMenuRequested(event->globalPos());
-    } else {
-        emit canvasContextMenuRequested(event->globalPos());
-    }
     event->accept();
+    if (event->reason() == QContextMenuEvent::Mouse && std::exchange(menuUnwanted_, false)) {
+        return;
+    }
+    if (event->reason() == QContextMenuEvent::Mouse && gesture_.isPressed()) {
+        menuWaits_ = event->globalPos();
+        return;
+    }
+    rightClicked(event->globalPos(), event->modifiers());
+}
+
+void CanvasWidget::rightClicked(const QPoint& globalPos, Qt::KeyboardModifiers modifiers) {
+    if ((modifiers & Qt::ShiftModifier) != 0 && isPointAcquisitionActive()) {
+        emit snapMenuRequested(globalPos);
+    } else if (panHand_) {
+        endPanning();
+    } else if (request_) {
+        giveUpRequest();
+    } else if (awaitingToolSelection_ || (tool_ && tool_->lastPoint().has_value())) {
+        finishActiveTool();
+    } else if (isOnUcsIcon(mapFromGlobal(globalPos))) {
+        emit ucsMenuRequested(globalPos);
+    } else {
+        emit canvasContextMenuRequested(globalPos);
+    }
+}
+
+bool CanvasWidget::canBeginGesture(const QMouseEvent& event) const {
+    return prefs_.gestures && event.button() == Qt::RightButton && event.buttons() == Qt::RightButton && event.modifiers() == Qt::NoModifier
+        && document_ != nullptr && textEditor_ == nullptr && !request_ && !panHand_ && !isPanning_ && !activeGrip_ && !selectionBoxActive_;
+}
+
+void CanvasWidget::beginGesture(const QPointF& at) {
+    constexpr int kHeldFor = 400; // milliseconds; for those who do not know the sides yet
+    gesture_.press(at);
+    if (gestureTimer_ == nullptr) {
+        gestureTimer_ = new QTimer{this};
+        gestureTimer_->setSingleShot(true);
+        gestureTimer_->setInterval(kHeldFor);
+        connect(gestureTimer_, &QTimer::timeout, this, &CanvasWidget::showGesture);
+    }
+    gestureTimer_->start();
+}
+
+void CanvasWidget::showGesture() {
+    gestureTimer_->stop();
+    gesture_.show();
+    shownTitles_ = gestureTitles_ ? gestureTitles_() : MouseGestures::Actions{};
+    update();
+}
+
+void CanvasWidget::endGesture() {
+    gestureTimer_->stop();
+    gesture_.end();
+    update();
 }
 
 void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
@@ -2558,6 +2586,20 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
     }
     cursorInside_ = true;
     currentMousePos_ = event->position();
+    if (gesture_.isPressed()) {
+        if (!event->buttons().testFlag(Qt::RightButton)) { // let go where it could not be seen
+            endGesture();
+        } else {
+            const bool wasShown = gesture_.isShown();
+            gesture_.moveTo(event->position());
+            if (gesture_.isShown() && !wasShown) {
+                showGesture();
+            }
+            update();
+            event->accept();
+            return;
+        }
+    }
 
     if (isPanning_) {
         const QPointF delta = currentMousePos_ - lastMousePos_;
@@ -2616,6 +2658,19 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
 }
 
 void CanvasWidget::mousePressEvent(QMouseEvent* event) {
+    if (gesture_.isPressed()) { // another button gives it up
+        menuUnwanted_ = true;
+        endGesture();
+        event->accept();
+        return;
+    }
+    menuWaits_.reset();
+    menuUnwanted_ = false;
+    if (canBeginGesture(*event)) {
+        beginGesture(event->position());
+        event->accept();
+        return;
+    }
     if (event->button() == Qt::MiddleButton || (panHand_ && event->button() == Qt::LeftButton)) {
         rememberView();
         isPanning_ = true;
@@ -2807,6 +2862,20 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
 }
 
 void CanvasWidget::mouseReleaseEvent(QMouseEvent* event) {
+    if (event->button() == Qt::RightButton && gesture_.isPressed()) {
+        gesture_.moveTo(event->position());
+        const auto side = gesture_.side();
+        menuUnwanted_ = gesture_.hasLeftMiddle();
+        const auto menuAt = std::exchange(menuWaits_, std::nullopt);
+        endGesture();
+        event->accept();
+        if (side) {
+            emit gestureMade(*side);
+        } else if (menuAt && !std::exchange(menuUnwanted_, false)) {
+            rightClicked(*menuAt, event->modifiers());
+        }
+        return;
+    }
     if (event->button() == Qt::LeftButton && !stroke_.empty()) {
         extendStroke(event->position());
         finishStroke();
@@ -2845,7 +2914,7 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent* event) {
 }
 
 void CanvasWidget::mouseDoubleClickEvent(QMouseEvent* event) {
-    if (request_ || panHand_) {
+    if (request_ || panHand_ || event->button() == Qt::RightButton) {
         mousePressEvent(event); // two quick clicks
         return;
     }
@@ -2978,6 +3047,11 @@ void CanvasWidget::keyPressEvent(QKeyEvent* event) {
 bool CanvasWidget::handleDynamicKeyPress(QKeyEvent* event) {
     if (!event || (textEditor_ != nullptr && !request_)) { // the keys are for the text
         return false;
+    }
+    if (gesture_.isPressed() && event->key() == Qt::Key_Escape) {
+        menuUnwanted_ = true;
+        endGesture();
+        return true;
     }
 
     if (request_) {
