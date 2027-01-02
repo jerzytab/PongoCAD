@@ -121,6 +121,34 @@ TEST_CASE("Changes of different objects are put together", "[merge]") {
     CHECK(out.findEntity(d.second) == nullptr);
 }
 
+TEST_CASE("Notes of two people are put together", "[merge][notes]") {
+    const Lines d;
+    const auto noted = [&](const char* text, EntityId on, const char* written) {
+        return [=](Document& document) {
+            auto notes = document.notes();
+            notes.push_back({.number = model::nextNoteNumber(notes), .objects = {on}, .text = text, .written = written});
+            document.setNotes(std::move(notes));
+        };
+    };
+    const auto mine = with(d.base, noted("mine", d.first, "2027-01-02T10:00:00"));
+    const auto theirs = with(d.base, [&](Document& document) {
+        document.addEntity(geo::Circle{{0, 0}, 1});
+        const auto added = document.addEntity(geo::Circle{{0, 0}, 2});
+        noted("theirs", added, "2027-01-02T11:00:00")(document);
+    });
+    const auto mineToo = with(mine, [](Document& document) { document.addEntity(geo::Circle{{9, 9}, 9}); });
+    const auto out = merged(d.base, mineToo, theirs);
+    REQUIRE(out.notes().size() == 2);
+    CHECK(out.notes()[0].text == "mine");
+    CHECK(out.notes()[0].number == 1);
+    CHECK(out.notes()[1].text == "theirs");
+    CHECK(out.notes()[1].number == 2);
+    REQUIRE(out.notes()[1].objects.size() == 1); // it has another number now
+    const auto* circle = out.findEntity(out.notes()[1].objects.front());
+    REQUIRE(circle != nullptr);
+    CHECK(std::get<geo::Circle>(circle->geometry).radius == 2);
+}
+
 TEST_CASE("Different things said about one object are put together", "[merge]") {
     const Lines d;
     const auto mine = with(d.base, [&](Document& document) { edit(document, d.first, moveUp); });

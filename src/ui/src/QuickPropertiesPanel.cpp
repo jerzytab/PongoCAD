@@ -3,6 +3,7 @@
 #include <pongocad/ui/CadIcons.hpp>
 #include <pongocad/ui/Theme.hpp>
 
+#include "CanvasOverlay.hpp"
 #include "Translated.hpp"
 
 #include <QApplication>
@@ -103,17 +104,7 @@ void QuickPropertiesPanel::moveInside(const QPoint& corner) {
 
 bool QuickPropertiesPanel::event(QEvent* event) {
     const bool done = QFrame::event(event);
-    switch (event->type()) {
-        case QEvent::MouseButtonPress:
-        case QEvent::MouseButtonRelease:
-        case QEvent::MouseButtonDblClick:
-        case QEvent::MouseMove:
-        case QEvent::Wheel:
-        case QEvent::ContextMenu:
-        case QEvent::KeyPress:
-        case QEvent::KeyRelease: event->accept(); return true;
-        default: return done;
-    }
+    return keepFromCanvas(*event) || done;
 }
 
 void QuickPropertiesPanel::mousePressEvent(QMouseEvent* event) {

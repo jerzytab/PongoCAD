@@ -156,6 +156,11 @@ void findMissingImages(const core::model::Document& document, QStringList& missi
     for (const auto& block : document.blocks()) {
         std::ranges::for_each(block->entities, look);
     }
+    for (const auto& note : document.notes()) {
+        if (!note.picture.empty()) {
+            files.insert(note.picture);
+        }
+    }
     for (const auto& file : files) {
         const auto path = QString::fromStdString(file);
         if (!QFileInfo::exists(path)) {

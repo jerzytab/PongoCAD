@@ -197,6 +197,22 @@ add_library(pongocad_ui STATIC
     src/MouseGestures.cpp
     src/GesturesPage.hpp
     src/GesturesPage.cpp
+    include/pongocad/ui/Convert.hpp
+    src/Convert.cpp
+    src/CanvasOverlay.hpp
+    src/SuggestionBar.hpp
+    src/SuggestionBar.cpp
+    src/RepeatsDialog.hpp
+    src/RepeatsDialog.cpp
+    src/MainWindowNotes.cpp
+    src/NoteDialog.hpp
+    src/NoteDialog.cpp
+    src/NoteLook.hpp
+    src/NoteLook.cpp
+    src/NotesDialog.hpp
+    src/NotesDialog.cpp
+    src/NotesReport.hpp
+    src/NotesReport.cpp
     include/pongocad/ui/SettingsPage.hpp
     src/SettingsPage.cpp
     src/MainWindowSettings.cpp

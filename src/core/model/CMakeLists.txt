@@ -26,6 +26,7 @@ add_library(pongocad_core_model STATIC
     src/Multiline.cpp
     src/ObjectData.cpp
     src/MultilineEdit.cpp
+    src/Note.cpp
     src/RasterImage.cpp
     src/Lasso.cpp
     src/ObjectOutline.cpp

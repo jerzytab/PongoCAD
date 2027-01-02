@@ -86,6 +86,11 @@ private:
         for (const auto& image : core::commands::imageFiles(document)) {
             addFile(QString::fromStdString(image.file), TransmitFile::Kind::Image, owner);
         }
+        for (const auto& note : document.notes()) {
+            if (!note.picture.empty()) {
+                addFile(QString::fromStdString(note.picture), TransmitFile::Kind::Image, owner);
+            }
+        }
         for (const auto& layer : document.mapContents().layers) {
             if (layer.isFile()) {
                 addMap(QString::fromStdString(layer.file), owner);
@@ -273,6 +278,11 @@ model::Document pointedAtPackage(
             }
         }
     }
+    auto notes = document.notes();
+    for (auto& note : notes) {
+        note.picture = nameOf(QString::fromStdString(note.picture)).value_or(note.picture);
+    }
+    document.setNotes(std::move(notes));
     auto maps = document.mapContents();
     for (auto& layer : maps.layers) {
         layer.file = nameOf(QString::fromStdString(layer.file)).value_or(layer.file);

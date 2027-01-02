@@ -406,6 +406,7 @@ void MainWindow::showCanvasContextMenu(const QPoint& globalPos) {
         if (std::ranges::any_of(selected, [&](auto id) { return document_.findEntity(id)->group != nullptr; })) {
             addItem(tl("U&ngroup"), QStringLiteral("UNGROUP"), CadIconId::Ungroup);
         }
+        addItem(tl("N&ote about Objects..."), QStringLiteral("NOTE"), CadIconId::Note);
         addItem(tl("&Hide Objects"), QStringLiteral("HIDEOBJECTS"), CadIconId::StatusIsolateObjects);
         addItem(tl("&Isolate Objects"), QStringLiteral("ISOLATEOBJECTS"), CadIconId::StatusIsolateObjects);
         auto* layers = menu.addMenu(tl("&Layer of Object"));
@@ -566,6 +567,7 @@ void MainWindow::setupMenuBar() {
 
     auto* narzedziaRysMenu = menuPlik->addMenu(tl("Drawing &Utilities"));
     addMenuItem(narzedziaRysMenu, tl("&Audit..."), QStringLiteral("AUDIT"), CadIconId::FileAudit);
+    addMenuItem(narzedziaRysMenu, tl("&Repeated Shapes into Blocks..."), QStringLiteral("REPEATS"), CadIconId::BlockEditor);
     addMenuItem(narzedziaRysMenu, tl("&Compare..."), QStringLiteral("COMPARE"), CadIconId::FileCompare);
     addMenuItem(narzedziaRysMenu, tl("&Purge..."), QStringLiteral("PURGE"), CadIconId::FilePurge);
 

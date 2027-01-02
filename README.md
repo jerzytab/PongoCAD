@@ -53,6 +53,7 @@ The name comes from *Pongo*, the Latin name of the orangutan you can see in the 
 - Dimensions that can follow the objects they measure, and leaders
 - Texts with formatting, and tables with formulas
 - Fields that update themselves, such as the area of a room
+- Notes pinned to objects, with a photo and a state (to do, in progress, done), and a PDF report of them
 
 ### Reuse your work
 - Blocks with attributes, adjustable sizes and several looks
@@ -76,11 +77,15 @@ The name comes from *Pongo*, the Latin name of the orangutan you can see in the 
 - Programs in AutoLISP (`.lsp`) that calculate, ask, draw with `(command ...)`, and read, select and change objects
 - Macros: a series of commands under one name and a shortcut, written as you type them
 - A script editor in tabs beside the drawings, for AutoLISP and Python, which shows the line of an error
+- Many drawings converted or printed to PDF at once from a terminal: `PongoCAD --convert pdf *.dwg`
+- The same shape drawn many times turned into one block
 - A terminal under the scripts, and the lines changed since the last git commit marked beside the text
 - An optional AI chat that can draw for you, with Claude, Gemini, OpenAI or Ollama. It is off until you
   turn it on. Parts of the drawing and the pictures you attach are then sent to the provider you chose.
 
 ### Made to feel familiar
+- Matching commands suggested beside the objects you select
+- Mouse gestures: hold the right button and move to start a command
 - A dark interface with panels you can move and dock
 - English and Polish, including the names of commands: `LINE` or `LINIA`
 - Keyboard shortcuts you can change

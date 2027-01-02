@@ -496,6 +496,12 @@ private:
         for (const auto* list : {"layer_states", "named_views", "named_ucs", "named_screen_parts"}) {
             mergeList(text(list), byKey("name"), Kind::Other, true, nullptr);
         }
+        // Two people may have given one number to two notes; reading the drawing gives them others.
+        mergeList(
+            QStringLiteral("notes"),
+            [](const QJsonObject& note) { return QString::number(note.value(QLatin1String{"number"}).toInteger()) + note.value(QLatin1String{"written"}).toString(); },
+            Kind::Other, false, nullptr
+        );
         mergeDataSets();
         mergeTies();
     }

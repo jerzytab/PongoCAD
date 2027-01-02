@@ -89,6 +89,10 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - Objects from the internet: WFS, and finding a plot by its number (ULDK). The same applies to them. Done.
   - Left out: GDAL, which reads nearly everything but is large; editing data on a server; services of ArcGIS.
 - Mouse gestures: the right button held and moved to one of eight sides starts a command. Done.
+- Commands suggested beside the selected objects. Done.
+- Repeated shapes turned into blocks. Done.
+- Notes pinned to objects, with a state, a photo and a report in PDF. Done.
+- Work without a window: converting files and printing to PDF from a terminal. Done.
 - Own automation, beside the scripts in Python that there already are:
   - AutoLISP: running `.lsp` files made for AutoCAD, as far as they use what a 2D drawing has. Done.
   - Macros: a series of commands under one name. Done.
@@ -107,11 +111,8 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - How is the user protected from a harmful one?
   - How does it keep working when the program changes?
 - Own tools with their own panels and toolbars.
-- Work without a window: converting files, printing to PDF and running scripts from a terminal.
-- The first modules, which show that the architecture works:
-  - repeated shapes turned into blocks,
-  - notes pinned to objects, with a state, a picture and a report in PDF,
-  - commands suggested beside the selected objects.
+- Running scripts from a terminal, without a window.
+- The first modules, which show that the architecture works. They are still to be chosen.
 
 **1.0 Universalis**
 - No new large features: everything above polished, stable and described.
@@ -279,3 +280,7 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - commits signed off by their authors, and releases with a signed list of sums
     ([ADR 0167](adr/0167-signed-off-commits-and-signed-releases.md))
   - commands started by gestures of the mouse ([ADR 0168](adr/0168-mouse-gestures.md))
+  - converting and printing without a window ([ADR 0169](adr/0169-work-without-a-window.md))
+  - commands suggested beside the selected objects ([ADR 0170](adr/0170-suggested-commands.md))
+  - repeated shapes turned into blocks ([ADR 0171](adr/0171-repeated-shapes-into-blocks.md))
+  - notes pinned to objects ([ADR 0172](adr/0172-notes-pinned-to-objects.md))

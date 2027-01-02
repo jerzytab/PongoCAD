@@ -5,6 +5,8 @@
 
 #include <pongocad/core/commands/Audit.hpp>
 #include <pongocad/core/commands/Command.hpp>
+#include <pongocad/core/commands/Repeats.hpp>
+#include <pongocad/core/model/Block.hpp>
 #include <pongocad/core/model/Units.hpp>
 #include <pongocad/ui/AuditDialog.hpp>
 #include <pongocad/ui/CanvasWidget.hpp>
@@ -19,6 +21,7 @@
 
 #include "MainWindowShared.hpp"
 #include "CodeColors.hpp"
+#include "RepeatsDialog.hpp"
 #include "Translated.hpp"
 
 #include <QDateTime>
@@ -56,6 +59,8 @@ void MainWindow::registerUtilityCommands() {
     };
     on("ETRANSMIT", [this] { askForTransmit(); });
     on("AUDIT", [this] { auditDrawing(); });
+    registerNoteCommands();
+    on("REPEATS", [this] { findRepeatedShapes(); });
     on("SAVEVERSION", [this] { askForVersion(); });
     on("COMPARE", [this] { askForComparison(); });
     on("FIND", [this] { openFind(); });
@@ -178,6 +183,74 @@ void MainWindow::auditDrawing() {
         placeInCorner(*dialog);
     } else {
         dialog->refresh();
+    }
+    dialog->show();
+    dialog->raise();
+    dialog->activateWindow();
+}
+
+void MainWindow::findRepeatedShapes() {
+    using core::commands::NamedRepeat;
+    using core::commands::Repeat;
+    canvasWidget_->finishTextEditing();
+    canvasWidget_->cancelActiveTool();
+    const auto selected = canvasWidget_->selectedEntityIds();
+    repeatedSample_.assign(selected.begin(), selected.end());
+    auto* dialog = findChild<RepeatsDialog*>();
+    if (dialog != nullptr) {
+        dialog->refresh();
+    } else {
+        dialog = new RepeatsDialog{
+            {
+                .find = [this]() -> std::vector<Repeat> {
+                    if (activeDocTabIndex_ < 0) {
+                        return {};
+                    }
+                    if (repeatedSample_.empty()) {
+                        return core::commands::findRepeats(document_);
+                    }
+                    auto found = core::commands::findCopies(document_, repeatedSample_);
+                    return found && !found->copies.empty() ? std::vector{std::move(*found)} : std::vector<Repeat>{};
+                },
+                .show = [this](const Repeat& repeat) {
+                    auto all = repeat.sample;
+                    for (const auto& copy : repeat.copies) {
+                        all.insert(all.end(), copy.objects.begin(), copy.objects.end());
+                    }
+                    core::geometry::BoundingBox area;
+                    for (const auto id : all) {
+                        if (const auto* entity = document_.findEntity(id)) {
+                            area.expandToInclude(entity->boundingBox());
+                        }
+                    }
+                    showObjects(document_.currentSpace(), area, std::move(all));
+                },
+                .picture = [this](const Repeat& repeat, const QSize& size) {
+                    std::vector<core::model::Entity> entities;
+                    for (const auto id : repeat.sample) {
+                        entities.push_back(*document_.findEntity(id));
+                    }
+                    return canvasWidget_->blockPreview(core::model::makeBlock("Shape", repeat.base, std::move(entities)), size, devicePixelRatioF());
+                },
+                .isNameFree = [this](const QString& name) { return document_.findBlock(name.toStdString()) == nullptr; },
+                .replace = [this](std::span<const NamedRepeat> repeats) {
+                    canvasWidget_->finishTextEditing();
+                    canvasWidget_->cancelActiveTool();
+                    auto change = core::commands::repeatsToBlocks(document_, repeats);
+                    if (!change) {
+                        return tl(change.error());
+                    }
+                    if (*change != nullptr) {
+                        canvasWidget_->clearSelection();
+                        undoStack_.executeAndPush(std::move(*change), document_);
+                    }
+                    return QString{};
+                },
+                .state = [this] { return std::pair{activeDocTabIndex_, document_.revision()}; },
+            },
+            this
+        };
+        placeInCorner(*dialog);
     }
     dialog->show();
     dialog->raise();

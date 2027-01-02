@@ -135,6 +135,10 @@ void renumber(QJsonObject& root, const NewNumbers& numbers) {
     });
     changeEach(root, "entities", [&](QJsonObject& entity) { entity = renumbered(entity, numbers); });
     changeEach(root, "groups", [&](QJsonObject& group) { changeList(group, "objects", numbers.objects); });
+    changeEach(root, "notes", [&](QJsonObject& note) {
+        change(note, "space", numbers.layouts);
+        changeList(note, "objects", numbers.objects);
+    });
     changeObjectsIn(root, {"constraints", "parameters"}, numbers.objects);
 }
 

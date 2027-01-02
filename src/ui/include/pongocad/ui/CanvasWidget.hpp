@@ -197,6 +197,8 @@ public:
     /// The owner shows them.
     void setQuickPropertiesShown(bool shown);
     [[nodiscard]] bool areQuickPropertiesShown() const noexcept { return prefs_.quickProperties; }
+    /// Nothing is drawn, dragged or asked for: objects may be selected and that is all.
+    [[nodiscard]] bool isResting() const noexcept;
     /// The place of the selected objects on the canvas, in pixels.
     [[nodiscard]] QRect selectedArea() const;
     /// Objects on locked layers are drawn paler.
@@ -445,6 +447,7 @@ signals:
     void fieldRequested(const core::geometry::TextField& field);
     /// Ctrl and a click on an object that opens something.
     void hyperlinkRequested(core::model::EntityId id);
+    void noteRequested(quint64 number);
     /// The running tool is done or was given up.
     void toolEnded(tools::ToolKind kind);
     /// The running tool has got something: a point, a number, a word or Enter.
@@ -774,6 +777,11 @@ private:
     std::optional<DraftLook> draftLook_{};
     std::vector<core::model::EntityGeometry> marked_{};
     void drawMarked(QPainter& painter) const;
+    void drawNotes(QPainter& painter) const;
+    /// Of those shown now.
+    [[nodiscard]] QRectF pinRect(const core::model::Note& note) const;
+    /// The number of the note whose pin is there.
+    [[nodiscard]] std::optional<std::uint64_t> noteAt(const QPointF& point) const;
     std::optional<ComparedLook> comparedLook_{};
     /// Drawn once for a view: there may be thousands of differences.
     struct ComparedPicture {

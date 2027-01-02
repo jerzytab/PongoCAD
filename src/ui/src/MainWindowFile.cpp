@@ -260,14 +260,6 @@ void MainWindow::openDrawing() {
     }
 }
 
-void MainWindow::fillFields(core::model::Document& document, const std::filesystem::path& path) {
-    // Before it is shown: dates and names of files are not a change of the user.
-    const auto facts = fieldFacts(path);
-    if (auto texts = core::model::textsWithNewFields(document, &facts); !texts.empty()) {
-        core::commands::FollowCommand{document, std::move(texts)}.execute(document);
-    }
-}
-
 void MainWindow::reloadDrawing(int docIndex) {
     const auto path = *drawingPath(docIndex);
     const QString shownPath = QDir::toNativeSeparators(toQString(path));
@@ -488,6 +480,9 @@ void MainWindow::tellWhatIsLost(const QString& format) {
     }
     if (std::ranges::any_of(drawing().entities(), core::model::hasFields, &core::model::Entity::geometry)) {
         appendHistory(tl("In a %1 file fields are saved as plain text. A .pongo file keeps them.").arg(format));
+    }
+    if (!drawing().notes().empty()) {
+        appendHistory(tl("A %1 file does not keep the notes of objects. A .pongo file does.").arg(format));
     }
     if (drawing().project() != core::model::ProjectSettings{}) {
         appendHistory(tl("A %1 file does not keep project properties such as the background color. A .pongo file does.").arg(format));

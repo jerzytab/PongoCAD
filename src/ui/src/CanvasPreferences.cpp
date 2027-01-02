@@ -21,6 +21,8 @@ void eachField(Preferences& p, Visit visit) {
     visit("canvas/viewCube", p.viewCube);
     visit("canvas/axes", p.axes);
     visit("canvas/quickProperties", p.quickProperties);
+    visit("canvas/suggestions", p.suggestions);
+    visit("canvas/notes", p.notes);
     visit("cursor/arm", p.cursorArm);
     visit("cursor/full", p.cursorFull);
     visit("cursor/pickBox", p.pickBox);

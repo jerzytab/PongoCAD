@@ -15,6 +15,8 @@ struct CanvasPreferences {
     bool viewCube{true};
     bool axes{true};
     bool quickProperties{false}; ///< beside the selected objects
+    bool notes{true};            ///< pins of the notes
+    bool suggestions{true};      ///< commands for the selected objects, above them
 
     int cursorArm{48};
     bool cursorFull{false}; ///< arms as long as the canvas

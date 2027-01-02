@@ -8,8 +8,10 @@ add_library(pongocad_core_commands STATIC
     src/FindText.cpp
     src/LayerCommands.cpp
     src/MapConversion.cpp
+    src/Notes.cpp
     src/Paste.cpp
     src/Purge.cpp
+    src/Repeats.cpp
     src/Renames.cpp
     src/LineText.cpp
     src/Openings.cpp

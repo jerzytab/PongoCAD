@@ -8,6 +8,7 @@
 #include <pongocad/ui/CanvasWidget.hpp>
 
 #include "MeasurePainter.hpp"
+#include "NoteLook.hpp"
 #include "OsnapModes.hpp"
 #include "Translated.hpp"
 #include <pongocad/ui/Theme.hpp>
@@ -39,6 +40,7 @@
 #include <iterator>
 #include <numbers>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <string>
 #include <string_view>
@@ -70,6 +72,7 @@ void CanvasWidget::paintEvent(QPaintEvent* /*event*/) {
     drawSelectionWindow(painter);
     drawDraft(painter);
     drawMarked(painter);
+    drawNotes(painter);
     drawActiveToolPreview(painter);
     drawPointRequest(painter);
     drawPolarTrackingGuide(painter);
@@ -944,6 +947,51 @@ void CanvasWidget::drawMarked(QPainter& painter) const {
     for (const auto& shape : marked_) {
         objects.drawShape(painter, shape, QPen{QColor{0xf2, 0xa6, 0x3a, 110}, 7.0});
         objects.drawShape(painter, shape, QPen{QColor{0xf2, 0xa6, 0x3a}, 2.0});
+    }
+    painter.restore();
+}
+
+QRectF CanvasWidget::pinRect(const core::model::Note& note) const {
+    constexpr double kSize = 20.0;
+    const auto tip = worldToScreen(core::model::pinOf(*document_, note));
+    return {tip.x() + 2.0, tip.y() - kSize - 2.0, kSize, kSize};
+}
+
+std::optional<std::uint64_t> CanvasWidget::noteAt(const QPointF& point) const {
+    if (document_ == nullptr || !prefs_.notes || isInSheetView()) {
+        return std::nullopt;
+    }
+    for (const auto& note : std::views::reverse(document_->notes())) { // the last one is on top
+        if (note.space == space_ && pinRect(note).contains(point)) {
+            return note.number;
+        }
+    }
+    return std::nullopt;
+}
+
+void CanvasWidget::drawNotes(QPainter& painter) const {
+    if (document_ == nullptr || !prefs_.notes || isInSheetView() || document_->notes().empty()) {
+        return;
+    }
+    painter.save();
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    auto font = this->font();
+    font.setBold(true);
+    for (const auto& note : document_->notes()) {
+        const auto box = pinRect(note);
+        if (note.space != space_ || !box.intersects(QRectF{paintedRect()})) {
+            continue;
+        }
+        QPainterPath pin;
+        pin.setFillRule(Qt::WindingFill);
+        pin.addEllipse(box);
+        pin.addPolygon(QPolygonF{{box.bottomLeft() + QPointF{-2.0, 2.0}, box.center() + QPointF{-8.0, 4.0}, box.center() + QPointF{-4.0, 8.0}, box.bottomLeft() + QPointF{-2.0, 2.0}}});
+        painter.fillPath(pin, noteColor(note.state));
+        const auto letters = QString::number(note.number);
+        font.setPixelSize(letters.size() > 2 ? 9 : 11);
+        painter.setFont(font);
+        painter.setPen(Qt::white);
+        painter.drawText(box, Qt::AlignCenter, letters);
     }
     painter.restore();
 }

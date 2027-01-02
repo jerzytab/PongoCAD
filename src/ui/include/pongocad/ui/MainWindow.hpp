@@ -100,6 +100,7 @@ class LibraryPanel;
 class LispDesk;
 class PropertiesPanel;
 class QuickPropertiesPanel;
+class SuggestionBar;
 struct SearchItem;
 class SettingsPage;
 struct KeyActionRow;
@@ -418,7 +419,6 @@ private:
     /// FIELD: into the text being edited, or as a new text.
     void insertField(const core::geometry::TextField& draft);
     void fieldPickEnded(tools::ToolKind kind);
-    static void fillFields(core::model::Document& document, const std::filesystem::path& path);
     [[nodiscard]] static core::model::FieldFacts fieldFacts(const std::optional<std::filesystem::path>& path);
     /// How many texts and tables have changed.
     int updateFields(const core::model::FieldFacts& facts);
@@ -451,7 +451,18 @@ private:
     void purgeDrawing();
     void registerUtilityCommands();
     void askForTransmit();
+    void registerNoteCommands();
+    /// Needs the canvas, which is made after the commands.
+    void followNotes();
+    /// About the selected objects, or one to be clicked.
+    void askForNote();
+    void addNoteTo(const std::vector<core::model::EntityId>& ids);
+    void openNotes(std::optional<std::uint64_t> number = std::nullopt);
+    void askForNotesReport(const std::vector<core::model::Note>& notes);
     void auditDrawing();
+    /// Of the selected objects, or any.
+    void findRepeatedShapes();
+    std::vector<core::model::EntityId> repeatedSample_{};
     [[nodiscard]] AuditDialog::Drawing auditedDrawing();
     void askForVersion();
     void removeVersion(const DrawingVersion& version);
@@ -1020,6 +1031,10 @@ private:
     bool sideAttached_{false};         ///< sideCanvas_ shows that drawing
     CommandLineDock* commandDock_{nullptr};
     PropertiesPanel* propertiesPanel_{nullptr};
+    void setupSuggestions();
+    void refreshSuggestions();
+    SuggestionBar* suggestions_{nullptr};
+    std::pair<QRect, std::uint64_t> suggestedFor_{}; ///< where the objects are on the screen, and the revision
     QuickPropertiesPanel* quickProperties_{nullptr};
     bool quickPropertiesClosed_{false}; ///< for this selection
     std::unique_ptr<io::package::PackageLibrary> library_{};

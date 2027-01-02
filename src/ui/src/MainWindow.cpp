@@ -31,6 +31,7 @@
 #include <pongocad/ui/TableDialog.hpp>
 #include <pongocad/ui/TableStyleDialog.hpp>
 #include <pongocad/tools/EntityProperties.hpp>
+#include <pongocad/tools/Suggestions.hpp>
 #include <pongocad/tools/QuickSelect.hpp>
 #include <pongocad/ui/TextStyleDialog.hpp>
 #include <pongocad/ui/Theme.hpp>
@@ -89,6 +90,7 @@
 
 #include <pongocad/ui/DrawingDraft.hpp>
 #include "LineStyleWidgets.hpp"
+#include "SuggestionBar.hpp"
 #include "Translated.hpp"
 #include "MainWindowShared.hpp"
 #include "ModelPanes.hpp"
@@ -1751,6 +1753,8 @@ void MainWindow::setupPropertiesPanel() {
     propertiesPanel_->hide();
     propertiesPanel_->setEditCallback([this](const auto& key, const auto& value) { changeProperty(key, value); });
     setupQuickProperties();
+    setupSuggestions();
+    followNotes();
     connect(propertiesPanel_, &QDockWidget::visibilityChanged, this, [this](bool visible) {
         if (visible) {
             refreshPropertiesPanel();
@@ -1815,6 +1819,42 @@ void MainWindow::setupQuickProperties() {
             refreshPropertiesPanel();
         }
     });
+}
+
+void MainWindow::setupSuggestions() {
+    suggestions_ = new SuggestionBar{canvasWidget_};
+    connect(suggestions_, &SuggestionBar::chosen, this, &MainWindow::recordCommand);
+    connect(suggestions_, &SuggestionBar::unwanted, this, [this] {
+        auto preferences = canvasWidget_->preferences();
+        preferences.suggestions = false;
+        canvasWidget_->setPreferences(preferences);
+        appendHistory(tl("The suggested commands are switched off. They can be switched on in the settings, on the page Appearance."));
+    });
+    connect(canvasWidget_, &CanvasWidget::selectionChanged, this, [this] { suggestedFor_ = {}; });
+    connect(canvasWidget_, &CanvasWidget::repainted, this, &MainWindow::refreshSuggestions);
+}
+
+void MainWindow::refreshSuggestions() {
+    const auto selected = canvasWidget_->selectedEntityIds();
+    const auto area = canvasWidget_->preferences().suggestions && !selected.empty() && canvasWidget_->isResting() ? canvasWidget_->selectedArea() : QRect{};
+    // What is outside the view was brought to its edge.
+    const bool isSeen = !area.isNull() && area.right() > 0 && area.bottom() > 0 && area.left() < canvasWidget_->width() && area.top() < canvasWidget_->height();
+    if (!isSeen) {
+        suggestions_->hide();
+        return;
+    }
+    const std::pair now{area, document_.revision()};
+    if (now == suggestedFor_ && !suggestions_->isHidden()) {
+        return;
+    }
+    suggestedFor_ = now;
+    const auto commands = tools::suggestedCommands(document_, selected);
+    suggestions_->setCommands(commands);
+    if (commands.empty()) {
+        suggestions_->hide();
+    } else {
+        suggestions_->showBy(area);
+    }
 }
 
 bool MainWindow::wantsQuickProperties() const {

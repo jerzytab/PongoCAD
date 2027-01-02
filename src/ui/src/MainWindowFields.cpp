@@ -17,7 +17,9 @@ namespace pongocad::ui {
 namespace geo = core::geometry;
 namespace model = core::model;
 
-model::FieldFacts MainWindow::fieldFacts(const std::optional<std::filesystem::path>& path) {
+model::FieldFacts MainWindow::fieldFacts(const std::optional<std::filesystem::path>& path) { return fieldFactsOf(path); }
+
+model::FieldFacts fieldFactsOf(const std::optional<std::filesystem::path>& path) {
     const auto now = QDateTime::currentDateTime();
     model::FieldFacts facts;
     if (path) {
@@ -25,6 +27,13 @@ model::FieldFacts MainWindow::fieldFacts(const std::optional<std::filesystem::pa
     }
     facts.now = {now.date().year(), now.date().month(), now.date().day(), now.time().hour(), now.time().minute()};
     return facts;
+}
+
+void fillFields(model::Document& document, const std::filesystem::path& path) {
+    const auto facts = fieldFactsOf(path);
+    if (auto texts = model::textsWithNewFields(document, &facts); !texts.empty()) {
+        core::commands::FollowCommand{document, std::move(texts)}.execute(document);
+    }
 }
 
 int MainWindow::updateFields(const model::FieldFacts& facts) {

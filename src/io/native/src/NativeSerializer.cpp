@@ -32,6 +32,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <set>
 #include <type_traits>
 #include <utility>
 #include <variant>
@@ -2983,6 +2984,69 @@ constexpr std::array<std::pair<std::string_view, model::MapLayer::Source>, 4> kM
     {"wms", model::MapLayer::Source::Wms}, {"wmts", model::MapLayer::Source::Wmts}, {"tiles", model::MapLayer::Source::Tiles}, {"wfs", model::MapLayer::Source::Wfs}
 }};
 
+/// Since schema 68.
+void readNotes(const QJsonObject& root, model::Document& document, const std::filesystem::path& folder) {
+    std::vector<model::Note> notes;
+    std::set<std::uint64_t> taken;
+    for (const auto& value : root.value(QLatin1String{"notes"}).toArray()) {
+        const auto object = value.toObject();
+        const auto text = [&](const char* key) { return object.value(QLatin1String{key}).toString().toStdString(); };
+        const auto number = [&](const QJsonValue& its) { return static_cast<std::uint64_t>(std::clamp(its.toDouble(), 0.0, 9007199254740992.0)); };
+        model::Note note{.number = number(object.value(QLatin1String{"number"})), .text = text("text"), .picture = readFile(object, folder)};
+        for (const auto& id : object.value(QLatin1String{"objects"}).toArray()) {
+            note.objects.push_back(model::EntityId{number(id)});
+        }
+        note.space = model::SpaceId{number(object.value(QLatin1String{"space"}))};
+        const auto place = object.value(QLatin1String{"place"}).toArray();
+        note.place = {place.at(0).toDouble(), place.at(1).toDouble()};
+        const auto state = std::ranges::find(model::kNoteStateNames, text("state"));
+        note.state = state != model::kNoteStateNames.end() ? static_cast<model::NoteState>(state - model::kNoteStateNames.begin()) : model::NoteState::Open;
+        note.author = text("author");
+        note.written = text("written");
+        const bool hasSpace = note.space.isModel() || std::ranges::contains(document.layouts(), note.space, &model::Layout::id);
+        if (!hasSpace) {
+            note.space = {};
+        }
+        if (note.number == 0 || !taken.insert(note.number).second) { // two people wrote one in two versions, now made into one
+            note.number = 0;
+        }
+        notes.push_back(std::move(note));
+    }
+    for (auto& note : notes) {
+        if (note.number == 0) {
+            note.number = model::nextNoteNumber(notes);
+        }
+    }
+    if (!notes.empty()) {
+        document.setNotes(std::move(notes));
+    }
+}
+
+QJsonArray notesArray(const std::vector<model::Note>& notes, const std::filesystem::path& folder) {
+    QJsonArray out;
+    for (const auto& note : notes) {
+        QJsonArray objects;
+        for (const auto id : note.objects) {
+            objects.append(idValue(id.value));
+        }
+        QJsonObject object{
+            {"number", idValue(note.number)}, {"objects", objects}, {"place", point(note.place)}, {"text", qstr(note.text)},
+            {"state", qstr(std::string{model::kNoteStateNames[static_cast<std::size_t>(note.state)]})}, {"written", qstr(note.written)},
+        };
+        if (!note.space.isModel()) {
+            object.insert("space", idValue(note.space.value));
+        }
+        if (!note.picture.empty()) {
+            insertFile(object, note.picture, folder);
+        }
+        if (!note.author.empty()) {
+            object.insert("author", qstr(note.author));
+        }
+        out.append(object);
+    }
+    return out;
+}
+
 /// Since schema 67.
 void readMapContents(const QJsonObject& root, model::Document& document, const std::filesystem::path& folder) {
     const auto map = root.value(QLatin1String{"map"}).toObject();
@@ -3408,6 +3472,7 @@ Result<model::Document> readDocument(const QJsonObject& root, const std::filesys
     readGroups(root, document);
     readDataSets(root, document);
     readMapContents(root, document, folder);
+    readNotes(root, document, folder);
     if (const auto system = root.value(QLatin1String{"coordinate_system"}).toObject(); !system.isEmpty()) { // since schema 66
         document.setCoordinateSystem({system.value(QLatin1String{"code"}).toString().toStdString(), system.value(QLatin1String{"name"}).toString().toStdString()});
     }
@@ -3558,6 +3623,9 @@ std::uint32_t neededVersion(const model::Document& document) {
     }
     if (!document.layerStates().empty()) {
         needed = std::max(needed, 21U);
+    }
+    if (!document.notes().empty()) {
+        needed = std::max(needed, 68U);
     }
     if (!document.mapContents().empty()) {
         needed = std::max(needed, 67U);
@@ -3731,6 +3799,9 @@ QJsonObject drawingObject(const model::Document& document, const std::filesystem
     }
     if (const auto& map = document.mapContents(); !map.empty()) {
         root.insert("map", mapObject(map, folder));
+    }
+    if (!document.notes().empty()) {
+        root.insert("notes", notesArray(document.notes(), folder));
     }
     if (const auto& system = document.coordinateSystem(); system.isSet()) {
         root.insert("coordinate_system", QJsonObject{{"code", qstr(system.code)}, {"name", qstr(system.name)}});

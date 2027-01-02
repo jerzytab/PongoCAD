@@ -39,6 +39,21 @@ if(WIN32)
     endif()
 endif()
 
+if(WIN32)
+    # PongoCAD.com beside PongoCAD.exe; a terminal takes it first.
+    add_executable(pongocad_terminal src/terminal.cpp)
+    target_link_libraries(pongocad_terminal PRIVATE pongocad_warnings)
+    if(MINGW)
+        target_link_options(pongocad_terminal PRIVATE -static-libgcc)
+    endif()
+    set_target_properties(pongocad_terminal PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
+        OUTPUT_NAME PongoCAD
+        SUFFIX .com
+    )
+    add_dependencies(pongocad_app pongocad_terminal)
+endif()
+
 if(TARGET pongocad_dwg)
     add_dependencies(pongocad_app pongocad_dwg)
 endif()

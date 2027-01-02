@@ -70,6 +70,7 @@ CadIconId commandIcon(std::string_view name) noexcept {
         {"IMPORT", CadIconId::FileImport},
         {"PURGE", CadIconId::FilePurge},
         {"AUDIT", CadIconId::FileAudit},
+        {"REPEATS", CadIconId::BlockEditor},
         {"COMPARE", CadIconId::FileCompare},
         {"SAVEVERSION", CadIconId::FileVersion},
         {"HISTORY", CadIconId::History},
@@ -303,6 +304,8 @@ CadIconId commandIcon(std::string_view name) noexcept {
         {"VPORTS4", CadIconId::SheetViews4},
         {"LAYOUTTEMPLATE", CadIconId::LayoutFromTemplate},
         {"HYPERLINK", CadIconId::Hyperlink},
+        {"NOTE", CadIconId::Note},
+        {"NOTES", CadIconId::Note},
         {"PAN", CadIconId::Pan},
         {"GRID", CadIconId::StatusGrid},
         {"SNAP", CadIconId::StatusSnapMode},
@@ -410,6 +413,11 @@ void CanvasWidget::setLineweightsShown(bool shown) {
 void CanvasWidget::setQuickPropertiesShown(bool shown) {
     prefs_.quickProperties = shown;
     preferenceSet();
+}
+
+bool CanvasWidget::isResting() const noexcept {
+    return tool_ == nullptr && textEditor_ == nullptr && !request_ && !activeGrip_ && !selectionBoxActive_ && !isPanning_ && !panHand_
+        && !gesture_.isPressed();
 }
 
 QRect CanvasWidget::selectedArea() const {
@@ -2698,6 +2706,11 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
             return;
         }
 
+        if (const auto note = isResting() ? noteAt(clickPos) : std::nullopt) {
+            emit noteRequested(*note);
+            event->accept();
+            return;
+        }
         if (event->modifiers() == Qt::ControlModifier && !tool_ && !activeGrip_ && !selectionBoxActive_) {
             if (const auto hit = hitTestEntityAtScreen(clickPos); hit && hyperlinkAt(*hit)) {
                 emit hyperlinkRequested(*hit);

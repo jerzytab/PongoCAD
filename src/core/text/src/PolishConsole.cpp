@@ -9,6 +9,11 @@ namespace {
 // The command at the beginning is left out: tools::Message adds it. Choices in
 // brackets keep their order, as they are matched by place.
 constexpr auto kTranslations = std::to_array<Translation>({
+    {"Click the object the note is about", "Kliknij obiekt, którego dotyczy uwaga"},
+    {"NOTE Close the block editor first.", "UWAGA Najpierw zamknij edytor bloku."},
+    {"A %1 file does not keep the notes of objects. A .pongo file does.", "Plik %1 nie przechowuje uwag do obiektów. Przechowuje je plik .pongo."},
+    {"The suggested commands are switched off. They can be switched on in the settings, on the page Appearance.",
+     "Podpowiedzi poleceń są wyłączone. Włączysz je w ustawieniach, na stronie Wygląd."},
     {"Command:", "Polecenie:"},
     {"Command: *Cancel*", "Polecenie: *Anulowano*"},
     {"There is no image in the drawing. Attach one with IMAGEATTACH.", "Na rysunku nie ma obrazu. Wstawisz go poleceniem DOŁĄCZOBRAZ."},

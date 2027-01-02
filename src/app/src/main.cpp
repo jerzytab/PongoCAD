@@ -1,4 +1,5 @@
 #include <pongocad/ui/CadIcons.hpp>
+#include <pongocad/ui/Convert.hpp>
 #include <pongocad/ui/MainWindow.hpp>
 #include <pongocad/ui/ProgramSettings.hpp>
 #include <pongocad/ui/SplashScreen.hpp>
@@ -8,9 +9,29 @@
 #include <QLocale>
 #include <QIcon>
 #include <QStringList>
+#include <QTextStream>
 #include <QTimer>
 
+namespace {
+
+/// Before there is a QApplication, which on Linux ends at once where there is no screen.
+void prepareForTerminal(int argc, char* argv[]) {
+    QStringList arguments;
+    for (int i = 0; i < argc; ++i) {
+        arguments.append(QString::fromLocal8Bit(argv[i]));
+    }
+#ifdef Q_OS_LINUX
+    if (pongocad::ui::isForTerminal(arguments) && !qEnvironmentVariableIsSet("QT_QPA_PLATFORM")
+        && !qEnvironmentVariableIsSet("DISPLAY") && !qEnvironmentVariableIsSet("WAYLAND_DISPLAY")) {
+        qputenv("QT_QPA_PLATFORM", "offscreen");
+    }
+#endif
+}
+
+} // namespace
+
 int main(int argc, char* argv[]) {
+    prepareForTerminal(argc, argv);
     QApplication app{argc, argv};
     QApplication::setOrganizationName(QStringLiteral("PongoCAD"));
     QApplication::setApplicationName(QStringLiteral("PongoCAD"));
@@ -24,6 +45,12 @@ int main(int argc, char* argv[]) {
     pongocad::core::text::setLanguage(settings.language);
     if (pongocad::core::text::language() == pongocad::core::text::Language::English) {
         QLocale::setDefault(QLocale{QLocale::English, QLocale::UnitedKingdom}); // 2.5, not 2,5
+    }
+
+    if (pongocad::ui::isForTerminal(QApplication::arguments())) {
+        QTextStream out{stdout};
+        QTextStream errors{stderr};
+        return pongocad::ui::runInTerminal(QApplication::arguments(), out, errors);
     }
 
     using Step = pongocad::ui::SplashScreen::Step;

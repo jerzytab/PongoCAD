@@ -59,6 +59,7 @@ add_executable(pongocad_tests
     core/commands/test_block_commands.cpp
     core/commands/test_block_attributes.cpp
     core/commands/test_audit.cpp
+    core/commands/test_repeats.cpp
     core/commands/test_compare.cpp
     core/commands/test_find_text.cpp
     core/commands/test_purge.cpp
@@ -145,6 +146,10 @@ catch_discover_tests(pongocad_tests)
 if(TARGET PongoCAD::ui)
     add_executable(pongocad_ui_tests
         ui/main.cpp
+        ui/test_convert.cpp
+        ui/test_suggestions.cpp
+        ui/test_repeats_ui.cpp
+        ui/test_notes.cpp
         ui/test_annotations_ui.cpp
         ui/test_calculator_ui.cpp
         ui/test_arrangement.cpp

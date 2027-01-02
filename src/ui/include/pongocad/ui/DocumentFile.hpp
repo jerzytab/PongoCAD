@@ -1,6 +1,7 @@
 #pragma once
 
 #include <pongocad/core/model/Document.hpp>
+#include <pongocad/core/model/Fields.hpp>
 #include <pongocad/io/dxf/IDxfReader.hpp>
 
 #include <QByteArray>
@@ -61,6 +62,11 @@ QStringList loadReferences(core::model::Document& document);
     const core::model::Document& document,
     const std::filesystem::path& path
 );
+
+/// What the fields in texts tell of a drawing in this file now.
+[[nodiscard]] core::model::FieldFacts fieldFactsOf(const std::optional<std::filesystem::path>& path);
+/// Of a drawing just read, before it is shown: dates and names of files are not a change of the user.
+void fillFields(core::model::Document& document, const std::filesystem::path& path);
 
 /// "3 objects were skipped: TEXT 2, INSERT 1" or an empty string.
 [[nodiscard]] QString describeSkipped(const io::dxf::ImportReport& report);

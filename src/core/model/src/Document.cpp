@@ -1455,6 +1455,11 @@ void Document::setMapContents(MapContents contents) noexcept {
     mapContents_ = std::move(contents);
 }
 
+void Document::setNotes(std::vector<Note> notes) noexcept {
+    ++revision_;
+    notes_ = std::move(notes);
+}
+
 Ucs Document::ucs() const noexcept {
     return currentSpace_.isModel() ? ucs_.current : Ucs{};
 }

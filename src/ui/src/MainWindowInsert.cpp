@@ -243,6 +243,9 @@ QMenu* MainWindow::addInsertMenu(QMenuBar* bar) {
     menu->addSeparator();
     addMenuItem(menu, tl("Fiel&d..."), QStringLiteral("FIELD"), CadIconId::FieldText);
     addMenuItem(menu, tl("&Hyperlink..."), QStringLiteral("HYPERLINK"), CadIconId::Hyperlink);
+    menu->addSeparator();
+    addMenuItem(menu, tl("N&ote about Objects..."), QStringLiteral("NOTE"), CadIconId::Note);
+    addMenuItem(menu, tl("All Note&s..."), QStringLiteral("NOTES"), CadIconId::Note);
     return menu;
 }
 

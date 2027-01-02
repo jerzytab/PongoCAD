@@ -160,6 +160,7 @@ const char* svgIconName(CadIconId id) {
         case CadIconId::Refresh: return "refresh";
         case CadIconId::RollBack: return "roll-back";
         case CadIconId::Branch: return "branch";
+        case CadIconId::Note: return "note";
         case CadIconId::Merge: return "merge";
         case CadIconId::Push: return "push";
         case CadIconId::Fetch: return "fetch";

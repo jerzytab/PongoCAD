@@ -34,6 +34,7 @@ add_library(pongocad_tools STATIC
     src/OpeningTool.cpp
     src/PickDirectionTool.cpp
     src/PolylineEditTool.cpp
+    src/Suggestions.cpp
     src/SplineEditTool.cpp
     src/SelectedObjectsTool.cpp
     src/GroupTools.cpp
