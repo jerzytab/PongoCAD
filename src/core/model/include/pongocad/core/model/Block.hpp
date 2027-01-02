@@ -9,6 +9,8 @@
 #include <pongocad/core/model/Units.hpp>
 
 #include <cstddef>
+#include <cstdint>
+#include <map>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -125,6 +127,28 @@ struct ClippedParts {
     [[nodiscard]] bool shows(std::size_t clip, const geometry::Vec2& point) const noexcept;
 };
 [[nodiscard]] ClippedParts clippedPartsNear(const Entity& insert, const geometry::BoundingBox& area);
+
+/// What of blocks could not be told apart when seen from afar. Found once for all inserts of a block, as there may be thousands of them.
+class CoarseBlocks {
+public:
+    enum class Detail : std::uint8_t {
+        Whole,
+        LeftOut,
+        Speck ///< stands for others too, and alone could be too small to be seen
+    };
+    struct Look {
+        std::vector<Detail> parts; ///< by place in `entities`
+        double speck{0.0};         ///< how large to show one, in units of the block
+    };
+    /// Of the parts smaller than `pixel`, in units of the block, one is enough in each square of this size, for each
+    /// layer and colour. nullptr: all are needed.
+    [[nodiscard]] const Look* lookOf(const BlockPtr& block, double pixel);
+
+private:
+    std::map<std::pair<BlockPtr, int>, Look> known_{};
+};
+/// Without what is left out when `pixel` units of the drawing are one on the screen; 0: with everything.
+[[nodiscard]] ClippedParts clippedPartsNear(const Entity& insert, const geometry::BoundingBox& area, double pixel, CoarseBlocks& coarse);
 
 /// The texts of attributesOf() where `insert` puts them, with their values as
 /// contents; hidden and empty ones too. For files.

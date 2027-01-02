@@ -2,6 +2,7 @@
 
 #include <pongocad/core/geometry/BoundingBox.hpp>
 #include <pongocad/core/geometry/Primitives.hpp>
+#include <pongocad/core/model/Block.hpp>
 #include <pongocad/core/model/Document.hpp>
 #include <pongocad/ui/Theme.hpp>
 #include <pongocad/ui/GlyphPainter.hpp>
@@ -93,6 +94,8 @@ private:
     void drawPoint(QPainter& painter, const core::geometry::Point& point) const;
     /// How far drawn chords may be from a curve, in world units.
     [[nodiscard]] double chordError() const noexcept;
+    /// A pixel of the screen in the drawing. Nothing smaller needs all its details; 0 on paper, where all are kept.
+    [[nodiscard]] double speck(const QPainter& painter) const;
     /// Dashes and marks along a path of world points, only where it is visible.
     void drawPatternPath(
         QPainter& painter, std::span<const core::geometry::Vec2> points, const core::geometry::LinePattern& pattern, double scale
@@ -132,6 +135,7 @@ private:
     std::span<const core::model::LayerLook> looksHere_{};
     std::optional<double> scaleHere_{}; ///< for which annotative objects are drawn there
     std::optional<std::span<const core::model::LayerId>> only_{};
+    mutable core::model::CoarseBlocks coarse_{}; ///< kept for one picture only
 };
 
 } // namespace pongocad::ui

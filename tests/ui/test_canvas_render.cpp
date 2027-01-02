@@ -4,6 +4,7 @@
 #include <pongocad/core/commands/Command.hpp>
 #include <pongocad/core/geometry/Dimension.hpp>
 #include <pongocad/core/geometry/Primitives.hpp>
+#include <pongocad/core/model/Block.hpp>
 #include <pongocad/core/model/Document.hpp>
 #include <pongocad/core/model/EditGeometry.hpp>
 #include <pongocad/ui/CanvasWidget.hpp>
@@ -20,6 +21,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cstdint>
 #include <cstdlib>
 #include <memory>
 #include <utility>
@@ -237,6 +239,77 @@ TEST_CASE("While the wheel turns a slow drawing is shown enlarged, then sharp", 
     QTimer::singleShot(400, &wait, &QEventLoop::quit);
     wait.exec();
     CHECK(quick.render() == sharp);
+}
+
+TEST_CASE("Details smaller than a pixel are left out, and what they make up is still seen", "[ui][render]") {
+    model::Document document;
+    document.addEntity(geo::Polyline::makeRectangle({0, 0}, {1000, 750}));
+    const auto inked = [&](const model::EntityGeometry& geometry) {
+        pongocad::core::commands::UndoStack undo;
+        const auto id = document.addEntity(geometry);
+        TestCanvas with{document, undo};
+        with.canvas.setGridVisible(false);
+        with.canvas.zoomExtents();
+        const auto shown = with.render();
+        document.removeEntity(id);
+        TestCanvas without{document, undo};
+        without.canvas.setGridVisible(false);
+        without.canvas.zoomExtents();
+        const auto empty = without.render();
+        int count = 0;
+        for (int y = 0; y < shown.height(); ++y) {
+            for (int x = 0; x < shown.width(); ++x) {
+                count += shown.pixel(x, y) != empty.pixel(x, y) ? 1 : 0;
+            }
+        }
+        return count;
+    };
+
+    SECTION("a line with a vertex at every step") {
+        geo::Polyline line;
+        for (int i = 0; i <= 8000; ++i) {
+            line.vertices.push_back({{100.0 + i * 0.1, 300.0}});
+        }
+        const int dense = inked(line);
+        line.vertices = {line.vertices.front(), line.vertices.back()};
+        const int plain = inked(line);
+        CHECK(plain > 250);
+        CHECK(std::abs(dense - plain) <= 4);
+    }
+    SECTION("an arc after many close vertices keeps its shape") {
+        geo::Polyline line;
+        for (int i = 0; i < 20; ++i) {
+            line.vertices.push_back({{200.0 + i * 0.01, 300.0}});
+        }
+        line.vertices.back().bulge = 1.0;
+        line.vertices.push_back({{700.0, 300.0}});
+        CHECK(inked(line) > 300); // half a circle, and not its chord
+    }
+    SECTION("a block of many small parts") {
+        std::vector<model::Entity> parts;
+        for (int i = 0; i < 40; ++i) {
+            for (int k = 0; k < 40; ++k) {
+                model::Entity part;
+                part.id = model::EntityId{static_cast<std::uint64_t>(i * 40 + k + 1)};
+                part.geometry = geo::Circle{{i * 1.0, k * 1.0}, 0.5};
+                parts.push_back(part);
+            }
+        }
+        model::Insert insert;
+        insert.block = model::makeBlock("dots", {0, 0}, parts);
+        insert.position = {400, 300};
+        CHECK(inked(insert) > 100); // a square of about 14 pixels
+        insert.scaleX = insert.scaleY = 0.01;
+        insert.scaleX = insert.scaleY = 0.05;
+        CHECK(inked(insert) >= 1);
+
+        model::Entity whole;
+        whole.geometry = insert;
+        const geo::BoundingBox everything{{0, 0}, {1000, 750}};
+        model::CoarseBlocks coarse;
+        CHECK(model::clippedPartsNear(whole, everything).entities.size() == 1600);
+        CHECK(model::clippedPartsNear(whole, everything, 3.0, coarse).entities.size() <= 9);
+    }
 }
 
 TEST_CASE("Many selected objects have no grips", "[ui][render]") {

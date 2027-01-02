@@ -122,6 +122,11 @@ double EntityPainter::chordError() const noexcept {
     return kMaxChordErrorPx / view_.pixelsPerUnit();
 }
 
+double EntityPainter::speck(const QPainter& painter) const {
+    const auto* device = painter.device();
+    return style_.printing || device == nullptr ? 0.0 : view_.pixelsToWorld(1.0 / device->devicePixelRatioF());
+}
+
 void EntityPainter::drawPatternPath(
     QPainter& painter,
     std::span<const core::geometry::Vec2> points,
@@ -301,7 +306,7 @@ void EntityPainter::drawHatch(QPainter& painter, const core::geometry::Hatch& ha
 
 template <typename Draw>
 void EntityPainter::drawParts(QPainter& painter, const core::model::Entity& insert, Draw draw) const {
-    const auto parts = core::model::clippedPartsNear(insert, visible_.inflated(view_.pixelsToWorld(8.0)));
+    const auto parts = core::model::clippedPartsNear(insert, visible_.inflated(view_.pixelsToWorld(8.0)), speck(painter), coarse_);
     std::vector<std::size_t> order(parts.entities.size());
     std::ranges::iota(order, std::size_t{0});
     std::ranges::stable_partition(order, [&](std::size_t i) { // hatches first so that they cover nothing
@@ -418,18 +423,26 @@ void EntityPainter::drawShape(
                     return;
                 }
                 const std::size_t segCount = item.segmentCount();
+                const double least = 0.7 * speck(painter);
+                QList<QLineF> lines;
+                std::size_t from = 0; // vertices too close to this one are left out
                 for (std::size_t i = 0; i < segCount; ++i) {
-                    const auto& v1 = item.vertices[i];
-                    const auto& v2 = item.vertices[(i + 1) % item.vertices.size()];
-                    if (auto arcOpt = core::geometry::bulgeToArc(v1.position, v2.position, v1.bulge)) {
+                    const auto& start = item.vertices[from].position;
+                    const auto& end = item.vertices[(i + 1) % item.vertices.size()].position;
+                    const double bulge = item.vertices[i].bulge;
+                    // Above 1 an arc reaches further than its ends. The next one has to begin at its own vertex.
+                    if (i + 1 < segCount && start.distanceTo(end) < least && std::abs(bulge) <= 1.0
+                        && core::geometry::isZero(item.vertices[i + 1].bulge)) {
+                        continue;
+                    }
+                    from = i + 1;
+                    if (auto arcOpt = core::geometry::bulgeToArc(start, end, bulge)) {
                         drawArc(painter, *arcOpt);
                     } else {
-                        painter.drawLine(
-                            worldToScreen(v1.position),
-                            worldToScreen(v2.position)
-                        );
+                        lines.append(QLineF{worldToScreen(start), worldToScreen(end)});
                     }
                 }
+                painter.drawLines(lines);
             }
         },
         geom

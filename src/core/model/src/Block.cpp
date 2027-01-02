@@ -8,9 +8,12 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <limits>
 #include <map>
 #include <optional>
+#include <tuple>
+#include <unordered_map>
 #include <utility>
 
 #include <pongocad/core/model/Names.hpp>
@@ -401,7 +404,44 @@ geo::BoundingBox common(const geo::BoundingBox& a, const geo::BoundingBox& b) {
     return {{std::max(a.min.x, b.min.x), std::max(a.min.y, b.min.y)}, {std::min(a.max.x, b.max.x), std::min(a.max.y, b.max.y)}};
 }
 
-ClippedParts collectParts(const Entity& entity, const geo::BoundingBox* area) {
+using Place = std::tuple<std::int64_t, std::int64_t, std::uint64_t>;
+
+struct PlaceHash {
+    [[nodiscard]] std::size_t operator()(const Place& place) const noexcept {
+        constexpr std::uint64_t kMix = 0x9E3779B97F4A7C15U;
+        const auto& [x, y, look] = place;
+        auto out = static_cast<std::uint64_t>(x) * kMix;
+        out = (out ^ (out >> 32U) ^ static_cast<std::uint64_t>(y)) * kMix;
+        return static_cast<std::size_t>((out ^ (out >> 32U) ^ look) * kMix >> 16U);
+    }
+};
+
+/// Where a part smaller than `pixel` lies and what it looks like; nullopt for those that always count.
+std::optional<Place> speckOf(const Entity& part, double pixel) {
+    const auto& geometry = part.geometry;
+    if (std::holds_alternative<geo::Point>(geometry) || std::holds_alternative<geo::ConstructionLine>(geometry)
+        || std::holds_alternative<RasterImage>(geometry) || std::holds_alternative<Insert>(geometry)) {
+        return std::nullopt;
+    }
+    if (const auto* text = std::get_if<geo::Text>(&geometry); text != nullptr && text->attribute) {
+        return std::nullopt; // each insert shows another one
+    }
+    const auto box = searchBounds(geometry);
+    if (!(std::max(box.width(), box.height()) < pixel)) {
+        return std::nullopt;
+    }
+    const auto at = box.center() / pixel;
+    constexpr double kCountable = 1e15; // beyond it squares have no numbers of their own
+    if (!(std::abs(at.x) < kCountable && std::abs(at.y) < kCountable)) {
+        return std::nullopt;
+    }
+    const auto& color = part.color;
+    const std::uint64_t look = (part.layerId.value << 32U) ^ (std::uint64_t{color.r} << 24U) ^ (std::uint64_t{color.g} << 16U)
+        ^ (std::uint64_t{color.b} << 8U) ^ (color.byLayer ? 2U : 0U) ^ (color.byBlock ? 1U : 0U);
+    return Place{static_cast<std::int64_t>(std::floor(at.x)), static_cast<std::int64_t>(std::floor(at.y)), look};
+}
+
+ClippedParts collectParts(const Entity& entity, const geo::BoundingBox* area, double pixel = 0.0, CoarseBlocks* coarse = nullptr) {
     ClippedParts out;
     const auto* insert = std::get_if<Insert>(&entity.geometry);
     if (insert == nullptr || !insert->block) {
@@ -454,6 +494,7 @@ ClippedParts collectParts(const Entity& entity, const geo::BoundingBox* area) {
         }
     };
     const auto& contents = insert->block->entities;
+    pixel /= std::max(std::abs(insert->scaleX), std::abs(insert->scaleY)); // as seen from inside the block
     auto inside = area != nullptr ? areaInBlock(*insert, *area) : geo::BoundingBox{};
     if (clipped) {
         const auto seen = geo::BoundingBox::fromPoints(insert->clip.outline);
@@ -468,7 +509,7 @@ ClippedParts collectParts(const Entity& entity, const geo::BoundingBox* area) {
             return;
         }
         if (std::holds_alternative<Insert>(part.geometry)) {
-            const auto nested = collectParts(part, area != nullptr ? &inside : nullptr);
+            const auto nested = collectParts(part, area != nullptr ? &inside : nullptr, pixel, coarse);
             const auto own = clip;
             const auto known = out.clips.size();
             for (const auto& inner : nested.clips) {
@@ -485,14 +526,27 @@ ClippedParts collectParts(const Entity& entity, const geo::BoundingBox* area) {
             addPart(part);
         }
     };
-    if (area != nullptr && insert->block->index) {
-        for (const auto at : insert->block->index->query(inside)) {
+    const auto* look = coarse != nullptr ? coarse->lookOf(insert->block, pixel) : nullptr;
+    const auto addAt = [&](std::size_t at) {
+        const auto detail = look != nullptr ? look->parts[at] : CoarseBlocks::Detail::Whole;
+        if (detail == CoarseBlocks::Detail::Whole) {
             addAny(contents[at]);
+        } else if (detail == CoarseBlocks::Detail::Speck) {
+            const auto middle = searchBounds(contents[at].geometry).center();
+            const geo::Vec2 half{look->speck / 2.0, 0.0};
+            add(contents[at], geo::LineSegment{middle - half, middle + half});
         }
+    };
+    if (area != nullptr && insert->block->index) {
+        std::ranges::for_each(insert->block->index->query(inside), addAt);
     } else {
-        out.entities.reserve(contents.size());
-        out.clipOf.reserve(contents.size());
-        std::ranges::for_each(contents, addAny);
+        if (look == nullptr) {
+            out.entities.reserve(contents.size());
+            out.clipOf.reserve(contents.size());
+        }
+        for (std::size_t at = 0; at < contents.size(); ++at) {
+            addAt(at);
+        }
     }
     return out;
 }
@@ -548,6 +602,38 @@ std::vector<Entity> partsNear(const Entity& entity, const geometry::BoundingBox&
 
 ClippedParts clippedPartsNear(const Entity& entity, const geometry::BoundingBox& area) {
     return collectParts(entity, &area);
+}
+
+ClippedParts clippedPartsNear(const Entity& entity, const geometry::BoundingBox& area, double pixel, CoarseBlocks& coarse) {
+    return collectParts(entity, &area, pixel, pixel > 0.0 ? &coarse : nullptr);
+}
+
+const CoarseBlocks::Look* CoarseBlocks::lookOf(const BlockPtr& block, double pixel) {
+    constexpr std::size_t kFew = 8; // not worth looking through
+    if (block->entities.size() < kFew || !(pixel > 0.0) || !std::isfinite(pixel)) {
+        return nullptr;
+    }
+    // In steps, so that inserts of many scales share a list. Rounded down, so nothing larger than a pixel is lost.
+    const int step = static_cast<int>(std::floor(2.0 * std::log2(pixel)));
+    const auto [found, isNew] = known_.try_emplace({block, step});
+    if (isNew) {
+        const double size = std::exp2(step / 2.0);
+        std::unordered_map<Place, std::size_t, PlaceHash> first;
+        auto& look = found->second;
+        look.speck = size;
+        look.parts.resize(block->entities.size(), Detail::Whole);
+        for (std::size_t i = 0; i < block->entities.size(); ++i) {
+            const auto place = block->hides(block->entities[i]) ? std::nullopt : speckOf(block->entities[i], size);
+            if (!place) {
+                continue;
+            }
+            if (const auto [before, isFirst] = first.try_emplace(*place, i); !isFirst) {
+                look.parts[before->second] = Detail::Speck;
+                look.parts[i] = Detail::LeftOut;
+            }
+        }
+    }
+    return &found->second;
 }
 
 bool ClippedParts::shows(std::size_t clip, const geometry::Vec2& point) const noexcept {

@@ -3,7 +3,7 @@
 # Runs each test program whole, which on Windows is much faster than ctest. If one does not get to its end, its tests
 # run file by file, to name all that hang or crash.
 build=$1
-seconds=${2:-300}
+seconds=${2:-600}
 seconds_for_file=${3:-120}
 failed=0
 
