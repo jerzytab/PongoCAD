@@ -1,13 +1,13 @@
 #include <pongocad/ui/ScriptEditorPage.hpp>
 
 #include "CodeEdit.hpp"
+#include "ScriptErrors.hpp"
 #include "TerminalPanel.hpp"
 #include "TextDifference.hpp"
 #include "Translated.hpp"
 
 #include <pongocad/ui/CadIcons.hpp>
 #include <pongocad/ui/GitVersions.hpp>
-#include <pongocad/ui/Theme.hpp>
 
 #include <QDir>
 #include <QFile>
@@ -41,7 +41,7 @@ namespace pongocad::ui {
 
 namespace {
 
-const QString kTerminalKey = QStringLiteral("scriptEditor/terminal");
+const QString kBottomKey = QStringLiteral("scriptEditor/bottom"); ///< of ScriptEditorPage::Bottom
 const QString kPartsKey = QStringLiteral("scriptEditor/parts");
 const QString kFilesKey = QStringLiteral("scriptEditor/files");
 
@@ -98,10 +98,15 @@ ScriptEditorPage::ScriptEditorPage(Actions actions, QString folder, QWidget* par
     copying_->setSingleShot(true);
     copying_->setInterval(kCopiedAfterMs);
     connect(copying_, &QTimer::timeout, this, &ScriptEditorPage::keepCopies);
+    constexpr int kCheckedAfterMs = 800; // while the user types, half a word would be an error
+    checking_ = new QTimer{this};
+    checking_->setSingleShot(true);
+    checking_->setInterval(kCheckedAfterMs);
+    connect(checking_, &QTimer::timeout, this, &ScriptEditorPage::checkScripts);
     auto* layout = new QVBoxLayout{this};
-    layout->setContentsMargins(0, 4, 0, 0);
+    layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(2);
-    layout->addWidget(createTop());
+    tools_ = createTools();
     parts_ = new QSplitter{Qt::Vertical, this};
     parts_->setChildrenCollapsible(false);
     auto* writing = new QWidget{parts_};
@@ -111,32 +116,47 @@ ScriptEditorPage::ScriptEditorPage(Actions actions, QString folder, QWidget* par
     edits_ = new QStackedWidget{writing};
     writingLayout->addWidget(edits_, 1);
     writingLayout->addWidget(createFind());
+    under_ = new QStackedWidget{parts_};
     terminal_ = new TerminalPanel{{
         .folder = [this] { return page() != nullptr && page()->saved ? QFileInfo{page()->path}.absolutePath() : folder_; },
-        .close = [this] { showTerminal(false); },
-    }, parts_};
+        .close = [this] { showBottom(Bottom::None); },
+    }, under_};
+    errors_ = new ScriptErrors{{
+        .go = [this](const ScriptError& error) {
+            if (error.script >= count()) {
+                return;
+            }
+            setCurrent(error.script);
+            auto& edit = *page()->edit;
+            edit.setTextCursor(QTextCursor{edit.document()->findBlockByNumber(std::clamp(error.line, 1, edit.blockCount()) - 1)});
+            edit.setFocus();
+        },
+        .close = [this] { showBottom(Bottom::None); },
+    }, under_};
+    under_->addWidget(terminal_);
+    under_->addWidget(errors_);
     parts_->addWidget(writing);
-    parts_->addWidget(terminal_);
+    parts_->addWidget(under_);
     parts_->setStretchFactor(0, 2);
     parts_->setStretchFactor(1, 1);
     parts_->restoreState(QSettings{}.value(kPartsKey).toByteArray());
     connect(parts_, &QSplitter::splitterMoved, this, [this] { QSettings{}.setValue(kPartsKey, parts_->saveState()); });
-    terminal_->setVisible(QSettings{}.value(kTerminalKey).toBool());
+    const int before = QSettings{}.value(kBottomKey).toInt();
+    putBottom(before == static_cast<int>(Bottom::Terminal) ? Bottom::Terminal : before == static_cast<int>(Bottom::Errors) ? Bottom::Errors : Bottom::None);
     layout->addWidget(parts_, 1);
     auto* toTerminal = new QShortcut{QKeySequence{Qt::ALT | Qt::Key_F12}, this};
     toTerminal->setContext(Qt::WidgetWithChildrenShortcut);
-    connect(toTerminal, &QShortcut::activated, this, &ScriptEditorPage::toggleTerminal);
+    connect(toTerminal, &QShortcut::activated, this, [this] { toggleBottom(Bottom::Terminal); });
     state_ = new QLabel{this};
     state_->setObjectName(QStringLiteral("scriptState"));
     state_->setContentsMargins(8, 2, 8, 4);
     state_->setTextInteractionFlags(Qt::TextSelectableByMouse);
     state_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-    layout->addWidget(state_);
 }
 
 ScriptEditorPage::~ScriptEditorPage() { pool_.waitForDone(); }
 
-QWidget* ScriptEditorPage::createTop() {
+QWidget* ScriptEditorPage::createTools() {
     auto* top = new QWidget{this};
     auto* layout = new QHBoxLayout{top};
     layout->setContentsMargins(6, 0, 6, 0);
@@ -161,15 +181,11 @@ QWidget* ScriptEditorPage::createTop() {
     fresh->setPopupMode(QToolButton::InstantPopup);
     button(CadIconId::OpenFile, tl("Open a script (Ctrl+O)"), "scriptOpen", [this] { openChosen(); });
     button(CadIconId::SaveFile, tl("Save the script (Ctrl+S)"), "scriptSave", [this] { (void)save(current_, false); });
-    button(CadIconId::ScriptStart, tl("Run on the open drawing (F5)"), "scriptStart", [this] { run(); });
-    button(CadIconId::ChatStop, tl("Stop the running script"), "scriptStop", [this] { actions_.stop(); });
     button(CadIconId::SearchMagnifier, tl("Find in the script (Ctrl+F)"), "scriptFind", [this] { showFind(); });
     button(CadIconId::PackageInstalled, tl("Keep the commands of the script after PongoCAD is closed"), "scriptInstall", [this] { install(); });
-    button(CadIconId::Commit, tl("Changes in the repository, and a commit"), "scriptCommit", [this] { actions_.showChanges(); });
-    button(CadIconId::History, tl("History: the commits of the repository"), "scriptHistory", [this] { actions_.showHistory(); });
-    button(CadIconId::Terminal, tl("Terminal (Alt+F12)"), "scriptTerminal", [this] { toggleTerminal(); });
-
     layout->addStretch();
+    button(CadIconId::ScriptStart, tl("Run on the open drawing (F5)"), "scriptStart", [this] { run(); });
+    button(CadIconId::ChatStop, tl("Stop the running script"), "scriptStop", [this] { actions_.stop(); });
     return top;
 }
 
@@ -228,12 +244,12 @@ void ScriptEditorPage::addPage(Page page, const QString& text) {
         if (!copying_->isActive()) { // not begun anew, or long writing would never be copied
             copying_->start();
         }
+        checking_->start();
     });
     connect(edit, &CodeEdit::changesFound, this, [this] { actions_.changed(); });
     connect(edit, &CodeEdit::cursorPositionChanged, this, [this, edit] {
         if (edit->errorLine() == 0) {
             const auto cursor = edit->textCursor();
-            state_->setStyleSheet({});
             state_->setText(tl("Line %1, column %2").arg(cursor.blockNumber() + 1).arg(cursor.positionInBlock() + 1));
         }
     });
@@ -255,6 +271,7 @@ void ScriptEditorPage::addPage(Page page, const QString& text) {
     pages_.push_back(std::move(page));
     readCommitted(pages_.back());
     setCurrent(count() - 1);
+    checking_->start();
 }
 
 void ScriptEditorPage::showPage() {
@@ -264,7 +281,6 @@ void ScriptEditorPage::showPage() {
         return;
     }
     edits_->setCurrentWidget(shown->edit);
-    state_->setToolTip({});
     emit shown->edit->cursorPositionChanged(); // for the line below
 }
 
@@ -410,6 +426,7 @@ void ScriptEditorPage::closeFile(int index) {
     current_ = std::min(current_ > index ? current_ - 1 : current_, count() - 1);
     actions_.closed(index);
     showPage();
+    listErrors();
     rememberFiles();
     actions_.changed();
 }
@@ -453,6 +470,7 @@ void ScriptEditorPage::moveFile(int from, int to) {
     auto moved = std::move(pages_[static_cast<std::size_t>(from)]);
     pages_.erase(pages_.begin() + from);
     pages_.insert(pages_.begin() + to, std::move(moved));
+    listErrors();
     current_ = static_cast<int>(std::ranges::find(pages_, shown, [](const Page& one) -> const CodeEdit* { return one.edit; }) - pages_.begin());
     rememberFiles();
 }
@@ -609,7 +627,6 @@ void ScriptEditorPage::install() {
 }
 
 void ScriptEditorPage::showMessage(const QString& text) {
-    state_->setStyleSheet({});
     state_->setText(text);
 }
 
@@ -619,6 +636,12 @@ void ScriptEditorPage::showEnd(const QString& path, End end, const QString& prob
         return;
     }
     const auto index = static_cast<int>(at - pages_.begin());
+    if (end != End::Stopped) { // knows more than looking into the text
+        at->checked = at->ran = at->edit->document()->revision();
+        at->error = problem;
+        at->errorLine = line;
+        listErrors();
+    }
     if (end != End::Failed) {
         if (index == current_) {
             showMessage(end == End::Done ? tl("The script has ended.") : tl("The program was stopped."));
@@ -627,9 +650,9 @@ void ScriptEditorPage::showEnd(const QString& path, End end, const QString& prob
     }
     setCurrent(index);
     at->edit->markError(line);
-    state_->setStyleSheet(Theme::css(QStringLiteral("color: #db5c5c;")));
-    state_->setText(problem.section(QLatin1Char{'\n'}, 0, 0));
-    state_->setToolTip(problem);
+    showMessage({});
+    showBottom(Bottom::Errors);
+    giveKeyboard(); // to mend it at once
 }
 
 void ScriptEditorPage::showFind() {
@@ -643,19 +666,73 @@ void ScriptEditorPage::showFind() {
     wanted_->selectAll();
 }
 
-void ScriptEditorPage::toggleTerminal() { showTerminal(terminal_->isHidden()); }
+void ScriptEditorPage::putBottom(Bottom wanted) {
+    bottom_ = wanted;
+    if (wanted != Bottom::None) {
+        under_->setCurrentWidget(wanted == Bottom::Terminal ? static_cast<QWidget*>(terminal_) : errors_);
+    }
+    under_->setVisible(wanted != Bottom::None);
+}
 
-void ScriptEditorPage::showTerminal(bool shown) {
-    terminal_->setVisible(shown);
-    QSettings{}.setValue(kTerminalKey, shown);
-    if (shown) {
-        if (!QSettings{}.contains(kPartsKey)) { // the first time: a third for the terminal
-            parts_->setSizes({parts_->height() * 2 / 3, parts_->height() / 3});
-            QSettings{}.setValue(kPartsKey, parts_->saveState());
-        }
-        terminal_->setFocus();
-    } else {
+void ScriptEditorPage::showBottom(Bottom wanted) {
+    if (wanted == bottom_) {
+        return;
+    }
+    const int taken = wanted != Bottom::None ? actions_.takeBottom() : 0;
+    putBottom(wanted);
+    QSettings{}.setValue(kBottomKey, static_cast<int>(wanted));
+    if (wanted == Bottom::None) {
         giveKeyboard();
+    } else {
+        if (taken > 0) {
+            parts_->setSizes({std::max(1, parts_->height() - taken), taken});
+        } else if (!QSettings{}.contains(kPartsKey)) { // the first time: a third
+            parts_->setSizes({parts_->height() * 2 / 3, parts_->height() / 3});
+        }
+        QSettings{}.setValue(kPartsKey, parts_->saveState());
+        under_->currentWidget()->setFocus();
+    }
+    actions_.bottomChanged();
+}
+
+void ScriptEditorPage::toggleBottom(Bottom wanted) { showBottom(wanted == bottom_ ? Bottom::None : wanted); }
+int ScriptEditorPage::bottomHeight() const { return under_->height(); }
+QWidget* ScriptEditorPage::state() const noexcept { return state_; }
+bool ScriptEditorPage::hasErrors() const { return errors_->count() > 0; }
+
+void ScriptEditorPage::checkScripts() {
+    for (auto& page : pages_) {
+        const int revision = page.edit->document()->revision();
+        if (page.checked == revision) {
+            continue;
+        }
+        page.checked = revision;
+        const QPointer<ScriptEditorPage> self{this}; // Python answers later
+        actions_.check({page.path, page.edit->toPlainText().toUtf8()}, [self, edit = QPointer<CodeEdit>{page.edit}, revision](const QString& error, int line) {
+            if (!self || !edit) {
+                return;
+            }
+            const auto at = std::ranges::find(self->pages_, edit.data(), &Page::edit);
+            if (at == self->pages_.end() || edit->document()->revision() != revision || at->ran == revision) {
+                return;
+            }
+            at->error = error;
+            at->errorLine = line;
+            self->listErrors();
+        });
+    }
+}
+
+void ScriptEditorPage::listErrors() {
+    std::vector<ScriptError> all;
+    for (int i = 0; i < count(); ++i) {
+        const auto& page = pages_[static_cast<std::size_t>(i)];
+        if (!page.error.isEmpty()) {
+            all.push_back({.script = i, .name = name(i), .path = page.path, .line = page.errorLine, .text = page.error});
+        }
+    }
+    if (errors_->setErrors(std::move(all))) {
+        actions_.bottomChanged();
     }
 }
 

@@ -6,6 +6,8 @@
 #include <pongocad/automation/PythonFinder.hpp>
 #include <pongocad/core/model/Document.hpp>
 #include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/CommitPanel.hpp>
+#include <pongocad/ui/HistoryPanel.hpp>
 #include <pongocad/ui/MainWindow.hpp>
 #include <pongocad/ui/ScriptEditorPage.hpp>
 
@@ -26,8 +28,11 @@
 #include <QTemporaryDir>
 #include <QTextBlock>
 #include <QTimer>
+#include <QToolBar>
 #include <QToolButton>
+#include <QTreeWidget>
 
+#include <cstdlib>
 #include <vector>
 
 using pongocad::ui::CanvasWidget;
@@ -100,7 +105,7 @@ struct Desk {
     /// Scripts come after the start page and the one drawing.
     [[nodiscard]] QString tab(int script) const { return tabs()->tabText(2 + script); }
     [[nodiscard]] bool isShown() const { return tabs()->currentIndex() >= 2; }
-    [[nodiscard]] QString state() const { return panel->findChild<QLabel*>(QStringLiteral("scriptState"))->text(); }
+    [[nodiscard]] QString state() const { return window.findChild<QLabel*>(QStringLiteral("scriptState"))->text(); }
     [[nodiscard]] CodeEdit* edit() const {
         const auto all = panel->findChildren<CodeEdit*>();
         for (auto* one : all) {
@@ -110,7 +115,7 @@ struct Desk {
         }
         return all.isEmpty() ? nullptr : all.constLast();
     }
-    void press(const char* button) const { panel->findChild<QToolButton*>(QLatin1String{button})->click(); }
+    void press(const char* button) const { window.findChild<QToolButton*>(QLatin1String{button})->click(); }
     template <class Done>
     bool wait(Done done) {
         const QDeadlineTimer limit{20000};
@@ -299,6 +304,101 @@ TEST_CASE("A terminal opens under the script", "[ui][scripteditor][terminal]") {
     CHECK(desk.wait([&] { return static_cast<pongocad::ui::TerminalView*>(terminal)->screen().cursorColumn() > 0; })); // the shell waits for a command
     desk.press("terminalClose");
     CHECK_FALSE(terminal->isVisible());
+}
+
+TEST_CASE("Panels of scripts are opened from the left edge", "[ui][scripteditor][strip]") {
+    Desk desk;
+    desk.window.resize(1400, 900);
+    desk.window.show();
+    auto* strip = desk.window.findChild<QToolBar*>(QStringLiteral("ScriptStrip"));
+    auto* commit = desk.window.findChild<pongocad::ui::CommitPanel*>();
+    auto* history = desk.window.findChild<pongocad::ui::HistoryPanel*>();
+    const auto* errors = desk.panel->findChild<QWidget*>(QStringLiteral("scriptErrors"));
+    const auto isOn = [&](const char* name) { return desk.window.findChild<QToolButton*>(QLatin1String{name})->isChecked(); };
+    const auto* tools = desk.window.findChild<QToolBar*>(QStringLiteral("ScriptTools"));
+    CHECK_FALSE((strip->isVisible() || tools->isVisible()));
+    desk.command("_COMMIT");
+    REQUIRE(desk.window.dockWidgetArea(commit) == Qt::RightDockWidgetArea);
+
+    desk.command("_SCRIPTEDITOR");
+    QApplication::processEvents();
+    CHECK(strip->isVisible());
+    CHECK(tools->isVisible());
+    CHECK(tools->mapTo(&desk.window, QPoint{0, tools->height()}).y() <= desk.tabs()->mapTo(&desk.window, QPoint{}).y()); // over the tabs
+    CHECK(commit->isVisible());
+    CHECK(desk.window.dockWidgetArea(commit) == Qt::LeftDockWidgetArea);
+    CHECK(strip->geometry().right() <= commit->geometry().left());
+    CHECK(isOn("scriptCommit"));
+    desk.press("scriptCommit");
+    CHECK_FALSE(commit->isVisible());
+    CHECK_FALSE(isOn("scriptCommit"));
+    desk.press("scriptCommit");
+    CHECK(commit->isVisible());
+
+    // One thing under the script, of the same height.
+    desk.press("scriptErrorsShown");
+    QApplication::processEvents();
+    CHECK(errors->isVisible());
+    const int height = errors->height();
+    desk.press("scriptHistory");
+    QApplication::processEvents();
+    CHECK(history->isVisible());
+    CHECK_FALSE(errors->isVisible());
+    const auto* state = desk.window.findChild<QToolBar*>(QStringLiteral("ScriptState"));
+    CHECK(state->isVisible());
+    CHECK(state->geometry().top() > history->geometry().bottom());
+    CHECK((isOn("scriptHistory") && !isOn("scriptErrorsShown")));
+    CHECK(std::abs(history->height() - height) < 40);
+    desk.press("scriptErrorsShown");
+    QApplication::processEvents();
+    CHECK_FALSE(history->isVisible());
+    CHECK(errors->isVisible());
+    CHECK(std::abs(errors->height() - height) < 40);
+
+    // Beside a drawing everything is as it was.
+    desk.command("_SCRIPTEDITOR");
+    QApplication::processEvents();
+    CHECK_FALSE((strip->isVisible() || tools->isVisible()));
+    CHECK(commit->isVisible());
+    CHECK(desk.window.dockWidgetArea(commit) == Qt::RightDockWidgetArea);
+    desk.command("_SCRIPTEDITOR");
+    CHECK(desk.window.dockWidgetArea(commit) == Qt::LeftDockWidgetArea);
+    CHECK(errors->isVisible());
+}
+
+TEST_CASE("Errors are found while a script is written", "[ui][scripteditor][strip]") {
+    Desk desk;
+    desk.window.show();
+    desk.command("_SCRIPTEDITOR");
+    auto* list = desk.panel->findChild<QTreeWidget*>(QStringLiteral("scriptErrorList"));
+    desk.press("scriptErrorsShown");
+    desk.edit()->setPlainText(QStringLiteral("(princ 1)\n(princ 2))\n(princ 3)"));
+    REQUIRE(desk.wait([&] { return list->topLevelItemCount() == 1; }));
+    CHECK(desk.panel->hasErrors());
+    CHECK(list->topLevelItem(0)->text(1).endsWith(QStringLiteral(".lsp:2")));
+    CHECK(desk.edit()->errorLine() == 0); // the cursor stays where the user writes
+    desk.panel->newFile(false);
+    emit list->itemClicked(list->topLevelItem(0), 0);
+    CHECK(desk.panel->current() == 0);
+    CHECK(desk.edit()->textCursor().blockNumber() == 1);
+    desk.edit()->setPlainText(QStringLiteral("(princ 1)"));
+    CHECK(desk.wait([&] { return !desk.panel->hasErrors(); }));
+
+    // What only running shows stays until the text changes.
+    desk.edit()->setPlainText(QStringLiteral("(princ 1)\n(nothing-like-that)"));
+    desk.press("errorsClose");
+    desk.press("scriptStart");
+    REQUIRE(desk.wait([&] { return desk.panel->hasErrors(); }));
+    CHECK(list->topLevelItem(0)->text(1).endsWith(QStringLiteral(":2")));
+    CHECK(list->isVisible()); // the list comes by itself
+    CHECK_FALSE(desk.state().contains(QStringLiteral("NOTHING-LIKE-THAT")));
+    const QDeadlineTimer checked{1200};
+    (void)desk.wait([&] { return checked.hasExpired(); });
+    CHECK(desk.panel->hasErrors());
+    desk.panel->closeFile(1);
+    desk.unsaved = ScriptEditorPage::Unsaved::Discard;
+    desk.panel->closeFile(0);
+    CHECK_FALSE(desk.panel->hasErrors());
 }
 
 TEST_CASE("The editor opens without a drawing", "[ui][scripteditor]") {

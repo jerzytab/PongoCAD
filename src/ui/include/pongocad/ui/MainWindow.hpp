@@ -607,6 +607,16 @@ private:
 
     // Script editor (MainWindowScriptEditor.cpp)
     void setupScriptEditor();
+    void removeScriptBars();
+    /// The buttons at the left edge beside the scripts: COMMIT, and at the bottom what is shown under the script.
+    void setupScriptStrip();
+    void markScriptStrip();
+    /// Beside scripts the strip is there, and COMMIT stands next to it.
+    void arrangeScriptPanels();
+    void rememberScriptCommit();
+    void moveCommitPanel(Qt::DockWidgetArea area);
+    /// HISTORY gives its place under the scripts away; its height, 0 when it was not there.
+    int takeBottom();
     /// Opens it, or goes back to the drawing.
     void toggleScriptEditor();
     void switchToScript(int index);
@@ -1057,6 +1067,17 @@ private:
     std::optional<std::pair<std::string, std::string>> mapToZoom_{}; ///< the file and its layer to be seen when they are read
     std::uint64_t pastChangeRevision_{0}; ///< of the drawing it is shown over
     QAction* commitAction_{nullptr}; ///< in the toolbar; tells that something waits
+    QToolBar* scriptStrip_{nullptr};
+    QToolBar* scriptState_{nullptr}; ///< at the very bottom, like the status bar of drawings
+    QToolBar* scriptTools_{nullptr}; ///< over the tabs, like the toolbars of drawings
+    QToolButton* stripCommit_{nullptr};
+    QToolButton* stripTerminal_{nullptr};
+    QToolButton* stripErrors_{nullptr};
+    QToolButton* stripHistory_{nullptr};
+    bool commitWithScripts_{false}; ///< the panel COMMIT stands as beside scripts
+    Qt::DockWidgetArea scriptCommitArea_{Qt::LeftDockWidgetArea};
+    int scriptCommitWidth_{360};
+    Qt::DockWidgetArea commitArea_{Qt::RightDockWidgetArea}; ///< beside drawings
     int historyHeight_{260}; ///< below the drawing; Qt forgets it when the panel is closed
     QDockWidget* helpPanel_{nullptr};
     HelpView* helpView_{nullptr};

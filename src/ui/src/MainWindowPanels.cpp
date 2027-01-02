@@ -11,6 +11,7 @@
 #include <pongocad/ui/LibraryPanel.hpp>
 #include <pongocad/ui/MainWindow.hpp>
 #include <pongocad/ui/PropertiesPanel.hpp>
+#include <pongocad/ui/ScriptEditorPage.hpp>
 
 #include <QScreen>
 #include <QSettings>
@@ -47,12 +48,21 @@ void MainWindow::showPanel(QDockWidget& panel) {
     if (area == Qt::BottomDockWidgetArea && !panel.isFloating()) {
         const bool hidden = panel.isHidden();
         const int commandHeight = commandDock_->height();
+        if (hidden && isScriptShown() && scriptEditor_->bottom() != ScriptEditorPage::Bottom::None) { // there is one place
+            historyHeight_ = scriptEditor_->bottomHeight();
+            scriptEditor_->showBottom(ScriptEditorPage::Bottom::None);
+        }
         panel.show();
         panel.raise();
         if (hidden) {
             resizeDocks({&panel}, {historyHeight_}, Qt::Vertical);
             keepCommandHeight(commandHeight);
         }
+        return;
+    }
+    if (&panel == commitPanel_ && commitWithScripts_ && panel.isHidden() && !panel.isFloating()) {
+        panel.show();
+        resizeDocks({&panel}, {scriptCommitWidth_}, Qt::Horizontal);
         return;
     }
     if (!panel.isFloating() && !sizedPanelAreas_.testFlag(area)) {
@@ -73,17 +83,26 @@ void MainWindow::keepCommandHeight(int height) {
 void MainWindow::showParts() {
     const auto wanted = isScriptShown() || isDifferenceShown() || isMergeShown() ? Parts::Script : !drawingShown_ ? Parts::NoDrawing : cleanScreen_ ? Parts::CleanScreen : Parts::All;
     if (wanted == parts_) {
+        if (wanted == Parts::Script) {
+            arrangeScriptPanels();
+        }
         return;
+    }
+    if (commitWithScripts_) {
+        rememberScriptCommit();
     }
     if (parts_ == Parts::Script || parts_ == Parts::All) {
         gitPanels_ = {!commitPanel_->isHidden(), !historyPanel_->isHidden()};
     }
     if (std::exchange(parts_, wanted) == Parts::All) {
         arrangement_ = saveState(kArrangementVersion);
+        commitArea_ = dockWidgetArea(commitPanel_);
         if (defaultArrangement_.isEmpty()) {
             defaultArrangement_ = arrangement_; // the first time nobody has moved anything yet
         }
     } else {
+        removeScriptBars();
+        commitWithScripts_ = false;
         arrangeParts(arrangement_);
     }
     const auto showGitPanels = [this] {
@@ -114,7 +133,9 @@ void MainWindow::showParts() {
         commandDock_->hide();
     }
     if (wanted == Parts::Script) {
+        arrangeScriptPanels();
         showGitPanels();
+        arrangeScriptPanels(); // HISTORY may have come under the script
     }
 }
 

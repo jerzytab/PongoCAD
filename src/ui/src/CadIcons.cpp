@@ -136,6 +136,8 @@ const char* svgIconName(CadIconId id) {
         case CadIconId::ScriptStart: return "script-start";
         case CadIconId::Macro: return "macro";
         case CadIconId::Terminal: return "terminal";
+        case CadIconId::Errors: return "errors";
+        case CadIconId::ErrorsFound: return "errors-found";
         case CadIconId::PanelClose: return "panel-close";
         case CadIconId::PanelDock: return "panel-dock";
         case CadIconId::PanelUndock: return "panel-undock";

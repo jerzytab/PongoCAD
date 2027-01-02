@@ -21,6 +21,7 @@ class QTimer;
 namespace pongocad::ui {
 
 class CodeEdit;
+class ScriptErrors;
 class TerminalPanel;
 
 /// SCRIPTEDITOR: writing programs in AutoLISP and Python, and running them on the open drawing. One script is shown at a
@@ -39,8 +40,11 @@ public:
         std::function<void(const QString& path)> install;
         std::function<void()> leave; ///< back to the drawing
         std::function<void()> show;  ///< the script at hand has to be seen
-        std::function<void()> showChanges; ///< the panel COMMIT
-        std::function<void()> showHistory;
+        /// Looks for errors without running anything; `then` gets a text, empty when there are none, and its line or 0.
+        std::function<void(const automation::ScriptSource& source, std::function<void(const QString& error, int line)> then)> check;
+        /// Another panel under the scripts gives its place away; its height, 0 when there was none.
+        std::function<int()> takeBottom;
+        std::function<void()> bottomChanged; ///< what is under the script, or whether there are errors
         std::function<void(int index)> closed;
         /// The number of scripts, their names, or which one is at hand.
         std::function<void()> changed;
@@ -90,6 +94,20 @@ public:
     [[nodiscard]] bool mayClose();
     void giveKeyboard();
 
+    /// The buttons for the script at hand, to be put over the tabs.
+    [[nodiscard]] QWidget* tools() const noexcept { return tools_; }
+    /// What the script does, or the place of the cursor; to be put at the bottom of the window, below every panel.
+    [[nodiscard]] QWidget* state() const noexcept;
+
+    /// What is under the script, one at a time.
+    enum class Bottom { None, Terminal, Errors };
+    void showBottom(Bottom wanted);
+    /// Shows it, or hides it when it is there.
+    void toggleBottom(Bottom wanted);
+    [[nodiscard]] Bottom bottom() const noexcept { return bottom_; }
+    [[nodiscard]] int bottomHeight() const;
+    [[nodiscard]] bool hasErrors() const;
+
     /// The suffix of automatic copies of scripts, which hold also where the script belongs.
     static constexpr QLatin1StringView kCopySuffix{"script"};
     /// Opens the script of a copy that was left after a failure. The copy is then one of this window.
@@ -114,9 +132,13 @@ private:
         bool crlf{false};
         QString copy{};  ///< the automatic one; empty when there is none
         int copied{-1};  ///< the revision of the text in it
+        int checked{-1}; ///< the revision of the text that was last looked into
+        int ran{-1};     ///< and that was last run to its end or to an error
+        QString error{};
+        int errorLine{0};
     };
 
-    [[nodiscard]] QWidget* createTop();
+    [[nodiscard]] QWidget* createTools();
     [[nodiscard]] QWidget* createFind();
     void addPage(Page page, const QString& text);
     [[nodiscard]] Page* page();
@@ -125,8 +147,9 @@ private:
     void openChosen();
     void install();
     void showFind();
-    void toggleTerminal();
-    void showTerminal(bool shown);
+    void putBottom(Bottom wanted);
+    void checkScripts();
+    void listErrors();
     void find(bool backwards);
     void restoreFiles();
     void rememberFiles() const;
@@ -140,8 +163,13 @@ private:
     int current_{-1};
     bool restored_{false};
     QTimer* copying_{nullptr};
-    QSplitter* parts_{nullptr}; ///< the script over the terminal
+    QTimer* checking_{nullptr};
+    QSplitter* parts_{nullptr}; ///< the script over what is at the bottom
+    QWidget* tools_{nullptr};
+    QStackedWidget* under_{nullptr};
     TerminalPanel* terminal_{nullptr};
+    ScriptErrors* errors_{nullptr};
+    Bottom bottom_{Bottom::None};
     QStackedWidget* edits_{nullptr};
     QWidget* find_{nullptr};
     QLineEdit* wanted_{nullptr};

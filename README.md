@@ -76,7 +76,7 @@ The name comes from *Pongo*, the Latin name of the orangutan you can see in the 
 - Your own commands in Python (needs Python 3.11 or newer)
 - Programs in AutoLISP (`.lsp`) that calculate, ask, draw with `(command ...)`, and read, select and change objects
 - Macros: a series of commands under one name and a shortcut, written as you type them
-- A script editor in tabs beside the drawings, for AutoLISP and Python, which shows the line of an error
+- A script editor in tabs beside the drawings, for AutoLISP and Python, which lists errors while you write
 - Many drawings converted or printed to PDF at once from a terminal: `PongoCAD --convert pdf *.dwg`
 - The same shape drawn many times turned into one block
 - A terminal under the scripts, and the lines changed since the last git commit marked beside the text

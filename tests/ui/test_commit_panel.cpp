@@ -492,9 +492,9 @@ TEST_CASE("Changes of scripts are shown line by line and committed", "[ui][commi
     shown.run("_SCRIPTEDITOR");
     page->openFile(repository.folder.filePath(QStringLiteral("plan.lsp")));
     REQUIRE(shown.panel->isVisible()); // beside the script as beside the drawing
-    page->findChild<QToolButton*>(QStringLiteral("scriptCommit"))->click();
+    shown.window.findChild<QToolButton*>(QStringLiteral("scriptCommit"))->click();
     CHECK_FALSE(shown.panel->isVisible());
-    page->findChild<QToolButton*>(QStringLiteral("scriptCommit"))->click();
+    shown.window.findChild<QToolButton*>(QStringLiteral("scriptCommit"))->click();
     REQUIRE(waitFor([&] { return shown.about->text().contains(QStringLiteral("Od ostatniego commita nic")); }));
 
     auto* edit = page->findChildren<ui::CodeEdit*>().constLast();
@@ -572,7 +572,7 @@ TEST_CASE("HISTORY shows the commits of a script", "[ui][commit][history][script
     auto* page = shown.window.findChild<ui::ScriptEditorPage*>();
     shown.run("_SCRIPTEDITOR");
     page->openFile(file);
-    page->findChild<QToolButton*>(QStringLiteral("scriptHistory"))->click();
+    shown.window.findChild<QToolButton*>(QStringLiteral("scriptHistory"))->click();
     auto* history = shown.window.findChild<ui::HistoryPanel*>();
     REQUIRE(history->isVisible());
     auto* versions = history->findChild<QTreeWidget*>(QStringLiteral("versions"));

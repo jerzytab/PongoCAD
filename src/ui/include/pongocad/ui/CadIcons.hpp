@@ -113,6 +113,8 @@ enum class CadIconId {
     ScriptStart,
     Macro,
     Terminal,
+    Errors,
+    ErrorsFound,
     NamedUcs,
     UcsNew,
     UcsPlan,

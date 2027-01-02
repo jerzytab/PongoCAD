@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Continues [ADR 0051](0051-python-automation.md) and [ADR 0156](0156-autolisp.md).
+Accepted. Continues [ADR 0051](0051-python-automation.md) and [ADR 0156](0156-autolisp.md). The places of buttons and errors were changed by [ADR 0176](0176-layout-of-the-script-editor.md), copies of unsaved text were added by [ADR 0175](0175-long-work-and-copies-of-scripts.md).
 
 ## Context
 
@@ -32,4 +32,4 @@ too much for a program of five lines, and those are the ones that people write f
 
 - No stepping through a program, no breakpoints and no list of names while typing.
 - When a program in AutoLISP loads another file and the error is in that one, its line is marked in the file that was run.
-- Files that were open come back the next time. Text that was never saved does not survive a crash of the program.
+- Files that were open come back the next time.

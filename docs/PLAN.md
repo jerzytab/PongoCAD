@@ -290,3 +290,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - details left out when seen from afar ([ADR 0173](adr/0173-details-seen-from-afar.md))
   - quicker maps from the internet ([ADR 0174](adr/0174-quicker-maps-from-the-internet.md))
   - long work in the background, copies of scripts ([ADR 0175](adr/0175-long-work-and-copies-of-scripts.md))
+  - the layout of the script editor and its list of errors ([ADR 0176](adr/0176-layout-of-the-script-editor.md))

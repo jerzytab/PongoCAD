@@ -32,6 +32,7 @@
 #include <QLineEdit>
 #include <QMenu>
 #include <QMessageBox>
+#include <QToolButton>
 #include <QPushButton>
 #include <QSettings>
 
@@ -94,7 +95,9 @@ void MainWindow::setupCommit() {
                 refreshGitPage();
             },
             .waiting = [this](bool any) {
-                commitAction_->setIcon(CadIcons::icon(any ? CadIconId::CommitWaiting : CadIconId::Commit, 20));
+                const auto icon = CadIcons::icon(any ? CadIconId::CommitWaiting : CadIconId::Commit, 20);
+                commitAction_->setIcon(icon);
+                stripCommit_->setIcon(icon);
             },
         },
         this
@@ -102,6 +105,13 @@ void MainWindow::setupCommit() {
     addDockWidget(Qt::RightDockWidgetArea, commitPanel_);
     commitPanel_->hide();
     connect(historyPanel_, &HistoryPanel::changeShown, commitPanel_, &CommitPanel::forgetChange);
+    connect(commitPanel_, &QDockWidget::visibilityChanged, this, [this] {
+        if (commitWithScripts_ && commitPanel_->isHidden() && !commitPanel_->isFloating()) {
+            scriptCommitWidth_ = commitPanel_->width();
+        }
+        markScriptStrip();
+    });
+    connect(historyPanel_, &QDockWidget::visibilityChanged, this, &MainWindow::markScriptStrip);
     connect(canvasWidget_, &CanvasWidget::pastChangeDropped, this, &MainWindow::forgetPastChange);
     connect(qGuiApp, &QGuiApplication::applicationStateChanged, commitPanel_, [this](Qt::ApplicationState state) {
         if (state == Qt::ApplicationActive) { // files may have been changed by another program

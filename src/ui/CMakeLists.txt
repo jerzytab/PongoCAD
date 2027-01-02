@@ -268,6 +268,8 @@ add_library(pongocad_ui STATIC
     src/RollBackDialog.cpp
     src/FileGroups.cpp
     src/RepositoryHint.cpp
+    src/ScriptErrors.cpp
+    src/ScriptErrors.hpp
     src/TerminalPanel.cpp
     src/TerminalPanel.hpp
     src/TerminalProcess.hpp
