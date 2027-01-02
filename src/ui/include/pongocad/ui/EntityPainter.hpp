@@ -24,6 +24,8 @@ class PlacedMap;
 
 namespace pongocad::ui {
 
+struct ServicePicture;
+
 struct DrawStyle {
     bool lineweights{true};
     /// Lineweights in true size on a sheet; 0: a few pixels whatever the zoom,
@@ -114,6 +116,7 @@ private:
     void drawFeatures(QPainter& painter, const io::geo::PlacedMap& map) const;
     [[nodiscard]] std::shared_ptr<const io::geo::PlacedMap> objectsOf(const core::model::MapLayer& layer) const;
     void drawService(QPainter& painter, const core::model::MapLayer& layer) const;
+    void drawServicePicture(QPainter& painter, const core::model::MapLayer& layer, const ServicePicture& picture, bool isPhoto) const;
     enum class Ground { Plain, Map, Photo }; ///< Photo: a map that keeps its colours on a dark background
     [[nodiscard]] Ground groundOfModel() const;
     void drawPicture(QPainter& painter, const core::model::RasterImage& image) const;

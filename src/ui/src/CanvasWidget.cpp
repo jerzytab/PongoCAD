@@ -338,6 +338,7 @@ CanvasWidget::CanvasWidget(QWidget* parent)
     connect(&ImageStore::instance(), &ImageStore::loaded, this, readNow);
     connect(&MapStore::instance(), &MapStore::loaded, this, readNow);
     connect(&MapServiceStore::instance(), &MapServiceStore::loaded, this, readNow);
+    connect(&MapServiceStore::instance(), &MapServiceStore::progressed, this, readNow);
     connect(&MapObjectStore::instance(), &MapObjectStore::loaded, this, readNow);
 
     // Resting on an OSNAP point for half a second acquires it for tracking.

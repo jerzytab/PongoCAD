@@ -996,15 +996,38 @@ void EntityPainter::drawService(QPainter& painter, const core::model::MapLayer& 
     auto& store = MapServiceStore::instance();
     const ServiceSource source{document_, layer};
     const auto picture = style_.waiting ? store.pictureNow(source, whole_, sharp) : store.picture(source, whole_, sharp);
-    if (!picture || picture->image.isNull()) {
+    const auto coming = style_.waiting ? nullptr : store.soFar(source, whole_, sharp);
+    const bool isPhoto = store.isPhoto(source) || (picture && picture->photo) || (coming && coming->photo);
+    if (picture) {
+        painter.save();
+        if (coming && (!isPhoto || layer.fade > 0)) { // what has come is see-through, and would show the old one below
+            QPainterPath rest; // with holes
+            rest.addRect(QRectF{QPointF{}, view_.screenSize()}.adjusted(-1, -1, 1, 1));
+            for (const auto& outline : coming->came) {
+                if (!outline.empty()) {
+                    rest.addPath(pathOf(outline));
+                }
+            }
+            painter.setClipPath(rest, Qt::IntersectClip);
+        }
+        drawServicePicture(painter, layer, *picture, isPhoto);
+        painter.restore();
+    }
+    if (coming) {
+        drawServicePicture(painter, layer, *coming, isPhoto);
+    }
+}
+
+void EntityPainter::drawServicePicture(QPainter& painter, const core::model::MapLayer& layer, const ServicePicture& picture, bool isPhoto) const {
+    if (picture.image.isNull()) {
         return;
     }
-    const auto& box = picture->box;
+    const auto& box = picture.box;
     const auto seen = area();
-    const double across = picture->image.width() / box.width(); // pixels of it in a unit of the drawing
-    const double up = picture->image.height() / box.height();
+    const double across = picture.image.width() / box.width(); // pixels of it in a unit of the drawing
+    const double up = picture.image.height() / box.height();
     const QRectF wanted{QPointF{(seen.min.x - box.min.x) * across, (box.max.y - seen.max.y) * up}, QPointF{(seen.max.x - box.min.x) * across, (box.max.y - seen.min.y) * up}};
-    const QRect part = (wanted & QRectF{picture->image.rect()}).toAlignedRect().adjusted(-1, -1, 1, 1) & picture->image.rect();
+    const QRect part = (wanted & QRectF{picture.image.rect()}).toAlignedRect().adjusted(-1, -1, 1, 1) & picture.image.rect();
     if (part.isEmpty()) {
         return;
     }
@@ -1017,10 +1040,10 @@ void EntityPainter::drawService(QPainter& painter, const core::model::MapLayer& 
     painter.setOpacity(painter.opacity() * (1.0 - layer.fade / 100.0));
     painter.setTransform(QTransform{right.x(), right.y(), down.x(), down.y(), corner.x(), corner.y()}, true);
     // Lines of a transparent map are made for white paper.
-    if (!picture->photo && !store.isPhoto(source) && !style_.onPaper && !isLight(style_.background)) {
-        painter.drawImage(QPointF{}, forDark(picture->image.copy(part)));
+    if (!isPhoto && !style_.onPaper && !isLight(style_.background)) {
+        painter.drawImage(QPointF{}, forDark(picture.image.copy(part)));
     } else {
-        painter.drawImage(QRectF{QPointF{}, QSizeF{part.size()}}, picture->image, QRectF{part});
+        painter.drawImage(QRectF{QPointF{}, QSizeF{part.size()}}, picture.image, QRectF{part});
     }
     painter.restore();
 }

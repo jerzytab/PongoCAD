@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted.
+Accepted. How pictures are made was changed by [ADR 0174](0174-quicker-maps-from-the-internet.md).
 
 ## Context
 

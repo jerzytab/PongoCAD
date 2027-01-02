@@ -15,6 +15,7 @@
 #include "../../src/ui/src/QgisProject.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <string_view>
 
@@ -32,7 +33,9 @@
 #include <QMessageBox>
 #include <QPainter>
 #include <QPdfWriter>
+#include <QPointer>
 #include <QPushButton>
+#include <QSet>
 #include <QSettings>
 #include <QTcpServer>
 #include <QTcpSocket>
@@ -42,6 +45,8 @@
 #include <QUrlQuery>
 
 #include <algorithm>
+#include <cmath>
+#include <functional>
 
 using namespace pongocad;
 using namespace pongocad::ui;
@@ -75,6 +80,8 @@ struct MapServer {
     QTcpServer server;
     QStringList asked;
     bool broken{false}; ///< tells of a trouble in place of a picture
+    bool isSlow{false}; ///< the first tile asked for waits for answerRest()
+    std::function<void()> answerRest{};
 
     MapServer() {
         REQUIRE(server.listen(QHostAddress::LocalHost));
@@ -83,9 +90,19 @@ struct MapServer {
                 QObject::connect(socket, &QTcpSocket::readyRead, socket, [this, socket] {
                     const auto path = QString::fromLatin1(socket->readAll().split(' ').value(1));
                     asked.append(path);
-                    const auto body = answerTo(path);
-                    socket->write("HTTP/1.1 200 OK\r\nContent-Length: " + QByteArray::number(body.size()) + "\r\nConnection: close\r\n\r\n" + body);
-                    socket->disconnectFromHost();
+                    const auto answer = [this, path, to = QPointer{socket}] {
+                        if (!to) {
+                            return;
+                        }
+                        const auto body = answerTo(path);
+                        to->write("HTTP/1.1 200 OK\r\nContent-Length: " + QByteArray::number(body.size()) + "\r\nConnection: close\r\n\r\n" + body);
+                        to->disconnectFromHost();
+                    };
+                    if (isSlow && !answerRest) {
+                        answerRest = answer;
+                    } else {
+                        answer();
+                    }
                 });
                 QObject::connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
             }
@@ -95,6 +112,11 @@ struct MapServer {
     [[nodiscard]] qsizetype pictures() const { return asked.filter(QStringLiteral("GetMap")).size(); }
 
     [[nodiscard]] QByteArray answerTo(const QString& path) const {
+        if (path.startsWith(QLatin1String{"/tiles/"})) {
+            QImage tile{256, 256, QImage::Format_RGB32};
+            tile.fill(Qt::red);
+            return png(tile);
+        }
         const QUrlQuery query{QUrl{path}};
         if (query.queryItemValue(QStringLiteral("REQUEST")) != QLatin1String{"GetMap"}) {
             return QStringLiteral(R"(<WMS_Capabilities version="1.3.0"><Service><Title>Test</Title><Fees>Za darmo</Fees></Service><Capability>
@@ -273,6 +295,90 @@ TEST_CASE("The view asks for a map once it rests, and not again for the same", "
     CHECK(store.picture(source, finer, 16.0) != nullptr); // the old one until the new one is here
     CHECK(eventually([&] { return server.pictures() == 2; }));
     CHECK(store.state(source).trouble.isEmpty());
+}
+
+TEST_CASE("A photo moved a little asks only for what is missing beside it", "[ui][map][service]") {
+    forbidAll();
+    MapServer server;
+    auto& store = MapServiceStore::instance();
+    store.allow(server.address());
+    const bool isTurned = GENERATE(false, true); // the service has another system than the drawing
+    const auto doc = drawing(server, isTurned ? "stara" : "orto");
+    const ServiceSource source{doc, doc.mapContents().layers.front()};
+    const geo::BoundingBox seen{{kBorder - 100.0, 5788000.0}, {kBorder + 100.0, 5788100.0}};
+    REQUIRE(eventually([&] { return store.state(source).service != nullptr; }));
+    REQUIRE(eventually([&] { return store.picture(source, seen, 4.0) != nullptr; }));
+    REQUIRE(server.pictures() == 1);
+    const auto isOver = [&](const geo::BoundingBox& box) {
+        const auto picture = store.picture(source, box, 4.0);
+        return picture && picture->box.min.x <= box.min.x && picture->box.max.x >= box.max.x && picture->box.min.y <= box.min.y && picture->box.max.y >= box.max.y;
+    };
+    const auto pixelsOf = [](const QString& path) {
+        const QUrlQuery query{QUrl{path}};
+        return query.queryItemValue(QStringLiteral("WIDTH")).toInt() * query.queryItemValue(QStringLiteral("HEIGHT")).toInt();
+    };
+    const auto whole = pixelsOf(server.asked.last());
+
+    const geo::Vec2 by{60.0, 20.0};
+    const geo::BoundingBox moved{seen.min + by, seen.max + by};
+    REQUIRE(eventually([&] { return isOver(moved); }));
+    REQUIRE(server.pictures() > 1);
+    int added = 0;
+    for (qsizetype i = server.asked.size() - server.pictures() + 1; i < server.asked.size(); ++i) {
+        added += pixelsOf(server.asked[i]);
+    }
+    CHECK(added < whole * 6 / 10);
+    const auto picture = store.picture(source, moved, 4.0);
+    const auto color = [&](double x, double y) {
+        return picture->image.pixelColor(static_cast<int>((x - picture->box.min.x) / picture->box.width() * picture->image.width()),
+                                         static_cast<int>((picture->box.max.y - y) / picture->box.height() * picture->image.height()));
+    };
+    for (double y = moved.min.y + 1.0; y < moved.max.y; y += 1.0) { // no gap between the old and the new
+        for (double x = moved.min.x + 1.0; x < moved.max.x; x += 1.0) {
+            const bool isRight = isTurned ? isRed(color(x, y)) || isBlue(color(x, y)) // the border of the other map is elsewhere
+                                          : std::abs(x - kBorder) <= 1.0 || (x < kBorder ? isRed(color(x, y)) : isBlue(color(x, y)));
+            if (!isRight) {
+                FAIL("a wrong colour at " << x - kBorder << ", " << y);
+            }
+        }
+    }
+}
+
+TEST_CASE("Tiles are shown as they come, and not when the last one is here", "[ui][map][service]") {
+    forbidAll();
+    MapServer server;
+    server.isSlow = true;
+    auto& store = MapServiceStore::instance();
+    store.allow(server.address());
+    model::Document doc;
+    doc.setCoordinateSystem({"EPSG:3857", "Web"});
+    auto units = doc.units();
+    units.insertUnit = 6; // metres
+    doc.setUnits(units);
+    model::MapLayer map{.name = "Kafelki", .file = QStringLiteral("http://127.0.0.1:%1/tiles/{z}/{x}/{y}.png").arg(server.server.serverPort()).toStdString()};
+    map.source = model::MapLayer::Source::Tiles;
+    const ServiceSource described{doc, map};
+    REQUIRE(eventually([&] { return store.state(described).service != nullptr; }));
+    map.table = store.state(described).service->layers.front().name;
+    const ServiceSource source{doc, map};
+    const geo::BoundingBox seen{{2338000.0, 6840000.0}, {2340000.0, 6841500.0}};
+    REQUIRE(eventually([&] { return store.picture(source, seen, 0.4) == nullptr && store.soFar(source, seen, 0.4) != nullptr; }));
+    REQUIRE(server.asked.size() > 2);
+    const auto part = store.soFar(source, seen, 0.4);
+    CHECK_FALSE(part->whole);
+    CHECK(part->came.size() == static_cast<std::size_t>(server.asked.size()) - 1);
+    REQUIRE(server.answerRest);
+    server.answerRest();
+    REQUIRE(eventually([&] { return store.picture(source, seen, 0.4) != nullptr; }));
+    CHECK(store.soFar(source, seen, 0.4) == nullptr);
+    CHECK(store.picture(source, seen, 0.4)->whole);
+
+    const auto asked = server.asked.size();
+    const geo::BoundingBox moved{seen.min + geo::Vec2{600.0, 0.0}, seen.max + geo::Vec2{600.0, 0.0}};
+    REQUIRE(eventually([&] { const auto picture = store.picture(source, moved, 0.4); return picture && picture->box.max.x >= moved.max.x; }));
+    const auto tiles = server.asked;
+    CHECK(QSet<QString>{tiles.begin(), tiles.end()}.size() == tiles.size()); // none is asked for twice
+    CHECK(tiles.size() - asked < asked);
 }
 
 TEST_CASE("A map of another system is turned to that of the drawing", "[ui][map][service]") {

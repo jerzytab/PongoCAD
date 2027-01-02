@@ -20,6 +20,7 @@
 #include <QPainter>
 #include <QSettings>
 #include <QStandardPaths>
+#include <QRegion>
 #include <QThread>
 #include <QTimer>
 #include <QUrl>
@@ -123,13 +124,17 @@ struct Way {
     QSize size{};
 };
 
-std::expected<Way, QString> wayTo(const io::geo::MapService& service, const io::geo::ServiceLayer& layer, const ServiceSource& source, const geo::BoundingBox& seen, double pixelsPerUnit) {
-    Way out;
-    out.box = seen;
+QSize sizeOf(const geo::BoundingBox& seen, double pixelsPerUnit) {
     const double wanted = seen.width() * seen.height() * pixelsPerUnit * pixelsPerUnit;
     const double sharp = pixelsPerUnit * std::min(1.0, std::sqrt(kMostPixels / std::max(1.0, wanted)));
     const auto side = [](double pixels) { return static_cast<int>(std::clamp(std::ceil(pixels), 1.0, 16'000.0)); };
-    out.size = {side(seen.width() * sharp), side(seen.height() * sharp)};
+    return {side(seen.width() * sharp), side(seen.height() * sharp)};
+}
+
+std::expected<Way, QString> wayTo(const io::geo::MapService& service, const io::geo::ServiceLayer& layer, const ServiceSource& source, const geo::BoundingBox& seen, const QSize& size) {
+    Way out;
+    out.box = seen;
+    out.size = size;
 
     std::vector<std::pair<std::string, const io::geo::LayerTiles*>> systems;
     if (service.source == Source::Wms) {
@@ -164,7 +169,34 @@ std::expected<Way, QString> wayTo(const io::geo::MapService& service, const io::
     return std::unexpected{tl("There is no known way from the coordinate systems of the service to that of the drawing.")};
 }
 
+/// The outline of a piece as it lies in the drawing; empty when a corner cannot be reached.
+std::vector<geo::Vec2> outlineOf(const io::geo::PicturePiece& piece, const io::geo::PicturePlan& plan, const geodesy::Conversion& way) {
+    std::vector<geo::Vec2> out;
+    for (const auto& [x, y] : {std::pair{0, 0}, std::pair{piece.width, 0}, std::pair{piece.width, piece.height}, std::pair{0, piece.height}}) {
+        const auto there = way({plan.box.min.x + plan.box.width() * (piece.x + x) / plan.width, plan.box.max.y - plan.box.height() * (piece.y + y) / plan.height});
+        if (!there) {
+            return {};
+        }
+        out.push_back(*there);
+    }
+    return out;
+}
+
 } // namespace
+
+struct MapServiceStore::Recipe {
+    struct Part {
+        Way way{};
+        QRect place{}; ///< in the picture; unused when it is the only part
+    };
+    std::vector<Part> parts{}; ///< their pieces follow one another
+    ServiceSource source{};
+    bool opaque{false};
+    PicturePtr known{}; ///< a photo that is a part of the picture already
+    QPoint knownAt{};
+    geo::BoundingBox box{};
+    QSize size{};
+};
 
 geo::BoundingBox neededOfMap(const geo::BoundingBox& box, const geodesy::Conversion& way) {
     geo::BoundingBox out;
@@ -190,10 +222,10 @@ bool ServiceSource::operator==(const ServiceSource& other) const noexcept {
         && geo::isClose(metresPerUnit, other.metresPerUnit, 0.0);
 }
 
-MapServiceStore::MapServiceStore(QObject* parent) : QObject{parent}, network_{new QNetworkAccessManager{this}}, rest_{new QTimer{this}} {
+MapServiceStore::MapServiceStore(QObject* parent) : QObject{parent}, network_{new QNetworkAccessManager{this}}, rest_{new QTimer{this}}, progress_{new QTimer{this}} {
     pool_.setMaxThreadCount(2);
-    constexpr qsizetype kKept = 48'000'000;
-    pieces_.setMaxCost(kKept);
+    constexpr qsizetype kKept = 64'000'000; // about 250 tiles
+    tiles_.setMaxCost(kKept);
     // Servers say how long a picture stays good, and those of OpenStreetMap require that it is kept so long.
     auto* cache = new QNetworkDiskCache{this};
     cache->setCacheDirectory(QDir{QStandardPaths::writableLocation(QStandardPaths::CacheLocation)}.filePath(QStringLiteral("maps")));
@@ -203,6 +235,10 @@ MapServiceStore::MapServiceStore(QObject* parent) : QObject{parent}, network_{ne
     rest_->setSingleShot(true);
     rest_->setInterval(kRestMs);
     connect(rest_, &QTimer::timeout, this, &MapServiceStore::startWishes);
+    constexpr int kProgressMs = 200; // every step draws the view again
+    progress_->setSingleShot(true);
+    progress_->setInterval(kProgressMs);
+    connect(progress_, &QTimer::timeout, this, &MapServiceStore::showProgress);
 }
 
 MapServiceStore& MapServiceStore::instance() {
@@ -446,6 +482,14 @@ MapServiceStore::PicturePtr MapServiceStore::picture(const ServiceSource& source
     return best != nullptr ? best->picture : nullptr;
 }
 
+MapServiceStore::PicturePtr MapServiceStore::soFar(const ServiceSource& source, const geo::BoundingBox& seen, double pixelsPerUnit) {
+    if (answerTo({source, seen, pixelsPerUnit}) != nullptr) {
+        return nullptr;
+    }
+    const auto job = std::ranges::find_if(jobs_, [&](const Job& one) { return one.wish.source == source && one.soFar && one.soFar->box.intersects(seen); });
+    return job != jobs_.end() ? job->soFar : nullptr;
+}
+
 void MapServiceStore::startWishes() {
     const auto isWished = [this](const Job& job) { return std::ranges::any_of(wishes_, [&](const Wish& wish) { return isEnough(job.wish, wish); }); };
     stop([&](const Job& job) { return !job.forPrinting && !isWished(job); });
@@ -466,65 +510,55 @@ void MapServiceStore::start(const Wish& wish, bool forPrinting) {
     if (layer == nullptr) {
         return;
     }
-    auto way = wayTo(*service, *layer, wish.source, wish.seen, wish.pixelsPerUnit);
-    if (!way || way->plan.pieces.empty()) {
-        QMetaObject::invokeMethod(this, [this, wish, trouble = way ? QString{} : way.error()] {
-            answered(wish, trouble.isEmpty() ? std::expected<PicturePtr, QString>{} : std::unexpected{trouble});
-        }, Qt::QueuedConnection);
-        return;
+    auto recipe = forPrinting ? std::nullopt : besideKnown(wish, *service, *layer);
+    if (!recipe) {
+        auto way = wayTo(*service, *layer, wish.source, wish.seen, sizeOf(wish.seen, wish.pixelsPerUnit));
+        if (!way || way->plan.pieces.empty()) {
+            QMetaObject::invokeMethod(this, [this, wish, trouble = way ? QString{} : way.error()] {
+                answered(wish, trouble.isEmpty() ? std::expected<PicturePtr, QString>{} : std::unexpected{trouble});
+            }, Qt::QueuedConnection);
+            return;
+        }
+        recipe.emplace();
+        recipe->parts.push_back({std::move(*way), {}});
     }
-    const auto pieces = way->plan.pieces;
+    recipe->source = wish.source;
+    recipe->opaque = layer->opaque;
+    std::vector<QString> addresses;
+    for (const auto& part : recipe->parts) {
+        std::ranges::transform(part.way.plan.pieces, std::back_inserter(addresses), [](const auto& piece) { return QString::fromStdString(piece.address); });
+    }
     Job job{.number = ++clock_, .wish = wish, .forPrinting = forPrinting};
-    job.bodies.resize(pieces.size());
-    job.missing = pieces.size();
-    job.make = [way = std::move(*way), source = wish.source, opaque = layer->opaque](const std::vector<Body>& bodies) -> std::expected<PicturePtr, QString> {
-        QImage whole{way.plan.width, way.plan.height, QImage::Format_ARGB32_Premultiplied};
-        whole.fill(Qt::transparent);
-        QString trouble;
-        bool any = false;
-        QPainter painter{&whole};
-        for (std::size_t i = 0; i < bodies.size(); ++i) {
-            const auto& place = way.plan.pieces[i];
-            const auto image = bodies[i] ? pictureIn(*bodies[i]) : QImage{};
-            if (!image.isNull()) {
-                painter.drawImage(QRect{place.x, place.y, place.width, place.height}, image);
-                any = true;
-            } else if (trouble.isEmpty()) {
-                const auto told = bodies[i] ? QString::fromStdString(io::geo::troubleToldBy({bodies[i]->constData(), static_cast<std::size_t>(bodies[i]->size())})) : bodies[i].error();
-                trouble = told.isEmpty() ? tl("The server has not sent a picture.") : told;
-            }
-        }
-        painter.end();
-        if (!any) {
-            return std::unexpected{trouble};
-        }
-        auto out = std::make_shared<ServicePicture>();
-        out->photo = opaque || isLikePhoto(whole);
-        const auto conversion = geodesy::Conversion::fromFile(way.system, source.to, source.metresPerUnit);
-        const auto low = conversion && way.straight ? (*conversion)(way.plan.box.min) : std::nullopt;
-        const auto high = conversion && way.straight ? (*conversion)(way.plan.box.max) : std::nullopt;
-        if (low && high) {
-            out->box = {*low, *high};
-            out->image = std::move(whole);
-        } else if (conversion) {
-            out->box = way.box;
-            out->image = turned(whole, way.plan.box, way.box, way.size, *conversion);
-        }
-        return out;
-    };
+    job.pieces.resize(addresses.size());
+    job.missing = addresses.size();
+    job.recipe = std::make_shared<const Recipe>(std::move(*recipe));
     const auto number = job.number;
     jobs_.push_back(std::move(job));
-    for (std::size_t i = 0; i < pieces.size(); ++i) {
-        const auto address = QString::fromStdString(pieces[i].address);
+    const bool isTiled = wish.source.kind != Source::Wms; // a picture of WMS hardly ever fits another view
+    for (std::size_t i = 0; i < addresses.size(); ++i) {
+        const auto& address = addresses[i];
         QNetworkReply* reply = nullptr;
-        if (const auto* known = pieces_.object(address)) {
-            QMetaObject::invokeMethod(this, [this, number, i, body = *known] { pieceCame(number, i, body); }, Qt::QueuedConnection);
+        if (const auto* known = tiles_.object(address)) {
+            QMetaObject::invokeMethod(this, [this, number, i, image = *known] { pieceCame(number, i, {true, image, {}}); }, Qt::QueuedConnection);
         } else {
-            reply = fetch(address, kLargestPiece, this, [this, number, i, address](Body body) {
-                if (body) {
-                    pieces_.insert(address, new QByteArray{*body}, body->size() + 1); // the cache owns it
+            reply = fetch(address, kLargestPiece, this, [this, number, i, address, isTiled](Body body) {
+                if (!body) {
+                    pieceCame(number, i, {true, {}, body.error()});
+                    return;
                 }
-                pieceCame(number, i, std::move(body));
+                pool_.start([this, number, i, address, isTiled, body = std::move(*body)] {
+                    Piece piece{true, pictureIn(body), {}};
+                    if (piece.image.isNull()) {
+                        const auto told = QString::fromStdString(io::geo::troubleToldBy({body.constData(), static_cast<std::size_t>(body.size())}));
+                        piece.trouble = told.isEmpty() ? tl("The server has not sent a picture.") : told;
+                    }
+                    QMetaObject::invokeMethod(this, [this, number, i, address, isTiled, piece = std::move(piece)] {
+                        if (isTiled && !piece.image.isNull()) {
+                            tiles_.insert(address, new QImage{piece.image}, piece.image.sizeInBytes() + 1); // the cache owns it
+                        }
+                        pieceCame(number, i, piece);
+                    }, Qt::QueuedConnection);
+                });
             });
         }
         if (const auto at = std::ranges::find(jobs_, number, &Job::number); at != jobs_.end()) {
@@ -533,17 +567,136 @@ void MapServiceStore::start(const Wish& wish, bool forPrinting) {
     }
 }
 
-void MapServiceStore::pieceCame(std::uint64_t number, std::size_t piece, Body body) {
+std::optional<MapServiceStore::Recipe> MapServiceStore::besideKnown(const Wish& wish, const io::geo::MapService& service, const io::geo::ServiceLayer& layer) const {
+    // Tiles are kept one by one anyway. A drawn map has signs and numbers, which would be cut where two pictures meet.
+    if (wish.source.kind != Source::Wms || !(layer.opaque || std::ranges::contains(photos_, wish.source))) {
+        return std::nullopt;
+    }
+    const Answer* best = nullptr;
+    double most = 0.3 * wish.seen.width() * wish.seen.height(); // less is not worth several questions
+    for (const auto& answer : answers_) {
+        constexpr double kSame = 1e-6;
+        if (!answer.picture || !answer.picture->whole || answer.picture->image.isNull() || answer.wish.source != wish.source
+            || std::abs(answer.wish.pixelsPerUnit / wish.pixelsPerUnit - 1.0) > kSame || !answer.picture->box.intersects(wish.seen)) {
+            continue;
+        }
+        const auto& box = answer.picture->box;
+        const double covered = (std::min(box.max.x, wish.seen.max.x) - std::max(box.min.x, wish.seen.min.x)) * (std::min(box.max.y, wish.seen.max.y) - std::max(box.min.y, wish.seen.min.y));
+        if (covered > most) {
+            most = covered;
+            best = &answer;
+        }
+    }
+    if (best == nullptr) {
+        return std::nullopt;
+    }
+    // On the pixels of the known one, so that it stays as sharp as it is.
+    const auto& known = *best->picture;
+    const double across = known.box.width() / known.image.width();
+    const double up = known.box.height() / known.image.height();
+    const auto cell = [](double at) { return static_cast<int>(at); };
+    const int left = cell(std::floor((wish.seen.min.x - known.box.min.x) / across));
+    const int right = cell(std::ceil((wish.seen.max.x - known.box.min.x) / across));
+    const int top = cell(std::floor((known.box.max.y - wish.seen.max.y) / up));
+    const int bottom = cell(std::ceil((known.box.max.y - wish.seen.min.y) / up));
+    Recipe out;
+    out.known = best->picture;
+    out.knownAt = {-left, -top};
+    out.size = {right - left, bottom - top};
+    if (static_cast<double>(out.size.width()) * out.size.height() > 1.2 * kMostPixels) { // the window has grown
+        return std::nullopt;
+    }
+    const auto boxOf = [&](const QRect& part) {
+        const geo::Vec2 corner{known.box.min.x + (left + part.x()) * across, known.box.max.y - (top + part.y()) * up};
+        return geo::BoundingBox{{corner.x, corner.y - part.height() * up}, {corner.x + part.width() * across, corner.y}};
+    };
+    const QRect all{QPoint{}, out.size};
+    out.box = boxOf(all);
+    for (const auto& gap : QRegion{all} - QRegion{QRect{out.knownAt, known.image.size()}}) {
+        constexpr int kUnder = 3; // a turned picture may lack its outermost pixels
+        const auto place = gap.adjusted(-kUnder, -kUnder, kUnder, kUnder);
+        auto way = wayTo(service, layer, wish.source, boxOf(place), place.size());
+        if (!way || way->plan.pieces.empty()) {
+            return std::nullopt;
+        }
+        out.parts.push_back({std::move(*way), place});
+    }
+    return out.parts.empty() ? std::nullopt : std::optional{std::move(out)};
+}
+
+std::expected<MapServiceStore::PicturePtr, QString> MapServiceStore::make(const Recipe& recipe, const std::vector<Piece>& pieces) {
+    auto out = std::make_shared<ServicePicture>();
+    out->photo = recipe.opaque || recipe.known != nullptr;
+    const bool isComing = !std::ranges::all_of(pieces, &Piece::came);
+    QString trouble;
+    bool any = false;
+    std::size_t next = 0;
+    if (recipe.known) {
+        out->box = recipe.box;
+        out->image = QImage{recipe.size, QImage::Format_ARGB32_Premultiplied};
+        out->image.fill(Qt::transparent);
+    }
+    for (const auto& [way, place] : recipe.parts) {
+        QImage whole{way.plan.width, way.plan.height, QImage::Format_ARGB32_Premultiplied};
+        whole.fill(Qt::transparent);
+        const auto conversion = geodesy::Conversion::fromFile(way.system, recipe.source.to, recipe.source.metresPerUnit);
+        if (!conversion) {
+            return std::unexpected{tl("There is no known way from the coordinate systems of the service to that of the drawing.")};
+        }
+        QPainter painter{&whole};
+        for (const auto& spot : way.plan.pieces) {
+            const auto& piece = pieces[next++];
+            if (!piece.image.isNull()) {
+                painter.drawImage(QRect{spot.x, spot.y, spot.width, spot.height}, piece.image);
+                any = true;
+                if (isComing) {
+                    out->photo = out->photo || isLikePhoto(piece.image); // of the whole there is too little to judge by
+                    out->came.push_back(outlineOf(spot, way.plan, *conversion));
+                }
+            } else {
+                out->whole = false;
+                trouble = trouble.isEmpty() ? piece.trouble : trouble;
+            }
+        }
+        painter.end();
+        if (!recipe.known && !isComing) {
+            out->photo = out->photo || isLikePhoto(whole);
+        }
+        const auto low = way.straight ? (*conversion)(way.plan.box.min) : std::nullopt;
+        const auto high = way.straight ? (*conversion)(way.plan.box.max) : std::nullopt;
+        const bool isStraight = low && high;
+        auto upright = isStraight ? std::move(whole) : turned(whole, way.plan.box, way.box, way.size, *conversion);
+        if (recipe.known) {
+            QPainter{&out->image}.drawImage(place, upright);
+        } else {
+            out->box = isStraight ? geo::BoundingBox{*low, *high} : way.box;
+            out->image = std::move(upright);
+        }
+    }
+    if (!any) {
+        return std::unexpected{trouble};
+    }
+    if (recipe.known) {
+        QPainter{&out->image}.drawImage(recipe.knownAt, recipe.known->image);
+    }
+    return out;
+}
+
+void MapServiceStore::pieceCame(std::uint64_t number, std::size_t place, Piece piece) {
     const auto at = std::ranges::find(jobs_, number, &Job::number);
     if (at == jobs_.end()) {
         return; // it was stopped
     }
-    at->bodies[piece] = std::move(body);
+    at->pieces[place] = std::move(piece);
+    at->isShown = false;
     if (--at->missing > 0) {
+        if (!progress_->isActive()) {
+            progress_->start();
+        }
         return;
     }
-    pool_.start([this, number, make = std::move(at->make), bodies = std::move(at->bodies)] {
-        QMetaObject::invokeMethod(this, [this, number, made = make(bodies)] {
+    pool_.start([this, number, recipe = at->recipe, pieces = std::move(at->pieces)] {
+        QMetaObject::invokeMethod(this, [this, number, made = make(*recipe, pieces)] {
             if (const auto job = std::ranges::find(jobs_, number, &Job::number); job != jobs_.end()) {
                 const auto wish = job->wish;
                 jobs_.erase(job);
@@ -551,6 +704,32 @@ void MapServiceStore::pieceCame(std::uint64_t number, std::size_t piece, Body bo
             }
         }, Qt::QueuedConnection);
     });
+}
+
+void MapServiceStore::showProgress() {
+    for (auto& job : jobs_) {
+        if (job.forPrinting || job.isShown || job.isMaking || job.missing == 0) {
+            continue;
+        }
+        job.isShown = true;
+        job.isMaking = true;
+        pool_.start([this, number = job.number, recipe = job.recipe, pieces = job.pieces] {
+            QMetaObject::invokeMethod(this, [this, number, made = make(*recipe, pieces)] {
+                const auto at = std::ranges::find(jobs_, number, &Job::number);
+                if (at == jobs_.end()) {
+                    return;
+                }
+                at->isMaking = false;
+                if (!at->isShown && at->missing > 0) {
+                    progress_->start();
+                }
+                if (made) {
+                    at->soFar = *made;
+                    emit progressed();
+                }
+            }, Qt::QueuedConnection);
+        });
+    }
 }
 
 void MapServiceStore::answered(const Wish& wish, std::expected<PicturePtr, QString> made) {
@@ -658,7 +837,7 @@ void MapServiceStore::forget(const std::string& address) {
     std::erase_if(services_, [&](const Service& one) { return one.address == address; });
     std::erase_if(answers_, [&](const Answer& one) { return one.wish.source.address == address; });
     stop([&](const Job& job) { return job.wish.source.address == address; });
-    pieces_.clear();
+    tiles_.clear();
     emit loaded(QString::fromStdString(address));
 }
 

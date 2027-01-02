@@ -94,6 +94,7 @@ Specification, architecture and roadmap (version 1.0 of the plan).
 - Notes pinned to objects, with a state, a photo and a report in PDF. Done.
 - Work without a window: converting files and printing to PDF from a terminal. Done.
 - Quicker drawing of detailed blocks and dense polylines seen from afar. Done.
+- Quicker maps from the internet: tiles shown as they come, and only the missing strip of a photo asked for. Done.
 - Own automation, beside the scripts in Python that there already are:
   - AutoLISP: running `.lsp` files made for AutoCAD, as far as they use what a 2D drawing has. Done.
   - Macros: a series of commands under one name. Done.
@@ -286,3 +287,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - repeated shapes turned into blocks ([ADR 0171](adr/0171-repeated-shapes-into-blocks.md))
   - notes pinned to objects ([ADR 0172](adr/0172-notes-pinned-to-objects.md))
   - details left out when seen from afar ([ADR 0173](adr/0173-details-seen-from-afar.md))
+  - quicker maps from the internet ([ADR 0174](adr/0174-quicker-maps-from-the-internet.md))
