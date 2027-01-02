@@ -1,9 +1,11 @@
 #include "DwgFile.hpp"
 
+#include "LongWork.hpp"
 #include "Translated.hpp"
 
 #include <QCoreApplication>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
 #include <QProcess>
@@ -12,7 +14,7 @@ namespace pongocad::ui {
 
 namespace {
 
-constexpr int kLongest = 120'000; // milliseconds
+constexpr int kLongest = 120'000; // milliseconds, where nobody can cancel it
 
 /// Only the one that comes with PongoCAD: another version could write something else.
 QString converter() {
@@ -27,7 +29,7 @@ QString converter() {
 
 /// Runs it on a copy of `from` in `folder`, for a file `out` there. The names in the folder are plain: on Windows the
 /// program cannot open paths with letters of other languages.
-std::expected<QString, QString> converted(const QString& from, const QString& folder, const QString& in, const QString& out, const QString& failure) {
+std::expected<QString, QString> converted(const QString& from, const QString& folder, const QString& in, const QString& out, const QString& failure, const LongWork* work) {
     const auto program = converter();
     if (!QFileInfo::exists(program)) {
         return std::unexpected{tl("The program that converts DWG files is missing: %1. Install PongoCAD again.").arg(QDir::toNativeSeparators(program))};
@@ -47,10 +49,16 @@ std::expected<QString, QString> converted(const QString& from, const QString& fo
     if (!process.waitForStarted()) {
         return std::unexpected{tl("The program that converts DWG files cannot be started: %1").arg(process.errorString())};
     }
-    if (!process.waitForFinished(kLongest)) {
-        process.kill();
-        process.waitForFinished();
-        return std::unexpected{tl("Converting this DWG file takes too long.")};
+    constexpr int kLookMs = 100;
+    QElapsedTimer clock;
+    clock.start();
+    while (!process.waitForFinished(kLookMs) && process.state() != QProcess::NotRunning) {
+        const bool cancelled = work != nullptr && work->isCancelled();
+        if (cancelled || (work == nullptr && clock.elapsed() > kLongest)) {
+            process.kill();
+            process.waitForFinished();
+            return std::unexpected{cancelled ? tl("Cancelled.") : tl("Converting this DWG file takes too long.")};
+        }
     }
     if (process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0 || !QFileInfo::exists(place.filePath(out))) {
         return std::unexpected{failure};
@@ -60,14 +68,14 @@ std::expected<QString, QString> converted(const QString& from, const QString& fo
 
 } // namespace
 
-std::expected<QString, QString> dwgAsDxf(const QString& dwg, const QString& folder) {
+std::expected<QString, QString> dwgAsDxf(const QString& dwg, const QString& folder, const LongWork* work) {
     return converted(dwg, folder, QStringLiteral("drawing.dwg"), QStringLiteral("drawing.dxf"),
-        tl("This DWG file cannot be read. It is damaged or of a kind that PongoCAD does not know."));
+        tl("This DWG file cannot be read. It is damaged or of a kind that PongoCAD does not know."), work);
 }
 
-std::expected<QString, QString> dxfAsDwg(const QString& dxf, const QString& folder) {
+std::expected<QString, QString> dxfAsDwg(const QString& dxf, const QString& folder, const LongWork* work) {
     return converted(dxf, folder, QStringLiteral("drawing.dxf"), QStringLiteral("drawing.dwg"),
-        tl("The DWG file came out wrong and was not saved. Save the drawing as .dxf, which AutoCAD opens too."));
+        tl("The DWG file came out wrong and was not saved. Save the drawing as .dxf, which AutoCAD opens too."), work);
 }
 
 } // namespace pongocad::ui

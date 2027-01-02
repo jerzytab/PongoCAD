@@ -454,9 +454,10 @@ bool MainWindow::compareWith(const QString& path) {
     if (activeDocTabIndex_ < 0 || blockEdit_) {
         return false;
     }
-    QGuiApplication::setOverrideCursor(Qt::WaitCursor);
-    auto loaded = loadDrawing(toPath(path));
-    QGuiApplication::restoreOverrideCursor();
+    auto loaded = readPatiently(toPath(path), false);
+    if (!loaded && loaded.error().isNull()) {
+        return false;
+    }
     if (loaded) {
         rememberFolder(path);
     }

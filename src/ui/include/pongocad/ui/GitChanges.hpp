@@ -66,6 +66,9 @@ struct RepositoryState {
     const RepositoryState& state, const std::vector<ChangedFile>& files, const QString& description, bool trusted
 );
 
+/// Those that GitHub and most other servers refuse, as they are over 100 MB. Not those that Git LFS keeps elsewhere.
+[[nodiscard]] std::vector<ChangedFile> tooLargeForServers(const RepositoryState& state, const std::vector<ChangedFile>& files, bool trusted);
+
 /// Whether commits of this repository get the line "Signed-off-by".
 [[nodiscard]] std::expected<void, QString> setSignsOff(const QString& root, bool on);
 

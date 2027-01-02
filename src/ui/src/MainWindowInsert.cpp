@@ -92,7 +92,10 @@ bool MainWindow::addLayoutsOf(const QString& path) {
     canvasWidget_->cancelActiveTool();
     canvasWidget_->leaveSheetView();
     // Refuses a file that would bring this drawing into itself.
-    auto loaded = loadUnderlay(toPath(path), filePath_.value_or(std::filesystem::path{}));
+    auto loaded = readPatiently(toPath(path), true);
+    if (!loaded && loaded.error().isNull()) {
+        return false;
+    }
     if (!loaded) {
         QMessageBox::warning(
             this, tl("Layouts from a Drawing"), QStringLiteral("%1\n\n%2").arg(QDir::toNativeSeparators(path), loaded.error())

@@ -14,6 +14,8 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QHBoxLayout>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMenu>
@@ -28,6 +30,7 @@
 #include <QStringDecoder>
 #include <QStringEncoder>
 #include <QTextBlock>
+#include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
 
@@ -89,6 +92,12 @@ ScriptEditorPage::ScriptEditorPage(Actions actions, QString folder, QWidget* par
     };
 
     pool_.setMaxThreadCount(1); // in the order of asking
+    constexpr int kCopiedAfterMs = 3000;
+    copying_ = new QTimer{this};
+    copying_->setObjectName(QStringLiteral("scriptCopies"));
+    copying_->setSingleShot(true);
+    copying_->setInterval(kCopiedAfterMs);
+    connect(copying_, &QTimer::timeout, this, &ScriptEditorPage::keepCopies);
     auto* layout = new QVBoxLayout{this};
     layout->setContentsMargins(0, 4, 0, 0);
     layout->setSpacing(2);
@@ -215,6 +224,11 @@ void ScriptEditorPage::addPage(Page page, const QString& text) {
     edits_->addWidget(page.edit);
     auto* edit = page.edit;
     connect(edit->document(), &QTextDocument::modificationChanged, this, [this] { actions_.changed(); });
+    connect(edit->document(), &QTextDocument::contentsChanged, this, [this] {
+        if (!copying_->isActive()) { // not begun anew, or long writing would never be copied
+            copying_->start();
+        }
+    });
     connect(edit, &CodeEdit::changesFound, this, [this] { actions_.changed(); });
     connect(edit, &CodeEdit::cursorPositionChanged, this, [this, edit] {
         if (edit->errorLine() == 0) {
@@ -346,6 +360,7 @@ bool ScriptEditorPage::save(int index, bool elsewhere) {
     page.onDisk = bytes;
     page.edit->setLanguage(codeLanguageOf(path));
     page.edit->document()->setModified(false);
+    dropCopy(page);
     readCommitted(page);
     actions_.changed();
     rememberFiles();
@@ -369,6 +384,7 @@ void ScriptEditorPage::reload(int index) {
     all.insertText(text);
     page.edit->setTextCursor(QTextCursor{page.edit->document()->findBlockByNumber(std::min(line, page.edit->blockCount() - 1))});
     page.edit->document()->setModified(false);
+    dropCopy(page);
     readCommitted(page);
     actions_.changed();
 }
@@ -377,7 +393,7 @@ void ScriptEditorPage::closeFile(int index) {
     if (index < 0 || index >= static_cast<int>(pages_.size())) {
         return;
     }
-    const auto& page = pages_[static_cast<std::size_t>(index)];
+    auto& page = pages_[static_cast<std::size_t>(index)];
     if (page.edit->document()->isModified()) {
         setCurrent(index);
         actions_.show(); // to see what the question is about
@@ -386,6 +402,7 @@ void ScriptEditorPage::closeFile(int index) {
             return;
         }
     }
+    dropCopy(page);
     auto* edit = page.edit;
     pages_.erase(pages_.begin() + index);
     edits_->removeWidget(edit);
@@ -479,6 +496,89 @@ void ScriptEditorPage::rememberFiles() const {
         }
     }
     QSettings{}.setValue(kFilesKey, paths);
+}
+
+// Unlike those of drawings, which can be large, these copies are made a moment after each change.
+void ScriptEditorPage::keepCopies() {
+    for (auto& page : pages_) {
+        const auto* text = page.edit->document();
+        if (!text->isModified()) {
+            dropCopy(page);
+            continue;
+        }
+        if (page.copied == text->revision()) {
+            continue;
+        }
+        if (page.copy.isEmpty()) {
+            page.copy = actions_.newCopy ? actions_.newCopy() : QString{};
+        }
+        if (page.copy.isEmpty()) {
+            continue;
+        }
+        const QJsonObject kept{
+            {QStringLiteral("path"), page.path},
+            {QStringLiteral("saved"), page.saved},
+            {QStringLiteral("utf8"), page.utf8},
+            {QStringLiteral("crlf"), page.crlf},
+            {QStringLiteral("onDisk"), QString::fromLatin1(page.onDisk.toBase64())},
+            {QStringLiteral("written"), page.edit->toPlainText()},
+        };
+        const auto bytes = QJsonDocument{kept}.toJson(QJsonDocument::Compact);
+        QSaveFile file{page.copy};
+        if (file.open(QIODevice::WriteOnly) && file.write(bytes) == bytes.size() && file.commit()) {
+            page.copied = text->revision();
+        }
+    }
+}
+
+void ScriptEditorPage::dropCopy(Page& page) {
+    if (!page.copy.isEmpty()) {
+        QFile::remove(page.copy);
+        page.copy.clear();
+    }
+    page.copied = -1;
+}
+
+void ScriptEditorPage::dropCopies() {
+    copying_->stop();
+    std::ranges::for_each(pages_, dropCopy);
+}
+
+bool ScriptEditorPage::restoreCopy(const QString& file) {
+    QFile copy{file};
+    const auto kept = copy.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(copy.readAll()).object() : QJsonObject{};
+    copy.close();
+    const auto path = kept.value(QStringLiteral("path")).toString();
+    if (path.isEmpty()) {
+        questions_.tell(tl("The automatic copy of a script cannot be read: %1").arg(QDir::toNativeSeparators(file)));
+        return false;
+    }
+    if (!std::exchange(restored_, true)) {
+        restoreFiles();
+    }
+    const auto text = kept.value(QStringLiteral("written")).toString();
+    const bool saved = kept.value(QStringLiteral("saved")).toBool();
+    if (const int open = saved ? find(path) : -1; open >= 0) {
+        setCurrent(open);
+        QTextCursor all{page()->edit->document()}; // so the text of the file can be got back with undo
+        all.select(QTextCursor::Document);
+        all.insertText(text);
+    } else {
+        addPage({.path = path, .saved = saved}, text);
+    }
+    auto& shown = *page();
+    // As it was then: saving asks when another program has changed the file since.
+    shown.onDisk = QByteArray::fromBase64(kept.value(QStringLiteral("onDisk")).toString().toLatin1());
+    shown.utf8 = kept.value(QStringLiteral("utf8")).toBool(true);
+    shown.crlf = kept.value(QStringLiteral("crlf")).toBool();
+    shown.edit->document()->setModified(true);
+    keepCopies();
+    if (shown.copied >= 0) {
+        QFile::remove(file);
+    } else {
+        shown.copy = file; // goes away when the script is saved
+    }
+    return true;
 }
 
 void ScriptEditorPage::restoreFiles() {

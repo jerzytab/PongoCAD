@@ -3,6 +3,8 @@
 #include "DxfObjects.hpp"
 #include "WholeNumber.hpp"
 
+#include <pongocad/io/dxf/IDxfWriter.hpp>
+
 #include <algorithm>
 #include <charconv>
 #include <format>
@@ -39,8 +41,14 @@ std::string pieces(std::string_view text) {
     return out;
 }
 
+struct ExtendedData {
+    std::string groups{};
+    bool isWhole{true};
+};
+
 /// What does not fit is left out, whole values at a time.
-std::string extendedData(const model::ObjectData& data) {
+ExtendedData extendedData(const model::ObjectData& data) {
+    bool isWhole = true;
     auto out = group(1001, kDataApplication);
     for (const auto& [name, values] : data.sets) {
         auto set = group(1000, name) + group(1002, "{");
@@ -48,14 +56,18 @@ std::string extendedData(const model::ObjectData& data) {
             const auto one = group(1000, field) + group(1002, "{") + pieces(value) + group(1002, "}");
             if (out.size() + set.size() + one.size() < kMostBytes) {
                 set += one;
+            } else {
+                isWhole = false;
             }
         }
         set += group(1002, "}");
         if (out.size() + set.size() < kMostBytes) {
             out += set;
+        } else {
+            isWhole = false;
         }
     }
-    return out;
+    return {std::move(out), isWhole};
 }
 
 std::string recordOf(const model::DataSet& set, const std::string& handle, std::string_view owner) {
@@ -132,6 +144,17 @@ model::DataSet setOf(const std::vector<Group>& record) {
 }
 
 } // namespace
+
+std::size_t objectsWithTooMuchData(const model::Document& document) {
+    const auto among = [](const std::vector<model::Entity>& entities) {
+        return static_cast<std::size_t>(std::ranges::count_if(entities, [](const model::Entity& entity) { return entity.data && !extendedData(*entity.data).isWhole; }));
+    };
+    auto out = among(document.entities());
+    for (const auto& block : document.blocks()) {
+        out += among(block->entities);
+    }
+    return out;
+}
 
 model::ObjectDataPtr objectDataOf(const DRW_Entity& e) {
     model::ObjectData data;
@@ -293,7 +316,7 @@ std::string withObjectData(std::string dxf, const model::Document& document, con
             seed = g.code == "9" && g.value == "$HANDSEED";
         }
         if (own && *own < data.size() && data[*own]) {
-            out += extendedData(*data[*own]);
+            out += extendedData(*data[*own]).groups;
         }
         // The first dictionary is the one that all others hang on.
         if (section != "OBJECTS" || !objects.empty() || !isRecord(record, "DICTIONARY")) {

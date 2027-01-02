@@ -13,6 +13,7 @@
 #include <pongocad/tools/Tool.hpp>
 #include <pongocad/ui/AuditDialog.hpp>
 #include <pongocad/ui/CanvasWidget.hpp>
+#include <pongocad/ui/CommitPanel.hpp>
 #include <pongocad/ui/CompareDialog.hpp>
 #include <pongocad/ui/DifferencePage.hpp>
 #include <pongocad/ui/PastChange.hpp>
@@ -30,6 +31,7 @@
 #include <QString>
 #include <QStringList>
 #include <cstdint>
+#include <expected>
 #include <deque>
 #include <filesystem>
 #include <optional>
@@ -527,6 +529,7 @@ private:
     void readChangedFiles(const QStringList& given);
     void reloadDrawing(int docIndex);
     [[nodiscard]] bool askAuthor(const QString& root);
+    [[nodiscard]] CommitPanel::LargeFiles askAboutLarge(const std::vector<ChangedFile>& files);
     [[nodiscard]] bool saveOpenFiles(const QStringList& paths);
     void compareWithCommitted();
     void addGitMenu(QMenu* menu);
@@ -868,14 +871,17 @@ private:
     /// DRAWINGRECOVERY: unlike the question at the start, "No" keeps the copies.
     void recoverDrawings();
     /// In the folder of automatic copies, marked as one of this window.
-    [[nodiscard]] std::filesystem::path newCopyFile();
+    [[nodiscard]] std::filesystem::path newCopyFile(const QString& suffix);
     /// Automatic copies that belong to no open window.
     [[nodiscard]] std::vector<std::filesystem::path> forsakenCopies() const;
     void restoreCopies(const std::vector<std::filesystem::path>& copies);
+    void restoreScript(const std::filesystem::path& copy);
     void askForPublishing();
     /// Says in the console what a file of AutoCAD, "DXF" or "DWG", does not keep of this drawing.
     void tellWhatIsLost(const QString& format);
     bool saveDrawingTo(const std::filesystem::path& path);
+    /// loadDrawing() or loadUnderlay(), in the background when it may take long. The error is null when the user has cancelled.
+    [[nodiscard]] std::expected<LoadedDrawing, QString> readPatiently(const std::filesystem::path& path, bool asUnderlay);
     /// Tells of everything but success.
     [[nodiscard]] std::optional<SavedDwg> writeDwg(const std::filesystem::path& path, const QString& title);
     void tellAboutDwg(const SavedDwg& saved, const QString& title);
@@ -992,6 +998,7 @@ private:
     QString toldOfDwg_{}; ///< how the last DWG differed from its drawing: not told again with every saving
     std::uint64_t savedRevision_{0};
     std::uint64_t autosavedRevision_{0};
+    bool isWaiting_{false}; ///< for work in the background
     std::filesystem::path autosaveFile_{}; ///< empty until the first copy
     QString autosaveSession_{};
     std::unique_ptr<QLockFile> autosaveLock_; ///< held from the first copy on

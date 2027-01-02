@@ -35,6 +35,7 @@ void MainWindow::setupScriptEditor() {
             .showHistory = [this] { toggleHistory(); },
             .closed = [this](int index) { tabOrder_.erase(tabOrder_.begin() + tabFor(TabKind::Script, index) - 1); },
             .changed = [this] { followScripts(); },
+            .newCopy = [this] { return ProgramSettings::load().autosaveMinutes > 0 ? toQString(newCopyFile(ScriptEditorPage::kCopySuffix)) : QString{}; },
         },
         QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + QStringLiteral("/PongoCAD"), centralStack_
     };

@@ -60,6 +60,7 @@ void MainWindow::setupCommit() {
             .allowPrograms = [this](const RepositoryState& state, bool canDoWithout) { return allowPrograms(state, canDoWithout); },
             .allowServer = [this](const RepositoryState& state) { return allowServer(state); },
             .askAuthor = [this](const QString& root) { return askAuthor(root); },
+            .askAboutLarge = [this](const std::vector<ChangedFile>& files) { return askAboutLarge(files); },
             .save = [this](const QStringList& paths) { return saveOpenFiles(paths); },
             .show = [this](const QString& path, PastChange change) {
                 historyPanel_->forgetChange();
@@ -175,6 +176,24 @@ bool MainWindow::allowServer(const RepositoryState& state) {
     }
     trust(state.root);
     return true;
+}
+
+CommitPanel::LargeFiles MainWindow::askAboutLarge(const std::vector<ChangedFile>& files) {
+    QStringList names;
+    for (const auto& file : files) {
+        names << QDir::toNativeSeparators(file.name);
+    }
+    QMessageBox box{QMessageBox::Warning, tl("Large Files"), tl("GitHub and most other servers do not take files over 100 MB. Once such a file is in a commit, nothing can be pushed until it is taken out of the history."), QMessageBox::NoButton, this};
+    box.setObjectName(QStringLiteral("largeFiles"));
+    box.setTextFormat(Qt::PlainText);
+    box.setInformativeText(names.join(QLatin1Char{'\n'}));
+    auto* without = box.addButton(tl("Commit Without Them"), QMessageBox::AcceptRole);
+    const auto* with = box.addButton(tl("Commit Anyway"), QMessageBox::DestructiveRole);
+    box.addButton(tl("Cancel"), QMessageBox::RejectRole);
+    box.setDefaultButton(without);
+    box.exec();
+    using enum CommitPanel::LargeFiles;
+    return box.clickedButton() == without ? LeaveOut : box.clickedButton() == with ? Commit : Cancel;
 }
 
 bool MainWindow::mayGetCommits() {

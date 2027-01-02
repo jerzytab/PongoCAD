@@ -45,6 +45,7 @@ class CommitPanel final : public QDockWidget {
 
 public:
     /// What the main window does. Paths are whole.
+    enum class LargeFiles { Commit, LeaveOut, Cancel };
     struct Actions {
         /// The drawing as it is in the program; none when it is not open.
         std::function<std::optional<core::model::Document>(const QString& path)> document;
@@ -60,6 +61,8 @@ public:
         std::function<bool(const RepositoryState&)> allowServer;
         /// False when git does not know the author and the user has not told.
         std::function<bool(const QString& root)> askAuthor;
+        /// What to do with files that servers refuse.
+        std::function<LargeFiles(const std::vector<ChangedFile>& files)> askAboutLarge;
         std::function<bool(const QStringList& paths)> save; ///< those that are open and modified
         std::function<void(const QString& path, PastChange)> show;
         std::function<void()> hide;

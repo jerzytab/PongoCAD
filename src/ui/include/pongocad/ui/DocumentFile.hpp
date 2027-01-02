@@ -15,6 +15,8 @@
 
 namespace pongocad::ui {
 
+class LongWork;
+
 enum class FileFormat {
     Native, // .pongo: lossless
     Dxf,    // .dxf: exchange format, keeps only what DXF and PongoCAD share
@@ -42,7 +44,7 @@ struct SavedDwg {
 
 /// Opens a PongoCAD, DXF or DWG drawing with its references. Errors are messages for
 /// the user. `original` is the drawing that the file is only a copy of.
-[[nodiscard]] std::expected<LoadedDrawing, QString> loadDrawing(const std::filesystem::path& path, const std::filesystem::path& original = {});
+[[nodiscard]] std::expected<LoadedDrawing, QString> loadDrawing(const std::filesystem::path& path, const std::filesystem::path& original = {}, LongWork* work = nullptr);
 
 /// The same for the contents of a file, `suffix` telling what it is.
 [[nodiscard]] std::expected<LoadedDrawing, QString> loadCopy(const QByteArray& contents, const QString& suffix, const QString& original);
@@ -54,7 +56,7 @@ QStringList loadReferences(core::model::Document& document);
 /// Opens a file to be a reference of `drawing` (empty: not saved yet). A file
 /// that is, or holds, that very drawing is refused or shown without it.
 [[nodiscard]] std::expected<LoadedDrawing, QString> loadUnderlay(
-    const std::filesystem::path& file, const std::filesystem::path& drawing
+    const std::filesystem::path& file, const std::filesystem::path& drawing, LongWork* work = nullptr
 );
 
 /// Saves in the format given by the extension.

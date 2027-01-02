@@ -7,6 +7,7 @@
 #include <pongocad/core/model/Block.hpp>
 #include <pongocad/core/model/Document.hpp>
 #include <pongocad/io/dxf/DxfFactory.hpp>
+#include <pongocad/io/dxf/IDxfWriter.hpp>
 #include <pongocad/io/native/NativeSerializer.hpp>
 
 #include <catch2/catch_test_macros.hpp>
@@ -155,6 +156,8 @@ TEST_CASE("Data too long for DXF are cut by whole values", "[io][dxf][data]") {
     CHECK(its->value("Set", "a") == "short");
     CHECK(its->value("Set", "b").empty());
     CHECK(its->value("Set", "c") == "short too");
+    CHECK(dxf::objectsWithTooMuchData(doc) == 1); // so the user can be told
+    CHECK(dxf::objectsWithTooMuchData(drawing()) == 0);
 }
 
 TEST_CASE("Damaged data in the native format are left out", "[io][native][data]") {

@@ -2,6 +2,7 @@
 
 #include <pongocad/automation/ScriptRun.hpp>
 
+#include <QLatin1StringView>
 #include <QStringList>
 #include <QThreadPool>
 #include <QWidget>
@@ -15,6 +16,7 @@ class QLabel;
 class QLineEdit;
 class QSplitter;
 class QStackedWidget;
+class QTimer;
 
 namespace pongocad::ui {
 
@@ -42,6 +44,7 @@ public:
         std::function<void(int index)> closed;
         /// The number of scripts, their names, or which one is at hand.
         std::function<void()> changed;
+        std::function<QString()> newCopy{}; ///< a file for an automatic copy; empty when the user wants none
     };
     enum class Unsaved { Save, Discard, Cancel };
     /// In place of windows, for tests.
@@ -87,6 +90,13 @@ public:
     [[nodiscard]] bool mayClose();
     void giveKeyboard();
 
+    /// The suffix of automatic copies of scripts, which hold also where the script belongs.
+    static constexpr QLatin1StringView kCopySuffix{"script"};
+    /// Opens the script of a copy that was left after a failure. The copy is then one of this window.
+    bool restoreCopy(const QString& file);
+    /// When the program is closed and the user did not want to save.
+    void dropCopies();
+
     void showMessage(const QString& text);
     void run();
     enum class End { Done, Failed, Stopped };
@@ -102,6 +112,8 @@ private:
         QByteArray onDisk{};
         bool utf8{true}; ///< else in the old encoding of the system
         bool crlf{false};
+        QString copy{};  ///< the automatic one; empty when there is none
+        int copied{-1};  ///< the revision of the text in it
     };
 
     [[nodiscard]] QWidget* createTop();
@@ -118,6 +130,8 @@ private:
     void find(bool backwards);
     void restoreFiles();
     void rememberFiles() const;
+    void keepCopies();
+    static void dropCopy(Page& page);
 
     Actions actions_;
     Questions questions_;
@@ -125,6 +139,7 @@ private:
     std::vector<Page> pages_{}; ///< in the order of the tabs
     int current_{-1};
     bool restored_{false};
+    QTimer* copying_{nullptr};
     QSplitter* parts_{nullptr}; ///< the script over the terminal
     TerminalPanel* terminal_{nullptr};
     QStackedWidget* edits_{nullptr};

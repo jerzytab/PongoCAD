@@ -970,3 +970,45 @@ TEST_CASE("Commits are signed off where the user wants it", "[ui][commit][signof
     REQUIRE(ui::setSignsOff(repository.folder.path(), false));
     CHECK_FALSE(repository.state().signsOff);
 }
+
+TEST_CASE("Files that servers refuse are told before the commit", "[ui][commit]") {
+    const Repository repository;
+    repository.save(lines(2), QStringLiteral("plan.pongo"));
+    repository.write(QStringLiteral("skan.tif"), "II");
+    REQUIRE(QFile::resize(repository.folder.filePath(QStringLiteral("skan.tif")), 101 * 1024 * 1024));
+    const auto state = repository.state();
+    REQUIRE(state.files.size() == 2);
+    const std::vector<ui::ChangedFile> large{{QStringLiteral("skan.tif"), Kind::New}};
+    CHECK(ui::tooLargeForServers(state, state.files, true) == large);
+
+    Shown shown{repository};
+    REQUIRE(waitFor([&] { return shown.row("skan.tif") != nullptr; }));
+    shown.row("skan.tif")->setCheckState(0, Qt::Checked);
+    shown.message->setPlainText(QStringLiteral("Dwa"));
+    const auto answer = [](int which) {
+        QTimer::singleShot(100, [which] {
+            auto* box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
+            CHECK(box->objectName() == QStringLiteral("largeFiles"));
+            CHECK(box->informativeText() == QStringLiteral("skan.tif"));
+            const auto role = which == 0 ? QMessageBox::RejectRole : QMessageBox::AcceptRole;
+            for (auto* button : box->buttons()) {
+                if (box->buttonRole(button) == role) {
+                    button->click();
+                    return;
+                }
+            }
+        });
+    };
+    answer(0);
+    shown.button->click();
+    CHECK(shown.message->toPlainText() == QStringLiteral("Dwa"));
+    CHECK(shown.button->isEnabled());
+    answer(1);
+    shown.button->click();
+    REQUIRE(waitFor([&] { return shown.message->toPlainText().isEmpty(); }));
+    CHECK(repository.git({"show", "--format=", "--name-only", "HEAD"}) == QStringLiteral("plan.pongo"));
+
+    repository.write(QStringLiteral(".gitattributes"), "*.tif filter=lfs\n");
+    CHECK(ui::tooLargeForServers(state, state.files, true).empty());
+    CHECK(ui::tooLargeForServers(state, state.files, false) == large); // then the filter does not run
+}

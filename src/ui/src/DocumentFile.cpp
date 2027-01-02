@@ -20,6 +20,7 @@
 #include <vector>
 
 #include "DwgFile.hpp"
+#include "LongWork.hpp"
 #include "Translated.hpp"
 
 namespace pongocad::ui {
@@ -69,7 +70,7 @@ std::optional<FileFormat> formatToSave(const std::filesystem::path& path) {
 namespace {
 
 /// The drawing alone, its references still empty.
-std::expected<LoadedDrawing, QString> readDrawing(const std::filesystem::path& path, const std::filesystem::path& folder = {}) {
+std::expected<LoadedDrawing, QString> readDrawing(const std::filesystem::path& path, const std::filesystem::path& folder, LongWork* work) {
     const auto format = formatForPath(path);
     if (!format) {
         return std::unexpected{unsupportedFormat(path)};
@@ -95,12 +96,18 @@ std::expected<LoadedDrawing, QString> readDrawing(const std::filesystem::path& p
     auto place = folder;
     const QTemporaryDir converted;
     if (*format == FileFormat::Dwg) {
-        const auto written = dwgAsDxf(toQString(path), converted.path());
+        if (work != nullptr) {
+            work->begin(LongWork::Step::Converting);
+        }
+        const auto written = dwgAsDxf(toQString(path), converted.path(), work);
         if (!written) {
             return std::unexpected{written.error()};
         }
         dxf = toPath(*written);
         place = folder.empty() ? std::filesystem::absolute(path).parent_path() : folder;
+    }
+    if (work != nullptr) {
+        work->begin(LongWork::Step::Reading);
     }
     auto imported = io::dxf::makeDxfReader(pageSize)->readFile(dxf, place);
     if (!imported) {
@@ -114,9 +121,12 @@ std::expected<LoadedDrawing, QString> readDrawing(const std::filesystem::path& p
 }
 
 /// `opened` are the files being read now, each the reference of the one before.
-void fillReferences(core::model::Document& document, std::vector<QString>& opened, QStringList& missing) {
+void fillReferences(core::model::Document& document, std::vector<QString>& opened, QStringList& missing, LongWork* work = nullptr) {
     const auto blocks = document.blocks(); // a copy: the table changes
     for (const auto& block : blocks) {
+        if (work != nullptr && work->isCancelled()) {
+            return;
+        }
         if (!core::model::isReference(*block)) {
             continue;
         }
@@ -125,11 +135,11 @@ void fillReferences(core::model::Document& document, std::vector<QString>& opene
         QString trouble;
         if (std::ranges::any_of(opened, [&](const QString& one) { return samePath(one, path); })) {
             trouble = tl("this drawing attaches itself");
-        } else if (auto loaded = readDrawing(toPath(path)); !loaded) {
+        } else if (auto loaded = readDrawing(toPath(path), {}, work); !loaded) {
             trouble = loaded.error();
         } else {
             opened.push_back(path);
-            fillReferences(loaded->document, opened, missing);
+            fillReferences(loaded->document, opened, missing, work);
             opened.pop_back();
             if (!core::model::putReference(document, loaded->document, block->name, file)) {
                 trouble = tl("the drawing has too many objects");
@@ -177,12 +187,12 @@ void findMissingImages(const core::model::Document& document, QStringList& missi
 
 } // namespace
 
-std::expected<LoadedDrawing, QString> loadDrawing(const std::filesystem::path& path, const std::filesystem::path& original) {
+std::expected<LoadedDrawing, QString> loadDrawing(const std::filesystem::path& path, const std::filesystem::path& original, LongWork* work) {
     const auto place = std::filesystem::absolute(original.empty() ? path : original);
-    auto loaded = readDrawing(path, place.parent_path());
+    auto loaded = readDrawing(path, place.parent_path(), work);
     if (loaded) {
         std::vector opened{toQString(place)};
-        fillReferences(loaded->document, opened, loaded->missingReferences);
+        fillReferences(loaded->document, opened, loaded->missingReferences, work);
         findMissingImages(loaded->document, loaded->missingReferences);
     }
     return loaded;
@@ -205,7 +215,7 @@ QStringList loadReferences(core::model::Document& document) {
     return missing;
 }
 
-std::expected<LoadedDrawing, QString> loadUnderlay(const std::filesystem::path& wanted, const std::filesystem::path& drawing) {
+std::expected<LoadedDrawing, QString> loadUnderlay(const std::filesystem::path& wanted, const std::filesystem::path& drawing, LongWork* work) {
     const auto file = io::dxf::readableDrawing(wanted);
     std::vector<QString> opened;
     if (!drawing.empty()) {
@@ -214,10 +224,10 @@ std::expected<LoadedDrawing, QString> loadUnderlay(const std::filesystem::path& 
             return std::unexpected{tl("A drawing cannot be attached to itself.")};
         }
     }
-    auto loaded = readDrawing(file);
+    auto loaded = readDrawing(file, {}, work);
     if (loaded) {
         opened.push_back(toQString(std::filesystem::absolute(file)));
-        fillReferences(loaded->document, opened, loaded->missingReferences);
+        fillReferences(loaded->document, opened, loaded->missingReferences, work);
     }
     return loaded;
 }

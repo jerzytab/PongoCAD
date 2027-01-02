@@ -1,3 +1,4 @@
+#include <pongocad/io/dxf/IDxfWriter.hpp>
 #include <pongocad/ui/Convert.hpp>
 
 #include "DwgCopy.hpp"
@@ -183,6 +184,11 @@ std::expected<QStringList, QString> convert(const QString& file, const QString& 
     fillFields(loaded->document, toPath(file));
     if (!loaded->document.notes().empty() && (work.format == QLatin1String{"dxf"} || work.format == QLatin1String{"dwg"})) {
         notes.append(tl("A %1 file does not keep the notes of objects. A .pongo file does.").arg(work.format.toUpper()));
+    }
+    if (work.format == QLatin1String{"dxf"} || work.format == QLatin1String{"dwg"}) {
+        if (const auto count = io::dxf::objectsWithTooMuchData(loaded->document); count > 0) {
+            notes.append(tl("A %1 file takes about 15 kB of data of one object. Objects that have more, so a part was left out: %2. A .pongo file keeps all.").arg(work.format.toUpper()).arg(count));
+        }
     }
     const auto written = write(loaded->document, target, work);
     if (!written) {

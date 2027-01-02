@@ -56,9 +56,9 @@ void MainWindow::openReferences() {
     ReferencesDialog dialog{
         document_,
         [this](const QString& file) -> std::expected<ReferencesDialog::Source, QString> {
-            auto loaded = loadUnderlay(toPath(file), filePath_.value_or(std::filesystem::path{}));
+            auto loaded = readPatiently(toPath(file), true);
             if (!loaded) {
-                return std::unexpected{loaded.error()};
+                return std::unexpected{loaded.error().isNull() ? tl("Cancelled.") : loaded.error()};
             }
             return std::make_shared<const core::model::Document>(std::move(loaded->document));
         },
@@ -92,7 +92,10 @@ void MainWindow::askForReference() {
     if (file.isEmpty()) {
         return;
     }
-    const auto source = loadUnderlay(toPath(file), filePath_.value_or(std::filesystem::path{}));
+    const auto source = readPatiently(toPath(file), true);
+    if (!source && source.error().isNull()) {
+        return;
+    }
     if (!source) {
         QMessageBox::warning(this, tl("Attach Reference"), source.error());
         return;
@@ -129,9 +132,9 @@ void MainWindow::referencePickEnded(tools::ToolKind kind) {
 
 bool MainWindow::attachReference(const QString& file, const core::commands::ReferencePlace& place) {
     const QString path = QDir::cleanPath(QFileInfo{file}.absoluteFilePath());
-    auto loaded = loadUnderlay(toPath(path), filePath_.value_or(std::filesystem::path{}));
+    auto loaded = readPatiently(toPath(path), true);
     if (!loaded) {
-        appendHistory(tl("XATTACH %1").arg(loaded.error()));
+        appendHistory(loaded.error().isNull() ? tl("XATTACH Canceled, nothing was attached.") : tl("XATTACH %1").arg(loaded.error()));
         return false;
     }
     const bool wasEmpty = document_.entityCount() == 0;

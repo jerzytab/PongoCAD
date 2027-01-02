@@ -1,6 +1,7 @@
 #include "DwgCopy.hpp"
 
 #include "DwgFile.hpp"
+#include "LongWork.hpp"
 #include "Translated.hpp"
 
 #include <pongocad/io/dxf/DxfFactory.hpp>
@@ -128,23 +129,32 @@ bool isOwnDwg(const std::filesystem::path& path) {
     return !print.isEmpty() && QSettings{}.value(kWrittenKey).toStringList().contains(print);
 }
 
-std::expected<SavedDwg, QString> saveDwg(const model::Document& document, const std::filesystem::path& path) {
+std::expected<SavedDwg, QString> saveDwg(const model::Document& document, const std::filesystem::path& path, LongWork* work) {
+    const auto begin = [&](LongWork::Step step) {
+        if (work != nullptr) {
+            work->begin(step);
+        }
+    };
     const QTemporaryDir folder;
     const auto dxf = toPath(folder.filePath(QStringLiteral("copy.dxf")));
     if (auto written = io::dxf::makeDxfWriter()->writeFileForDwg(document, dxf); !written) {
         return std::unexpected{QString::fromStdString(written.error().message)};
     }
-    const auto dwg = dxfAsDwg(toQString(dxf), folder.path());
+    const auto dwg = dxfAsDwg(toQString(dxf), folder.path(), work);
     if (!dwg) {
         return std::unexpected{dwg.error()};
     }
+    begin(LongWork::Step::Checking);
     // Both by the same reader, so what differs was lost on the way.
     const auto wanted = io::dxf::makeDxfReader()->readFile(dxf);
     const QTemporaryDir back;
-    const auto again = dwgAsDxf(*dwg, back.path());
+    const auto again = dwgAsDxf(*dwg, back.path(), work);
     const auto saved = again ? io::dxf::makeDxfReader()->readFile(toPath(*again)) : std::unexpected{io::dxf::DxfError{}};
     if (!wanted || !saved) {
         return std::unexpected{tl("The DWG file came out wrong and was not saved. Save the drawing as .dxf, which AutoCAD opens too.")};
+    }
+    if (work != nullptr && !work->mayWrite()) {
+        return std::unexpected{tl("Cancelled.")};
     }
     auto original = keepOriginal(path);
     if (!original) {

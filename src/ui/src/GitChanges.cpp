@@ -294,6 +294,30 @@ std::expected<void, QString> commitFiles(
     return done ? std::expected<void, QString>{} : std::unexpected{done.error()};
 }
 
+std::vector<ChangedFile> tooLargeForServers(const RepositoryState& state, const std::vector<ChangedFile>& files, bool trusted) {
+    constexpr qint64 kLargest = 100 * 1024 * 1024;
+    std::vector<ChangedFile> out;
+    std::ranges::copy_if(files, std::back_inserter(out), [&](const ChangedFile& file) {
+        const QFileInfo info{QDir{state.root}.filePath(file.name)};
+        return file.kind != Kind::Deleted && info.isFile() && info.size() > kLargest;
+    });
+    if (out.empty() || !trusted) { // Git LFS is a program of the repository, which then does not run
+        return out;
+    }
+    QByteArray names;
+    for (const auto& file : out) {
+        names += file.name.toUtf8() + '\0';
+    }
+    const auto told = askGit({.folder = state.root, .arguments = words("check-attr -z --stdin filter"), .input = names});
+    const auto parts = told ? told->split('\0') : QList<QByteArray>{};
+    for (qsizetype i = 0; i + 2 < parts.size(); i += 3) { // the file, "filter", the value
+        if (parts[i + 2] == "lfs") {
+            std::erase_if(out, [&](const ChangedFile& file) { return file.name.toUtf8() == parts[i]; });
+        }
+    }
+    return out;
+}
+
 std::expected<void, QString> setSignsOff(const QString& root, bool on) {
     const auto done = askGit({.folder = root, .arguments = words("config --local") << kSignsOff << (on ? QStringLiteral("true") : QStringLiteral("false"))});
     return done ? std::expected<void, QString>{} : std::unexpected{done.error()};

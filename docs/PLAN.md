@@ -95,6 +95,7 @@ Specification, architecture and roadmap (version 1.0 of the plan).
 - Work without a window: converting files and printing to PDF from a terminal. Done.
 - Quicker drawing of detailed blocks and dense polylines seen from afar. Done.
 - Quicker maps from the internet: tiles shown as they come, and only the missing strip of a photo asked for. Done.
+- Nothing lost or stuck without a word: DWG files converted in the background with a button to cancel, automatic copies of scripts, warnings about data that DXF cuts and about files too large for servers of git. Done.
 - Own automation, beside the scripts in Python that there already are:
   - AutoLISP: running `.lsp` files made for AutoCAD, as far as they use what a 2D drawing has. Done.
   - Macros: a series of commands under one name. Done.
@@ -288,3 +289,4 @@ Specification, architecture and roadmap (version 1.0 of the plan).
   - notes pinned to objects ([ADR 0172](adr/0172-notes-pinned-to-objects.md))
   - details left out when seen from afar ([ADR 0173](adr/0173-details-seen-from-afar.md))
   - quicker maps from the internet ([ADR 0174](adr/0174-quicker-maps-from-the-internet.md))
+  - long work in the background, copies of scripts ([ADR 0175](adr/0175-long-work-and-copies-of-scripts.md))

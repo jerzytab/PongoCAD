@@ -4,6 +4,7 @@
 
 #include <pongocad/core/model/Document.hpp>
 
+#include <cstddef>
 #include <expected>
 #include <filesystem>
 
@@ -27,5 +28,8 @@ public:
         const std::filesystem::path& filePath
     ) = 0;
 };
+
+/// How many objects, also in blocks, have more data than a DXF file takes, so that the writer leaves a part out.
+[[nodiscard]] std::size_t objectsWithTooMuchData(const core::model::Document& document);
 
 } // namespace pongocad::io::dxf

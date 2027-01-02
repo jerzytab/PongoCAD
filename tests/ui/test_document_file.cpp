@@ -3,14 +3,25 @@
 
 #include <pongocad/core/geometry/Primitives.hpp>
 
+#include "../../src/ui/src/DwgCopy.hpp"
+#include "../../src/ui/src/LongWork.hpp"
+
 #include <catch2/catch_test_macros.hpp>
 
+#include <QApplication>
+#include <QDir>
+#include <QElapsedTimer>
+#include <QProgressDialog>
 #include <QSettings>
 #include <QTemporaryDir>
+#include <QThread>
+#include <QTimer>
 
 #include <algorithm>
+#include <atomic>
 #include <filesystem>
 #include <fstream>
+#include <memory>
 
 namespace {
 
@@ -108,6 +119,57 @@ TEST_CASE("DWG files are opened through LibreDWG and written only by the window"
     const auto broken = loadDrawing(path);
     REQUIRE_FALSE(broken.has_value());
     CHECK(broken.error().contains(QStringLiteral("DWG")));
+}
+
+TEST_CASE("Long work can be cancelled until it writes", "[ui][file][dwg]") {
+    using pongocad::ui::inBackground;
+    using pongocad::ui::LongWork;
+    CHECK(inBackground<int>(nullptr, QStringLiteral("a.dwg"), [](LongWork&) { return 7; }) == 7);
+
+    QTimer press; // once the window is there
+    QObject::connect(&press, &QTimer::timeout, [] {
+        if (auto* dialog = qobject_cast<QProgressDialog*>(QApplication::activeModalWidget())) {
+            dialog->cancel();
+        }
+    });
+    press.start(20);
+    const auto stopped = std::make_shared<std::atomic<int>>(0);
+    QElapsedTimer clock;
+    clock.start();
+    const auto none = inBackground<int>(nullptr, QStringLiteral("a.dwg"), [stopped](LongWork& work) {
+        while (!work.isCancelled()) {
+            QThread::msleep(5);
+        }
+        *stopped = work.mayWrite() ? 1 : 2;
+        return 7;
+    });
+    CHECK_FALSE(none.has_value());
+    CHECK(clock.elapsed() < 5000);
+    while (*stopped == 0 && clock.elapsed() < 10000) {
+        QThread::msleep(5);
+    }
+    CHECK(*stopped == 2);
+
+    // Too late: the file is being written.
+    const auto written = inBackground<int>(nullptr, QStringLiteral("a.dwg"), [](LongWork& work) {
+        const bool may = work.mayWrite();
+        QThread::msleep(800);
+        return may ? 8 : 0;
+    });
+    CHECK(written == 8);
+}
+
+TEST_CASE("A cancelled DWG leaves the files as they are", "[ui][file][dwg]") {
+    const QTemporaryDir folder;
+    const auto path = pongocad::ui::toPath(folder.filePath(QStringLiteral("plan.dwg")));
+    std::filesystem::copy_file(std::filesystem::path{PONGOCAD_TEST_DRAWINGS} / "plan_2000.dwg", path);
+    const auto size = std::filesystem::file_size(path);
+    pongocad::ui::LongWork work;
+    CHECK(loadDrawing(path, {}, &work).has_value());
+    REQUIRE(work.cancel());
+    CHECK_FALSE(pongocad::ui::saveDwg(twoEntities(), path, &work).has_value());
+    CHECK(std::filesystem::file_size(path) == size);
+    CHECK(QDir{folder.path()}.entryList(QDir::Files).size() == 1); // no “ - original” either
 }
 
 TEST_CASE("Unsupported or broken files give a message", "[ui][file]") {

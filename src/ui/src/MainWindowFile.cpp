@@ -2,9 +2,11 @@
 // autosave. Reading and writing files is in DocumentFile.cpp.
 
 #include <pongocad/ui/DifferencePage.hpp>
+#include "LongWork.hpp"
 #include "MergePage.hpp"
 #include <pongocad/ui/CommitPanel.hpp>
 #include <pongocad/ui/HistoryPanel.hpp>
+#include <pongocad/io/dxf/IDxfWriter.hpp>
 #include <pongocad/ui/MainWindow.hpp>
 #include <pongocad/ui/ScriptEditorPage.hpp>
 #include <pongocad/ui/MapPanel.hpp>
@@ -35,6 +37,7 @@
 #include <QInputDialog>
 #include <QLayout>
 #include <QLockFile>
+#include <QScopedValueRollback>
 #include <QMenu>
 #include <QMessageBox>
 #include <QPushButton>
@@ -287,15 +290,37 @@ void MainWindow::reloadDrawing(int docIndex) {
     }
 }
 
+std::expected<LoadedDrawing, QString> MainWindow::readPatiently(const std::filesystem::path& path, bool asUnderlay) {
+    const auto load = [path, asUnderlay, drawing = filePath_.value_or(std::filesystem::path{})](LongWork* work) {
+        return asUnderlay ? loadUnderlay(path, drawing, work) : loadDrawing(path, {}, work);
+    };
+    constexpr qint64 kLarge = 20'000'000;
+    const QFileInfo file{toQString(path)};
+    if (formatForPath(path) != FileFormat::Dwg && file.size() < kLarge) {
+        QGuiApplication::setOverrideCursor(Qt::WaitCursor);
+        auto loaded = load(nullptr);
+        QGuiApplication::restoreOverrideCursor();
+        return loaded;
+    }
+    const QScopedValueRollback waiting{isWaiting_, true};
+    auto loaded = inBackground<std::expected<LoadedDrawing, QString>>(this, file.fileName(), [load](LongWork& work) { return load(&work); });
+    if (!loaded) {
+        appendHistory(tl("Opening was cancelled: %1").arg(file.fileName()));
+        return std::unexpected{QString{}};
+    }
+    return std::move(*loaded);
+}
+
 bool MainWindow::openDrawingFile(const QString& path) {
     if (const int open = findOpenDrawing(toPath(path)); open >= 0) {
         switchToDrawingTab(open);
         appendHistory(tl("This drawing is already open: %1").arg(QDir::toNativeSeparators(path)));
         return true;
     }
-    QGuiApplication::setOverrideCursor(Qt::WaitCursor);
-    auto loaded = loadDrawing(toPath(path));
-    QGuiApplication::restoreOverrideCursor();
+    auto loaded = readPatiently(toPath(path), false);
+    if (!loaded && loaded.error().isNull()) {
+        return false;
+    }
     if (!loaded) {
         QMessageBox::warning(
             this,
@@ -406,6 +431,7 @@ bool MainWindow::saveDrawingTo(const std::filesystem::path& path) {
     keepScreenParts();
     const bool asDwg = formatForPath(path) == FileFormat::Dwg;
     std::optional<SavedDwg> dwg;
+    const auto revision = drawing().revision(); // a script may change it while a DWG is being written
     if (asDwg) {
         dwg = writeDwg(path, tl("The drawing cannot be saved"));
         if (!dwg) {
@@ -420,7 +446,7 @@ bool MainWindow::saveDrawingTo(const std::filesystem::path& path) {
         return false;
     }
     filePath_ = path;
-    savedRevision_ = drawing().revision();
+    savedRevision_ = revision;
     autosavedRevision_ = savedRevision_;
     const QString pathText = toQString(path);
     rememberFolder(pathText);
@@ -444,9 +470,18 @@ std::optional<SavedDwg> MainWindow::writeDwg(const std::filesystem::path& path, 
     const bool isAttached = !real.isEmpty() && std::ranges::any_of(drawing().blocks(), [&](const auto& block) {
         return core::model::isReference(*block) && QFileInfo{QString::fromStdString(block->traits.file)}.canonicalFilePath() == real;
     });
-    QGuiApplication::setOverrideCursor(Qt::WaitCursor);
-    auto saved = isAttached ? std::unexpected{tl("This DWG file is attached to the drawing. Choose another name.")} : saveDwg(drawing(), path);
-    QGuiApplication::restoreOverrideCursor();
+    using Saved = std::expected<SavedDwg, QString>;
+    Saved saved = std::unexpected{tl("This DWG file is attached to the drawing. Choose another name.")};
+    if (!isAttached) {
+        const QScopedValueRollback waiting{isWaiting_, true};
+        const auto copy = std::make_shared<const core::model::Document>(drawing());
+        auto done = inBackground<Saved>(this, title, [copy, path](LongWork& work) { return saveDwg(*copy, path, &work); });
+        if (!done) {
+            appendHistory(tl("Saving was cancelled. The file is as it was: %1").arg(QDir::toNativeSeparators(toQString(path))));
+            return std::nullopt;
+        }
+        saved = std::move(*done);
+    }
     if (!saved) {
         QMessageBox::warning(this, title, QStringLiteral("%1\n\n%2").arg(QDir::toNativeSeparators(toQString(path)), saved.error()));
         return std::nullopt;
@@ -483,6 +518,9 @@ void MainWindow::tellWhatIsLost(const QString& format) {
     }
     if (!drawing().notes().empty()) {
         appendHistory(tl("A %1 file does not keep the notes of objects. A .pongo file does.").arg(format));
+    }
+    if (const auto count = io::dxf::objectsWithTooMuchData(drawing()); count > 0) {
+        appendHistory(tl("A %1 file takes about 15 kB of data of one object. Objects that have more, so a part was left out: %2. A .pongo file keeps all.").arg(format).arg(count));
     }
     if (drawing().project() != core::model::ProjectSettings{}) {
         appendHistory(tl("A %1 file does not keep project properties such as the background color. A .pongo file does.").arg(format));
@@ -586,7 +624,10 @@ void MainWindow::askForImport() {
 bool MainWindow::importFile(const QString& path) {
     canvasWidget_->finishTextEditing();
     // Refuses a file that would bring this drawing into itself.
-    const auto loaded = loadUnderlay(toPath(path), filePath_.value_or(std::filesystem::path{}));
+    const auto loaded = readPatiently(toPath(path), true);
+    if (!loaded && loaded.error().isNull()) {
+        return false;
+    }
     if (!loaded) {
         QMessageBox::warning(this, tl("Import"), QStringLiteral("%1\n\n%2").arg(QDir::toNativeSeparators(path), loaded.error()));
         return false;
@@ -652,6 +693,10 @@ bool MainWindow::confirmDiscardChanges() {
 }
 
 void MainWindow::closeEvent(QCloseEvent* event) {
+    if (isWaiting_) {
+        event->ignore();
+        return;
+    }
     canvasWidget_->finishTextEditing(); // may be a change
     for (int i = 0; i < static_cast<int>(drawings_.size()); ++i) {
         if (!isDrawingModified(i)) {
@@ -673,6 +718,7 @@ void MainWindow::closeEvent(QCloseEvent* event) {
         std::error_code ignored;
         std::filesystem::remove(parked.autosaveFile, ignored);
     }
+    scriptEditor_->dropCopies();
     event->accept();
 }
 
@@ -769,6 +815,10 @@ QString lockOf(const std::filesystem::path& folder, const QString& session) {
     return shown(folder / toPath(session + QStringLiteral(".lock")));
 }
 
+const QString kDrawingCopy = QStringLiteral("pongo");
+
+bool isScriptCopy(const std::filesystem::path& copy) { return shown(copy.extension()) == QLatin1Char{'.'} + ScriptEditorPage::kCopySuffix; }
+
 /// Of a window that is open, in this program or another one.
 bool isInUse(const std::filesystem::path& copy) {
     const auto name = shown(copy.filename());
@@ -783,7 +833,7 @@ bool isInUse(const std::filesystem::path& copy) {
 
 } // namespace
 
-std::filesystem::path MainWindow::newCopyFile() {
+std::filesystem::path MainWindow::newCopyFile(const QString& suffix) {
     std::error_code ignored;
     std::filesystem::create_directories(autosaveFolder(), ignored);
     if (!autosaveLock_) {
@@ -793,7 +843,7 @@ std::filesystem::path MainWindow::newCopyFile() {
         static_cast<void>(autosaveLock_->tryLock(0)); // copies are of use without it, too
     }
     const auto unique = QUuid::createUuid().toString(QUuid::WithoutBraces);
-    return autosaveFolder() / toPath(QStringLiteral("%1_%2.pongo").arg(autosaveSession_, unique));
+    return autosaveFolder() / toPath(QStringLiteral("%1_%2.%3").arg(autosaveSession_, unique, suffix));
 }
 
 void MainWindow::autosave() {
@@ -803,7 +853,7 @@ void MainWindow::autosave() {
             return false;
         }
         if (file.empty()) {
-            file = newCopyFile();
+            file = newCopyFile(kDrawingCopy);
         }
         if (!io::native::saveFile(document, file)) {
             return false;
@@ -839,7 +889,7 @@ std::vector<std::filesystem::path> MainWindow::forsakenCopies() const {
     for (const auto& entry : std::filesystem::directory_iterator{autosaveFolder(), ec}) {
         const auto& file = entry.path();
         const bool own = file == autosaveFile_ || std::ranges::contains(drawings_, file, &ParkedDrawing::autosaveFile);
-        if (file.extension() == ".pongo" && !own && !isInUse(file)) {
+        if ((file.extension() == ".pongo" || isScriptCopy(file)) && !own && !isInUse(file)) {
             copies.push_back(file);
         }
     }
@@ -853,7 +903,7 @@ void MainWindow::recoverDrawings() {
         return;
     }
     const auto answer = QMessageBox::question(
-        this, tl("Drawing Recovery"), tl("Restore the drawings from automatic copies (%1)?").arg(copies.size()),
+        this, tl("Drawing Recovery"), tl("Restore the drawings and scripts from automatic copies (%1)?").arg(copies.size()),
         QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes
     );
     if (answer == QMessageBox::Yes) {
@@ -870,7 +920,7 @@ void MainWindow::offerAutosaveRecovery() {
         this,
         tl("Drawing Recovery"),
         tl(
-            "The previous PongoCAD session was not closed normally.\nRestore the drawings from automatic copies "
+            "The previous PongoCAD session was not closed normally.\nRestore the drawings and scripts from automatic copies "
             "(%1)?").arg(copies.size()),
         QMessageBox::Yes | QMessageBox::No,
         QMessageBox::Yes
@@ -891,6 +941,10 @@ void MainWindow::restoreCopies(const std::vector<std::filesystem::path>& copies)
         if (!std::filesystem::exists(copy, failed)) {
             continue; // another PongoCAD has just taken it
         }
+        if (isScriptCopy(copy)) {
+            restoreScript(copy);
+            continue;
+        }
         auto recovered = io::native::loadFile(copy);
         if (!recovered) {
             QMessageBox::warning(
@@ -900,7 +954,7 @@ void MainWindow::restoreCopies(const std::vector<std::filesystem::path>& copies)
         }
         const auto missing = loadReferences(*recovered);
         addDrawing(std::move(*recovered), std::nullopt, tl("Recovered%1").arg(++lastRecovered_));
-        autosaveFile_ = newCopyFile(); // of this window until it is saved or closed
+        autosaveFile_ = newCopyFile(kDrawingCopy); // of this window until it is saved or closed
         std::filesystem::rename(copy, autosaveFile_, failed);
         if (failed) {
             autosaveFile_ = copy;
@@ -910,6 +964,16 @@ void MainWindow::restoreCopies(const std::vector<std::filesystem::path>& copies)
         updateDocumentTitle();
         appendHistory(tl("Drawing restored from the automatic copy. Save it to keep it."));
         showMissingReferences(missing);
+    }
+}
+
+void MainWindow::restoreScript(const std::filesystem::path& copy) {
+    if (!scriptEditor_->restoreCopy(shown(copy))) {
+        return;
+    }
+    appendHistory(tl("Script restored from the automatic copy: %1. Save it to keep it.").arg(scriptEditor_->name(scriptEditor_->current())));
+    if (activeDocTabIndex_ < 0) {
+        switchToScript(scriptEditor_->current());
     }
 }
 

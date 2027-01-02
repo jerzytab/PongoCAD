@@ -283,6 +283,8 @@ add_library(pongocad_ui STATIC
     src/MainWindowScriptEditor.cpp
     src/ScriptEditorPage.cpp
     src/CommitPanel.cpp
+    src/LongWork.cpp
+    src/LongWork.hpp
     src/DwgFile.cpp
     src/DwgFile.hpp
     src/Git.cpp

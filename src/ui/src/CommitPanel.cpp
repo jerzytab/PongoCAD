@@ -583,7 +583,7 @@ void CommitPanel::commit(bool andSend) {
 }
 
 bool CommitPanel::beginCommit(bool andSend) {
-    const auto files = ticked();
+    auto files = ticked();
     const auto description = message_->toPlainText().trimmed();
     if (files.empty() || description.isEmpty()) {
         return false;
@@ -610,6 +610,15 @@ bool CommitPanel::beginCommit(bool andSend) {
     }
     if (!actions_.save(paths)) {
         return false;
+    }
+    if (const auto large = tooLargeForServers(state, files, *trusted); !large.empty()) {
+        const auto answer = actions_.askAboutLarge(large);
+        if (answer == LargeFiles::LeaveOut) {
+            std::erase_if(files, [&](const ChangedFile& file) { return std::ranges::contains(large, file); });
+        }
+        if (answer == LargeFiles::Cancel || files.empty()) {
+            return false;
+        }
     }
     showResult(tl("Committing..."));
     pool_.start([this, state, files, description, trusted = *trusted, andSend] {

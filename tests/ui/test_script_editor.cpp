@@ -12,15 +12,20 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <QApplication>
+#include <QCloseEvent>
 #include <QDeadlineTimer>
+#include <QDir>
 #include <QFile>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QSettings>
 #include <QRegularExpression>
+#include <QMessageBox>
+#include <QStandardPaths>
 #include <QTabBar>
 #include <QTemporaryDir>
 #include <QTextBlock>
+#include <QTimer>
 #include <QToolButton>
 
 #include <vector>
@@ -86,7 +91,10 @@ struct Desk {
         canvas->resize(600, 400);
         command("_NEW");
     }
-    ~Desk() { QSettings{}.remove(QStringLiteral("scriptEditor")); }
+    ~Desk() {
+        panel->dropCopies(); // the window is not closed, as after a failure
+        QSettings{}.remove(QStringLiteral("scriptEditor"));
+    }
     void command(const char* text) { QMetaObject::invokeMethod(&window, "onCommandSubmitted", Qt::DirectConnection, Q_ARG(QString, QString::fromUtf8(text))); }
     [[nodiscard]] QTabBar* tabs() const { return window.findChild<QTabBar*>(QStringLiteral("drawingTabs")); }
     /// Scripts come after the start page and the one drawing.
@@ -432,4 +440,73 @@ TEST_CASE("Files of the editor come back the next time", "[ui][scripteditor]") {
     const auto* tabs = second.findChild<QTabBar*>(QStringLiteral("drawingTabs"));
     REQUIRE(tabs->count() == 3);
     CHECK(tabs->tabText(2) == QStringLiteral("a.py"));
+}
+
+TEST_CASE("Text that was not saved comes back after a failure", "[ui][scripteditor]") {
+    const QDir copies{QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + QStringLiteral("/autosave")};
+    const auto all = [&] { return copies.entryList({QStringLiteral("*.script")}); };
+    for (const auto& name : all()) {
+        QFile::remove(copies.filePath(name));
+    }
+    const auto keep = [](const ScriptEditorPage* panel) { QMetaObject::invokeMethod(panel->findChild<QTimer*>(QStringLiteral("scriptCopies")), "timeout"); };
+    const auto forsake = [&] { // what a failure leaves: copies of no open window
+        int number = 0;
+        for (const auto& name : all()) {
+            REQUIRE(QFile::rename(copies.filePath(name), copies.filePath(QStringLiteral("forsaken%1.script").arg(++number))));
+        }
+        return number;
+    };
+    const auto restore = [](MainWindow& window) {
+        QTimer::singleShot(0, [] { qobject_cast<QMessageBox*>(QApplication::activeModalWidget())->button(QMessageBox::Yes)->click(); });
+        QMetaObject::invokeMethod(&window, "onCommandSubmitted", Qt::DirectConnection, Q_ARG(QString, QStringLiteral("_DRAWINGRECOVERY")));
+    };
+    Desk desk;
+    const auto path = desk.folder.filePath(QStringLiteral("a.lsp"));
+    write(path, "(a)\r\n");
+    desk.command("_SCRIPTEDITOR"); // begins one that is in no file
+    keep(desk.panel);
+    CHECK(all().isEmpty()); // nothing of the user is in it yet
+    desk.edit()->setPlainText(QStringLiteral("(nowy ż)"));
+    desk.edit()->document()->setModified(true);
+    desk.panel->openFile(path);
+    desk.edit()->moveCursor(QTextCursor::End);
+    desk.edit()->insertPlainText(QStringLiteral("(b)"));
+    keep(desk.panel);
+    CHECK(all().size() == 2);
+
+    SECTION("into another window") {
+        REQUIRE(forsake() == 2);
+        Desk next;
+        restore(next.window);
+        REQUIRE(next.panel->count() == 2);
+        const int file = next.panel->find(path);
+        REQUIRE(file >= 0);
+        CHECK(next.panel->text(file) == QStringLiteral("(a)\n(b)"));
+        CHECK(next.panel->text(1 - file) == QStringLiteral("(nowy ż)"));
+        CHECK(next.panel->path(1 - file).isEmpty());
+        CHECK((next.panel->isModified(0) && next.panel->isModified(1)));
+        CHECK(all().size() == 2); // now of this window
+        CHECK_FALSE(QFile::exists(copies.filePath(QStringLiteral("forsaken1.script"))));
+        CHECK(next.panel->save(file, false));
+        CHECK(read(path) == "(a)\r\n(b)");
+        CHECK(all().size() == 1);
+    }
+    SECTION("but asks when the file has changed since") {
+        REQUIRE(forsake() == 2);
+        write(path, "(other)");
+        Desk next;
+        next.panel->openFile(path);
+        restore(next.window);
+        const int file = next.panel->find(path);
+        CHECK(next.panel->text(file) == QStringLiteral("(a)\n(b)"));
+        CHECK_FALSE(next.panel->save(file, false));
+        CHECK(read(path) == "(other)");
+    }
+    SECTION("and not when the user did not want to save") {
+        desk.unsaved = ScriptEditorPage::Unsaved::Discard;
+        QCloseEvent closed;
+        QApplication::sendEvent(&desk.window, &closed);
+        CHECK(closed.isAccepted());
+        CHECK(all().isEmpty());
+    }
 }
